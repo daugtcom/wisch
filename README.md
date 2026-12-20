@@ -34,3 +34,5 @@ npm run dev
 The app is a static single-page app. Deploy `dist/client/` to any static host and rewrite unknown paths to `/_shell.html`.
 
 `src/core/` is the document engine and must stay free of React and browser UI code.
+
+`src/render/` compiles Typst to PDF in a Web Worker (typst.ts) and previews it with PDF.js. It is browser-only and bundles its font, so rendering works offline. The static host must serve `.wasm` as `application/wasm` and `.mjs` as JavaScript. `/spike/typst` exercises it.
