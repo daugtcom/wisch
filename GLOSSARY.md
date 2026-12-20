@@ -13,6 +13,14 @@ A folder of documents, profiles, themes, layouts and templates. It can live in t
 **Recovery draft**:
 An unsaved edit kept in browser storage until it can be safely saved to the workspace.
 
+**History entry**:
+A saved snapshot of a document's exact source at a meaningful moment.
+_Avoid_: Revision, version, checkpoint
+
+**Sent**:
+A history entry marking that the document went to someone, with a date and a note.
+_Avoid_: Issued, final, done
+
 **Workspace defaults**:
 The profile, theme, layout and locale used when a document has no selection of its own.
 
