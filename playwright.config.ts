@@ -13,6 +13,11 @@ export default defineConfig({
       name: 'chromium',
       use: devices['Desktop Chrome'],
     },
+    // Opt in with ALL_BROWSERS=1 after `npx playwright install firefox webkit`.
+    ...(process.env.ALL_BROWSERS ? [
+      { name: 'firefox', use: devices['Desktop Firefox'] },
+      { name: 'webkit', use: devices['Desktop Safari'] },
+    ] : []),
   ],
   webServer: {
     command: 'node e2e/serve.mjs',

@@ -31,6 +31,8 @@ npm run dev
 | `test` | Run unit tests once (Vitest) |
 | `test:e2e` | Build and test the static app with the shell fallback (Playwright) |
 
+To also run Firefox and WebKit, install them with `npx playwright install firefox webkit` and set `ALL_BROWSERS=1`.
+
 The app is a static single-page app. Deploy `dist/client/` to any static host and rewrite unknown paths to `/_shell.html`.
 
 `src/core/` is the document engine and must stay free of React and browser UI code.
