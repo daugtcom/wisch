@@ -1,4 +1,5 @@
 import {
+  ClientOnly,
   Outlet,
   createRootRoute,
   HeadContent,
@@ -30,7 +31,10 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
-        <Outlet />
+        {/* Hydrate the shared SPA shell before rendering the current URL. */}
+        <ClientOnly>
+          <Outlet />
+        </ClientOnly>
         <Scripts />
       </body>
     </html>
