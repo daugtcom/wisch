@@ -1,6 +1,6 @@
 # Document format
 
-Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). [Templates](templates.md) settled. Variables, Markdown extensions and layouts are still open.
+Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). [Templates](templates.md) and [profiles, themes and layouts](profiles-themes-layouts.md) settled. Variables and Markdown extensions are still open.
 
 A document is an ordinary `.md` file with optional YAML frontmatter.
 
@@ -12,6 +12,7 @@ A flat YAML mapping. Wisch reserves these fields:
 |---|---|
 | `profile` | Profile ID. `null` means no letterhead. |
 | `theme` | Theme ID. |
+| `layout` | Layout ID. See [Profiles, themes and layouts](profiles-themes-layouts.md). |
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
 | `date` | ISO date. Never printed automatically and never invented. |
@@ -22,10 +23,10 @@ Every other field is user data. Wisch preserves it as written, including nested 
 ## Defaults
 
 - Plain Markdown with no frontmatter is valid and renders immediately.
-- Without its own selection, a document uses the workspace defaults for `profile`, `theme` and `locale`.
-- A fresh workspace has no profile, a built-in theme and the browser locale.
+- Without its own selection, a document uses the workspace defaults for `profile`, `theme`, `layout` and `locale`.
+- A fresh workspace has no profile, a built-in theme, the `plain` layout and the browser locale.
 - Opening or previewing a document never modifies it.
-- On the first valid save through Wisch, the active `profile`, `theme` and `locale` are written into frontmatter. Only missing settings are filled; explicit choices win.
+- On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter. Only missing settings are filled; explicit choices win.
 - Changing workspace defaults affects new documents only. Saved selections stay.
 - The selected profile stays live: editing the profile's address or logo changes drafts that use it.
 

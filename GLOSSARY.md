@@ -5,10 +5,10 @@ Wisch helps people and their assistants prepare personal and business documents.
 ## Language
 
 **Profile**:
-The reusable identity of a person or organization. A draft keeps its chosen profile and reflects updates to that profile’s details.
+The facts about a person or organization who sends documents, such as name, address and legal numbers. It suggests a theme. A draft keeps its chosen profile and reflects updates to that profile’s details.
 
 **Workspace defaults**:
-The profile, theme and locale used when a document has no selection of its own.
+The profile, theme, layout and locale used when a document has no selection of its own.
 
 **Template**:
 Reusable wording that a new document copies, placeholders included. Later template edits do not reach existing documents.
@@ -19,7 +19,7 @@ The page structure a document uses, such as a letter's address block or an invoi
 _Avoid_: Document template
 
 **Theme**:
-The visual style of the page: fonts, colors and spacing.
+The look of the page, including the brand: logo, colors, fonts and spacing. One profile can use several themes.
 
 **Document title**:
 The name used to identify a document. It can differ from the heading a recipient sees.
