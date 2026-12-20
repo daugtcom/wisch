@@ -17,7 +17,7 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 
 ## Technical direction
 
-React, TypeScript, npm, TanStack Start in static SPA mode, TanStack DB with browser SQLite/OPFS, CodeMirror 6, Typst WASM in a worker, PDF.js and Base UI (no shadcn). Choose the smallest Markdown stack that supports the agreed syntax. Spikes verify persistence, folder access and rendering before the full build.
+React, TypeScript, npm, TanStack Start in static SPA mode, TanStack DB as an in-memory index over an OPFS file tree (no SQLite; [spike](https://github.com/daugtcom/wisch/issues/18)), CodeMirror 6, Typst WASM in a worker, PDF.js and Base UI (no shadcn). Choose the smallest Markdown stack that supports the agreed syntax. Spikes verify persistence, folder access and rendering before the full build.
 
 Keep storage behind a provider interface so a cloud provider can be added later.
 
