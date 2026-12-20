@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "types": ["node", "vite/client"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
@@ -14,6 +15,6 @@
     "resolveJsonModule": true,
     "outDir": "dist"
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
+  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
   "references": []
 }
