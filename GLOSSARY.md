@@ -10,6 +10,12 @@ The facts about a person or organization who sends documents, such as name, addr
 **Workspace**:
 A folder of documents, profiles, themes, layouts and templates. It can live in the browser or on disk, with the same files either way.
 
+**Storage provider**:
+Where a workspace's files live, such as the browser, a local folder or a cloud service. It only lists, reads, writes, deletes and watches files.
+
+**Version tag**:
+A token for a file's current content. Wisch saves only if the file still has the tag it last read, so changes from outside are never overwritten.
+
 **Recovery draft**:
 An unsaved edit kept in browser storage until it can be safely saved to the workspace.
 
