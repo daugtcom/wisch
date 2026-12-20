@@ -1,12 +1,12 @@
 # Document format
 
-Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). Templates, variables and Markdown extensions are still open.
+Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). [Templates](templates.md) settled. Variables, Markdown extensions and layouts are still open.
 
 A document is an ordinary `.md` file with optional YAML frontmatter.
 
 ## Frontmatter
 
-A flat YAML mapping. Wisch reserves five fields:
+A flat YAML mapping. Wisch reserves these fields:
 
 | Field | Meaning |
 |---|---|
@@ -15,6 +15,7 @@ A flat YAML mapping. Wisch reserves five fields:
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
 | `date` | ISO date. Never printed automatically and never invented. |
+| `template` | Name of the template the document was copied from. Informational only; see [Templates](templates.md). |
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
 

@@ -5,8 +5,9 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 | Area | Status |
 |---|---|
 | [Product](docs/spec/product.md) | Settled |
-| [Document format](docs/spec/document-format.md) | Frontmatter settled; templates and variables open |
-| Profiles and themes | Open |
+| [Document format](docs/spec/document-format.md) | Frontmatter settled; variables open |
+| [Templates](docs/spec/templates.md) | Settled |
+| Profiles, themes and layouts | Open |
 | Workspace and media | Open |
 | Source history | Open |
 | WebMCP | Support researched; agent capabilities open |
