@@ -13,8 +13,11 @@ export interface ThemeColors {
 }
 
 export interface ThemeFonts {
+  /** Font family name selected by Typst, e.g. `Inter` or a built-in family. */
   body: string
   heading: string
+  /** Optional font files relative to the theme folder (`.ttf` or `.otf`). */
+  files?: string[]
 }
 
 export interface ThemeSizes {
@@ -38,7 +41,7 @@ export interface Theme {
   /** Path relative to the theme folder, e.g. `logo.svg`. */
   logo?: string
   colors: ThemeColors
-  /** Built-in font names or font file paths relative to the theme folder. */
+  /** Font family names, plus optional custom font files relative to the theme folder. */
   fonts: ThemeFonts
   sizes: ThemeSizes
   spacing: ThemeSpacing
@@ -79,14 +82,16 @@ const relativePathSchema = z.string().transform((value, ctx) => {
   return result.value
 })
 
-const fontSchema = z.string().transform((value, ctx) => {
-  if ((BUILTIN_FONTS as readonly string[]).includes(value)) return value
+const familySchema = z.string().refine(value => value.trim().length > 0, 'must not be empty')
+
+const fontFileSchema = z.string().transform((value, ctx) => {
   const result = normalizePath(value)
   if (!result.ok) {
-    ctx.addIssue({
-      code: 'custom',
-      message: `must be one of the built-in fonts (${BUILTIN_FONTS.join(', ')}) or a relative font file path`,
-    })
+    ctx.addIssue({ code: 'custom', message: 'must be a relative path inside the theme folder' })
+    return z.NEVER
+  }
+  if (!/\.(ttf|otf)$/i.test(result.value)) {
+    ctx.addIssue({ code: 'custom', message: 'must be a .ttf or .otf font file' })
     return z.NEVER
   }
   return result.value
@@ -103,8 +108,9 @@ const colorsSchema = z.object({
 })
 
 const fontsSchema = z.object({
-  body: fontSchema,
-  heading: fontSchema,
+  body: familySchema,
+  heading: familySchema,
+  files: z.array(fontFileSchema).optional(),
 })
 
 const sizesSchema = z.object({
@@ -249,17 +255,50 @@ export function parseTheme(json: unknown): ParsedTheme {
       json.fonts,
       'fonts',
       diagnostics,
-      source => ({
-        body: field(fontSchema, source.body, 'fonts.body', DEFAULT_THEME.fonts.body, diagnostics, 'invalid-font'),
-        heading: field(
-          fontSchema,
+      source => {
+        const body = field(
+          familySchema,
+          source.body,
+          'fonts.body',
+          DEFAULT_THEME.fonts.body,
+          diagnostics,
+          'invalid-font',
+        )
+        const heading = field(
+          familySchema,
           source.heading,
           'fonts.heading',
           DEFAULT_THEME.fonts.heading,
           diagnostics,
           'invalid-font',
-        ),
-      }),
+        )
+        let files: string[] | undefined
+        if (source.files !== undefined) {
+          if (!Array.isArray(source.files)) {
+            diagnostics.push({
+              severity: 'error',
+              code: 'invalid-font-file',
+              message: 'must be a list of .ttf or .otf font file paths',
+              path: 'fonts.files',
+            })
+          } else {
+            files = []
+            source.files.forEach((entry, index) => {
+              const parsed = fontFileSchema.safeParse(entry)
+              if (parsed.success) files!.push(parsed.data)
+              else {
+                diagnostics.push({
+                  severity: 'error',
+                  code: 'invalid-font-file',
+                  message: parsed.error.issues[0]?.message ?? 'is invalid',
+                  path: `fonts.files[${index}]`,
+                })
+              }
+            })
+          }
+        }
+        return { body, heading, ...(files === undefined ? {} : { files }) }
+      },
       { ...DEFAULT_THEME.fonts },
     )
 

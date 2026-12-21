@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, parseTheme, themeSchema } from './schema'
+import { BUILTIN_FONTS, DEFAULT_THEME, parseTheme, themeSchema } from './schema'
 
 const validTheme = {
   name: 'Daugt',
   logo: 'logo.svg',
   colors: { text: '#1f2937', accent: '#165949', muted: '#6b7280' },
-  fonts: { body: 'fonts/Body.ttf', heading: 'Atkinson Hyperlegible' },
+  fonts: {
+    body: 'Barlow',
+    heading: 'Atkinson Hyperlegible',
+    files: ['fonts/Barlow-Regular.ttf', 'fonts/Heading.otf'],
+  },
   sizes: { body: 12, small: 9, h1: 28, h2: 18, h3: 14 },
   spacing: { paragraph: 4, margin: { top: 20, right: 18, bottom: 24, left: 16 } },
 }
@@ -19,6 +23,10 @@ describe('parseTheme', () => {
     expect(parseTheme(validTheme)).toEqual({ theme: validTheme, diagnostics: [] })
   })
 
+  it('keeps the built-in fonts constant', () => {
+    expect(BUILTIN_FONTS).toContain('Atkinson Hyperlegible')
+  })
+
   it('fills every optional field with defaults', () => {
     const { theme, diagnostics } = parseTheme({ name: 'Classic' })
     expect(diagnostics).toEqual([])
@@ -27,17 +35,43 @@ describe('parseTheme', () => {
       name: 'Classic',
     })
     expect(theme.logo).toBeUndefined()
+    expect(theme.fonts.files).toBeUndefined()
   })
 
   it('normalizes relative asset paths', () => {
     const { theme, diagnostics } = parseTheme({
       name: 'Classic',
       logo: './assets/../logo.svg',
-      fonts: { body: 'fonts//Body.ttf', heading: 'Atkinson Hyperlegible' },
+      fonts: {
+        body: 'Barlow',
+        heading: 'Barlow',
+        files: ['fonts//Barlow-Regular.ttf', './fonts/../fonts/Heading.otf'],
+      },
     })
     expect(diagnostics).toEqual([])
     expect(theme.logo).toBe('logo.svg')
-    expect(theme.fonts).toEqual({ body: 'fonts/Body.ttf', heading: 'Atkinson Hyperlegible' })
+    expect(theme.fonts).toEqual({
+      body: 'Barlow',
+      heading: 'Barlow',
+      files: ['fonts/Barlow-Regular.ttf', 'fonts/Heading.otf'],
+    })
+  })
+
+  it('accepts any non-empty font family name', () => {
+    const { theme, diagnostics } = parseTheme({
+      name: 'Classic',
+      fonts: { body: 'Some Custom Family', heading: 'Another Family' },
+    })
+    expect(diagnostics).toEqual([])
+    expect(theme.fonts).toEqual({ body: 'Some Custom Family', heading: 'Another Family' })
+  })
+
+  it('accepts an empty or missing font file list', () => {
+    expect(parseTheme({ name: 'Classic', fonts: { files: [] } }).theme.fonts).toEqual({
+      ...DEFAULT_THEME.fonts,
+      files: [],
+    })
+    expect(parseTheme({ name: 'Classic', fonts: {} }).theme.fonts).toEqual(DEFAULT_THEME.fonts)
   })
 
   it('never throws on non-object input and reports the root', () => {
@@ -97,14 +131,71 @@ describe('parseTheme', () => {
     })
   })
 
-  it.each(['body', 'heading'] as const)('reports an invalid fonts.%s field', field => {
-    const { theme, diagnostics } = parseTheme({ name: 'Classic', fonts: { [field]: '../Font.ttf' } })
+  it.each([
+    ['body', ''],
+    ['body', 12],
+    ['heading', '   '],
+    ['heading', null],
+  ] as const)('reports an invalid fonts.%s field (%j)', (field, value) => {
+    const { theme, diagnostics } = parseTheme({ name: 'Classic', fonts: { [field]: value } })
     expect(theme.fonts).toEqual(DEFAULT_THEME.fonts)
     expect(diagnostics).toHaveLength(1)
     expect(diagnostics[0]).toMatchObject({
       severity: 'error',
       code: 'invalid-font',
       path: `fonts.${field}`,
+    })
+  })
+
+  it('drops invalid font files with an invalid-font-file diagnostic', () => {
+    const { theme, diagnostics } = parseTheme({
+      name: 'Classic',
+      fonts: {
+        body: 'Barlow',
+        heading: 'Barlow',
+        files: [
+          '/abs.ttf',
+          '../up.ttf',
+          'fonts\\win.ttf',
+          './fonts/Barlow-Regular.ttf',
+          'fonts/a.woff2',
+          'fonts/b.woff',
+          'fonts/noext',
+          7,
+          'fonts/Heading.otf',
+        ],
+      },
+    })
+    expect(theme.fonts).toEqual({
+      body: 'Barlow',
+      heading: 'Barlow',
+      files: ['fonts/Barlow-Regular.ttf', 'fonts/Heading.otf'],
+    })
+    expect(pathsOf(diagnostics)).toEqual([
+      'fonts.files[0]',
+      'fonts.files[1]',
+      'fonts.files[2]',
+      'fonts.files[4]',
+      'fonts.files[5]',
+      'fonts.files[6]',
+      'fonts.files[7]',
+    ])
+    expect(diagnostics.every(diagnostic => diagnostic.severity === 'error')).toBe(true)
+    expect(diagnostics.every(diagnostic => diagnostic.code === 'invalid-font-file')).toBe(true)
+    expect(diagnostics.every(diagnostic => diagnostic.message.length > 0)).toBe(true)
+  })
+
+  it('drops the font file list when it is not an array', () => {
+    const { theme, diagnostics } = parseTheme({
+      name: 'Classic',
+      fonts: { files: 'fonts/Barlow-Regular.ttf' },
+    })
+    expect(theme.fonts.files).toBeUndefined()
+    expect(diagnostics).toHaveLength(1)
+    expect(diagnostics[0]).toMatchObject({
+      severity: 'error',
+      code: 'invalid-font-file',
+      path: 'fonts.files',
     })
   })
 
@@ -160,18 +251,31 @@ describe('parseTheme', () => {
       name: 'Mixed',
       logo: 'logo.svg',
       colors: { text: '#000000', accent: 'red', muted: '#ffffff' },
-      fonts: { body: 'fonts/Body.ttf', heading: '/bad.ttf' },
+      fonts: {
+        body: 'Barlow',
+        heading: '  ',
+        files: ['fonts/Barlow-Regular.ttf', 'fonts/Bad.woff2'],
+      },
       sizes: { body: 10, small: 0, h1: 20, h2: 15, h3: 12 },
-      spacing: { paragraph: 2, margin: { top: 10, right: 10, bottom: 10, left: .5 } },
+      spacing: { paragraph: 2, margin: { top: 10, right: 10, bottom: 10, left: 0.5 } },
     })
     expect(theme.colors).toEqual({ text: '#000000', accent: DEFAULT_THEME.colors.accent, muted: '#ffffff' })
-    expect(theme.fonts).toEqual({ body: 'fonts/Body.ttf', heading: DEFAULT_THEME.fonts.heading })
+    expect(theme.fonts).toEqual({
+      body: 'Barlow',
+      heading: DEFAULT_THEME.fonts.heading,
+      files: ['fonts/Barlow-Regular.ttf'],
+    })
     expect(theme.sizes).toEqual({ ...DEFAULT_THEME.sizes, body: 10, h1: 20, h2: 15, h3: 12 })
     expect(theme.spacing).toEqual({
       paragraph: 2,
       margin: { top: 10, right: 10, bottom: 10, left: 0.5 },
     })
-    expect(pathsOf(diagnostics)).toEqual(['colors.accent', 'fonts.heading', 'sizes.small'])
+    expect(pathsOf(diagnostics)).toEqual([
+      'colors.accent',
+      'fonts.heading',
+      'fonts.files[1]',
+      'sizes.small',
+    ])
   })
 
   it('exposes a complete zod schema with the same defaults', () => {

@@ -13,6 +13,7 @@ const files = { 'logo.svg': new TextEncoder().encode(logo) }
 
 function TypstSpike() {
   const [source, setSource] = useState(sample)
+  const [fonts, setFonts] = useState<Uint8Array[]>([])
   const [status, setStatus] = useState('Rendering…')
   const [download, setDownload] = useState<string>()
   const output = useRef<HTMLDivElement>(null)
@@ -35,7 +36,7 @@ function TypstSpike() {
     setStatus('Rendering…')
     async function render() {
       const start = performance.now()
-      const bytes = await renderer.current!.renderPdf(source, files)
+      const bytes = await renderer.current!.renderPdf(source, files, fonts)
       if (cancelled) return
       const compiled = performance.now()
       // PDF.js takes ownership of the buffer.
@@ -57,14 +58,26 @@ function TypstSpike() {
       clearTimeout(timer)
       if (url) URL.revokeObjectURL(url)
     }
-  }, [source])
+  }, [source, fonts])
 
   return (
     <main style={{ fontFamily: 'system-ui', padding: '1rem' }}>
       <h1>Typst preview</h1>
       <p>
         <output>{status}</output>{' '}
-        {download && <a href={download} download="orchard.pdf">Download PDF</a>}
+        {download && <a href={download} download="orchard.pdf">Download PDF</a>}{' '}
+        <label>
+          Font files{' '}
+          <input
+            type="file"
+            accept=".ttf,.otf"
+            multiple
+            onChange={async event => {
+              const selected = [...(event.currentTarget.files ?? [])]
+              setFonts(await Promise.all(selected.map(async file => new Uint8Array(await file.arrayBuffer()))))
+            }}
+          />
+        </label>
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
         <textarea
