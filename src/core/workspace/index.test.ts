@@ -244,4 +244,45 @@ describe('workspace index', () => {
       stop()
     })
   })
+
+  describe('settings and ordering', () => {
+    it('exposes parsed wisch.json settings', async () => {
+      const index = await createWorkspaceIndex(files({ 'wisch.json': '{"profile":"daugt","layout":"letter"}' }).open())
+      expect(index.settings).toEqual({ profile: 'daugt', layout: 'letter' })
+    })
+
+    it('rejects a wisch.json that is not an object', async () => {
+      const index = await createWorkspaceIndex(files({ 'wisch.json': '[1]' }).open())
+      expect(index.settings).toBeNull()
+      expect(index.diagnostics[0]?.code).toBe('invalid-workspace-settings')
+    })
+
+    it('re-reads settings when wisch.json changes outside', async () => {
+      const workspace = files({ 'wisch.json': '{"theme":"a"}' })
+      const index = await createWorkspaceIndex(workspace.open())
+      await workspace.outside.write('wisch.json', fileBytes('{"theme":"b"}'))
+      await flush()
+      await flush()
+      expect(index.settings).toEqual({ theme: 'b' })
+    })
+
+    it('applies a burst of outside changes in order', async () => {
+      const workspace = files({})
+      const index = await createWorkspaceIndex(workspace.open())
+      for (let i = 0; i < 20; i++) await workspace.outside.write(`docs/${i}.md`, fileBytes('x'))
+      for (let i = 0; i < 10; i++) await workspace.outside.remove(`docs/${i}.md`)
+      await flush()
+      await flush()
+      expect(index.files.filter(f => f.kind === 'document').map(f => f.path)).toEqual(
+        Array.from({ length: 10 }, (_, i) => `docs/${i + 10}.md`).sort((a, b) => a.localeCompare(b)),
+      )
+    })
+
+    it('prefers the closest prefix match', async () => {
+      const index = await createWorkspaceIndex(
+        files({ 'profiles/daugt-gmbh-holding.json': '{}', 'profiles/daugt-gmbh.json': '{}' }).open(),
+      )
+      expect((index.resolve('profile', 'daugt') as WorkspaceDiagnostic).suggestion).toBe('daugt-gmbh')
+    })
+  })
 })

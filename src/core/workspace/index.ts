@@ -1,11 +1,4 @@
-import type {
-  StorageProvider,
-  StorageEntry,
-  StorageEvent,
-  StorageResult,
-  Unsubscribe,
-  VersionTag,
-} from '../storage/provider'
+import type { StorageEvent, StorageProvider, Unsubscribe } from '../storage/provider'
 import { readText } from '../storage/provider'
 
 /**
@@ -54,6 +47,8 @@ export type WorkspaceKind = 'profile' | 'theme' | 'layout' | 'template'
 export interface WorkspaceIndex {
   /** Every file the provider lists, classified. */
   readonly files: readonly WorkspaceFile[]
+  /** Parsed `wisch.json`, or null when it is missing or invalid. */
+  readonly settings: WorkspaceSettings | null
   /** Any parse errors found in workspace files, such as invalid `wisch.json`. */
   readonly diagnostics: readonly WorkspaceDiagnostic[]
   /** Returns the entry for `name` of `kind`, or an error diagnostic with a suggestion if similar. */
@@ -66,37 +61,40 @@ export interface WorkspaceIndex {
 
 /** Settings stored in `wisch.json`: workspace defaults. */
 export interface WorkspaceSettings {
-  profile?: string
+  profile?: string | null
   theme?: string
   layout?: string
   locale?: string
 }
 
-/** The parsed state of `wisch.json`, if it exists. */
-export interface WorkspaceSettingsFile {
-  kind: 'workspace-settings'
-  path: string
-  settings: WorkspaceSettings | null
-  diagnostic?: WorkspaceDiagnostic
-}
-
 /**
- * Builds an index over a workspace by listing and classifying every file.
- * Subscribes to `provider.watch` and updates the index incrementally.
+ * Builds an index over a workspace by listing and classifying every file,
+ * then applies provider watch events incrementally.
  *
  * Missing `wisch.json` is valid; the index never writes it.
- * Invalid JSON in `wisch.json` produces a diagnostic, not a throw.
+ * Invalid `wisch.json` produces a diagnostic, not a throw.
  */
 export async function createWorkspaceIndex(
   provider: StorageProvider,
 ): Promise<WorkspaceIndex> {
-  let files: WorkspaceFile[] = []
-  let settings: WorkspaceSettingsFile | null = null
+  const byPath = new Map<string, WorkspaceFile>()
+  let sorted: WorkspaceFile[] = []
+  let settings: WorkspaceSettings | null = null
   let diagnostics: WorkspaceDiagnostic[] = []
+  let disposed = false
+  let stopWatch: Unsubscribe | undefined
   const changeListeners = new Set<(index: WorkspaceIndex) => void>()
 
+  // Updates run one at a time so a slow read can't overwrite a newer state.
+  let queue: Promise<void> = Promise.resolve()
+  const enqueue = (task: () => Promise<void>) => {
+    queue = queue.then(task, task)
+    return queue
+  }
+
   const index: WorkspaceIndex = {
-    get files() { return files },
+    get files() { return sorted },
+    get settings() { return settings },
     get diagnostics() { return diagnostics },
     resolve,
     onChange(listener) {
@@ -104,85 +102,92 @@ export async function createWorkspaceIndex(
       return () => { changeListeners.delete(listener) }
     },
     dispose() {
-      if (stopWatch) { stopWatch(); stopWatch = undefined }
+      disposed = true
+      stopWatch?.()
+      stopWatch = undefined
       changeListeners.clear()
     },
   }
 
-  let stopWatch: Unsubscribe | undefined
+  function commit() {
+    sorted = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))
+  }
 
-  async function rebuild() {
-    const result = await provider.list()
-    if (!result.ok) return
-    const entries = result.value
-    files = classifyAll(entries)
-    settings = await readSettings()
-    diagnostics = settings?.diagnostic ? [settings.diagnostic] : []
+  function notify() {
+    if (disposed) return
     for (const listener of changeListeners) listener(index)
   }
 
-  async function readSettings(): Promise<WorkspaceSettingsFile | null> {
-    const entry = files.find(f => f.kind === 'workspace-settings')
-    if (!entry) return null
+  async function loadAll() {
+    const result = await provider.list()
+    if (!result.ok) return
+    byPath.clear()
+    for (const entry of result.value) {
+      if (entry.kind === 'file') byPath.set(entry.path, classifyFile(entry.path))
+    }
+    commit()
+    await readSettings()
+  }
+
+  async function apply(event: StorageEvent) {
+    if (disposed) return
+    if (event.type === 'deleted') byPath.delete(event.path)
+    else byPath.set(event.path, classifyFile(event.path))
+    commit()
+    if (event.path === 'wisch.json') await readSettings()
+    notify()
+  }
+
+  async function readSettings() {
+    settings = null
+    diagnostics = []
+    if (!byPath.has('wisch.json')) return
     const result = await readText(provider, 'wisch.json')
-    if (!result.ok) {
-      return { kind: 'workspace-settings', path: 'wisch.json', settings: null }
-    }
+    if (!result.ok) return
+    let parsed: unknown
     try {
-      const parsed = JSON.parse(result.value.text) as WorkspaceSettings
-      return { kind: 'workspace-settings', path: 'wisch.json', settings: parsed }
+      parsed = JSON.parse(result.value.text)
     } catch (err) {
-      return {
-        kind: 'workspace-settings',
-        path: 'wisch.json',
-        settings: null,
-        diagnostic: {
-          severity: 'error',
-          code: 'invalid-workspace-settings',
-          message: `wisch.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
-        },
-      }
+      diagnostics = [settingsError(`wisch.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`)]
+      return
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      diagnostics = [settingsError('wisch.json must contain a JSON object.')]
+      return
+    }
+    settings = parsed as WorkspaceSettings
   }
 
   function resolve(
     kind: WorkspaceKind,
     name: string,
   ): WorkspaceEntry | WorkspaceDiagnostic {
-    const entry = files.find(
-      f => f.kind === kind && (f as { id: string }).id === name,
-    )
+    const entry = sorted.find(f => f.kind === kind && 'id' in f && f.id === name)
     if (entry) return entry as WorkspaceEntry
-    const suggestion = closestName(files, kind, name)
+    const suggestion = closestName(sorted, kind, name)
     const message = `No ${kind} named '${name}' in this workspace.`
     return suggestion
       ? { severity: 'error', code: `missing-${kind}`, message, suggestion }
       : { severity: 'error', code: `missing-${kind}`, message }
   }
 
-  function classifyAll(entries: StorageEntry[]): WorkspaceFile[] {
-    const result: WorkspaceFile[] = []
-    for (const entry of entries) {
-      if (entry.kind !== 'file') continue
-      const classified = classifyFile(entry.path)
-      if (classified) result.push(classified)
-    }
-    return result.sort((a, b) => a.path.localeCompare(b.path))
-  }
-
-  await rebuild()
-
-  const watchResult = await provider.watch(async event => {
-    if (!event.ok) return
-    await rebuild()
+  // Subscribe before the first listing so no change slips through the gap;
+  // events queue behind the listing and are idempotent against it.
+  const watchResult = await provider.watch(event => {
+    if (event.ok) void enqueue(() => apply(event.value))
   })
   if (watchResult.ok) stopWatch = watchResult.value
+  await enqueue(loadAll)
 
   return index
 }
 
-/** Classifies one workspace-relative file path. Returns null for files that should not appear. */
-export function classifyFile(path: string): WorkspaceFile | null {
+function settingsError(message: string): WorkspaceDiagnostic {
+  return { severity: 'error', code: 'invalid-workspace-settings', message }
+}
+
+/** Classifies one workspace-relative file path. */
+export function classifyFile(path: string): WorkspaceFile {
   const segments = path.split('/')
   // Dot-folders and node_modules are ignored entirely.
   if (segments.some(s => s.startsWith('.') || s === 'node_modules')) {
@@ -242,19 +247,17 @@ function closestName(
     .map(f => (f as { id: string }).id)
   let best: string | undefined
   let bestScore = Infinity
-  let bestIsPrefix = false
   for (const candidate of names) {
-    const distance = levenshtein(name, candidate)
-    const isPrefix =
-      candidate.toLowerCase().startsWith(name.toLowerCase()) ||
-      name.toLowerCase().startsWith(candidate.toLowerCase())
+    const a = name.toLowerCase()
+    const b = candidate.toLowerCase()
+    const isPrefix = b.startsWith(a) || a.startsWith(b)
+    const distance = levenshtein(a, b)
     if (!isPrefix && distance > 3) continue
-    // Prefer prefix matches; among them, prefer the shortest candidate.
-    const score = isPrefix ? -1 : distance
-    if (score < bestScore || (score === bestScore && isPrefix && !bestIsPrefix)) {
+    // Prefix matches beat edit distance; among prefix matches, the closest length wins.
+    const score = isPrefix ? -1000 + Math.abs(b.length - a.length) : distance
+    if (score < bestScore) {
       best = candidate
       bestScore = score
-      bestIsPrefix = isPrefix
     }
   }
   return best
