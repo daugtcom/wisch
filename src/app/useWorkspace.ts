@@ -27,7 +27,7 @@ export function useWorkspace(id: string): WorkspaceState {
     return () => { cancelled = true }
   }, [id])
 
-  const provider = opened.status === 'ready' ? opened.provider : undefined
+  const provider = opened.status === 'ready' || opened.status === 'private' ? opened.provider : undefined
   useEffect(() => {
     if (!provider) return
     let cancelled = false
