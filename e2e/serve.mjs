@@ -25,4 +25,4 @@ createServer((req, res) => {
   }
   res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
   createReadStream(file).on('error', () => res.destroy()).pipe(res)
-}).listen(9999, '127.0.0.1')
+}).listen(Number(process.env.E2E_PORT ?? 9999), '127.0.0.1')
