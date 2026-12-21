@@ -6,6 +6,9 @@ import { describeStorageProvider } from '../core/storage/contract'
 import type { OutsideWriter } from '../core/storage/contract'
 import type { ChangeNotice } from './handles'
 import { openOpfsWorkspace, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
+import { MemoryWorkspace } from '../core/storage/memory'
+import { openWorkspace } from '../app/workspaces'
+import { BROWSER_WORKSPACE } from '../app/workspaces'
 
 function unwrap<T>(result: StorageResult<T>): T {
   if (!result.ok) throw new Error(`Unexpected storage error: ${JSON.stringify(result.error)}`)
@@ -132,5 +135,22 @@ describe('OPFS workspace', () => {
     const results = await Promise.all(writes)
     expect(results.filter(result => result.ok)).toHaveLength(1)
     await cleanup()
+  })
+
+  it('falls back to in-memory workspace when storage is unavailable', async () => {
+    // Mock navigator.storage.getDirectory to reject with a PersistenceUnavailable error
+    const mockGetDirectory = vi.spyOn(navigator.storage, 'getDirectory').mockImplementation(() => {
+      const err = new Error('PersistenceUnavailable')
+      // @ts-ignore
+      err.name = 'PersistenceUnavailable'
+      return Promise.reject(err)
+    })
+
+    // Act: try to open the browser workspace
+    const result = await openWorkspace(BROWSER_WORKSPACE)
+    // Assert: status should be 'private' indicating the fallback path
+    expect(result.status).toBe('private')
+    // Clean up the mock
+    mockGetDirectory.mockRestore()
   })
 })

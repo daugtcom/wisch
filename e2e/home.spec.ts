@@ -21,3 +21,29 @@ test('a deep unknown path boots the app', async ({ page }) => {
   await page.goto('/does/not/exist')
   await expect(page.getByText('Not Found', { exact: true })).toBeVisible()
 })
+
+test('start screen works in private-window fallback', async ({ page }) => {
+  // Simulate unavailable storage (e.g., private window / Safari)
+  await page.addInitScript(() => {
+    navigator.storage.getDirectory = async () => {
+      const err = new Error('PersistenceUnavailable')
+      // @ts-ignore
+      err.name = 'PersistenceUnavailable'
+      throw err
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
+  // Wait for the private-window fallback notice to surface before interacting.
+  await page.locator('.start-private').waitFor()
+  await expect(page.getByLabel('Paste text')).toBeVisible()
+  await page.getByLabel('Paste text').fill('# Private window test')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page).toHaveURL(/\/edit\?/)
+  await expect(page.getByRole('heading', { name: 'Private window test' })).toBeVisible()
+  // Go back to start and notice persists
+  await page.goto('/')
+  await expect(
+    page.getByText('Private window: documents work but are not saved after you close this tab.')
+  ).toBeVisible()
+})
