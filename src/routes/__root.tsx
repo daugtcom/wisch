@@ -5,6 +5,8 @@ import {
   HeadContent,
   Scripts,
 } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { registerServiceWorker } from '../app/service-worker'
 import styles from '../app/styles/index.css?url'
 
 export const Route = createRootRoute({
@@ -29,6 +31,8 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  useEffect(registerServiceWorker, [])
+
   return (
     <html lang="en">
       <head>

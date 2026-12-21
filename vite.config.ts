@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import { serviceWorkerPlugin } from './build/vite-plugin-service-worker.ts'
 import { splitWasmPlugin } from './build/vite-plugin-split-wasm.ts'
 
 export default defineConfig({
@@ -11,6 +12,7 @@ export default defineConfig({
   },
   plugins: [
     splitWasmPlugin(),
+    serviceWorkerPlugin(),
     tanstackStart({ spa: { enabled: true } }),
     react(),
   ],

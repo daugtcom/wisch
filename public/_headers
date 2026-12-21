@@ -9,3 +9,6 @@
 
 /assets/*.wasm.part1
   Content-Type: application/wasm
+
+/sw.js
+  Cache-Control: no-cache
