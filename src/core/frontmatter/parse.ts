@@ -89,37 +89,33 @@ export function parseFrontmatterYaml(frontmatterText: string, diagnostics: Diagn
     return { data: {}, yamlDocument: null };
   }
 
-  try {
-    const doc = parseYamlDocument(frontmatterText);
-    if (!doc) {
+  // `yaml` never throws on bad input; it collects errors on the document.
+  // The opening `---` is file line 1, so frontmatter line N is file line N + 1.
+  const doc = parseYamlDocument(frontmatterText, { prettyErrors: true });
+  if (doc.errors.length > 0) {
+    for (const error of doc.errors) {
       diagnostics.push({
         severity: 'error',
-        code: 'empty-frontmatter',
-        message: 'Frontmatter could not be parsed.',
-        line: 1,
+        code: 'malformed-yaml',
+        message: error.message.split('\n')[0],
+        line: (error.linePos?.[0]?.line ?? 1) + 1,
         path: filename,
       });
-      return { data: {}, yamlDocument: null };
     }
-    const contents = doc.toJS() as Record<string, any> | null;
-    return {
-      data: contents ?? {},
-      yamlDocument: doc,
-    };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // yaml errors carry pos: [line, column] (1-based line within the frontmatter text)
-    const pos = (err as { pos?: [number, number] }).pos;
-    const line = pos ? pos[0] + 1 : 1; // opening "---" occupies line 1, so frontmatter line N => file line N+1
+    return { data: {}, yamlDocument: doc };
+  }
+  const contents = doc.toJS() as unknown;
+  if (contents !== null && (typeof contents !== 'object' || Array.isArray(contents))) {
     diagnostics.push({
       severity: 'error',
-      code: 'malformed-yaml',
-      message,
-      line,
+      code: 'frontmatter-not-mapping',
+      message: 'Frontmatter must be a mapping of fields, such as `title: Offer`.',
+      line: 2,
       path: filename,
     });
-    return { data: {}, yamlDocument: null };
+    return { data: {}, yamlDocument: doc };
   }
+  return { data: (contents ?? {}) as Record<string, any>, yamlDocument: doc };
 }
 
 export function firstHeading(body: string): string | null {
