@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { recordSettings } from './record';
 import { parseDocument } from './index';
-import { readFileSync } from 'fs';
 
 describe('recordSettings', () => {
-  const readFile = (path: string) => readFileSync(path, 'utf8');
 
   it('no frontmatter at all', () => {
     const source = '# Hello\n\nSome text';

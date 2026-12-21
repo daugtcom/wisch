@@ -12,7 +12,6 @@ import {
   type WorkspaceDiagnostic,
   type WorkspaceFile,
   type WorkspaceIndex,
-  type WorkspaceKind,
 } from './index'
 
 async function flush(): Promise<void> {

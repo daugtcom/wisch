@@ -48,6 +48,8 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
         results = [permissionLost]
       }
       for (const result of results) {
+        // Copy: unsubscribing below mutates the set while we iterate.
+        // oxlint-disable-next-line unicorn/no-useless-spread
         for (const listener of [...listeners]) {
           if (!listeners.has(listener)) continue
           if (!result.ok) unsubscribe(listener)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
-import { readText, writeText } from '../storage/provider'
+import { readText } from '../storage/provider'
 import {
   HISTORY_INDEX_PATH,
   HISTORY_ROOT,
@@ -15,7 +15,6 @@ import {
   type HistoryEntryKind,
 } from './index'
 
-const DAY = 24 * 60 * 60 * 1000
 const DOC = 'bids/2026-12-stadt-wien/response.md'
 
 function at(iso: string): Date {

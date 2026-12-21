@@ -11,11 +11,15 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
   },
+  // Set ALL_BROWSERS=1 to add Firefox and WebKit (CI does).
   projects: [
-    {
-      name: 'chromium',
-      use: devices['Desktop Chrome'],
-    },
+    { name: 'chromium', use: devices['Desktop Chrome'] },
+    ...(process.env.ALL_BROWSERS
+      ? [
+          { name: 'firefox', use: devices['Desktop Firefox'] },
+          { name: 'webkit', use: devices['Desktop Safari'] },
+        ]
+      : []),
   ],
   webServer: {
     command: 'node e2e/serve.mjs',

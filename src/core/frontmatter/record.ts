@@ -47,7 +47,7 @@ export function recordSettings(
     .map((key) => `${key}: ${stringify(active[key]).trimEnd()}${newline}`)
     .join('');
 
-  const { hasFrontmatter, frontmatterText, bodyText } = locateFrontmatter(
+  const { frontmatterText, bodyText } = locateFrontmatter(
     source,
     [],
     filename
