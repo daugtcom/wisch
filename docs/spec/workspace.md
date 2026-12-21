@@ -44,4 +44,4 @@ daugt-docs/
 
 ## Storage providers
 
-The browser, a local folder and a future cloud workspace are storage providers. A provider offers only file operations: list, read, write, delete, watch, and a version tag per file for conflict detection. Indexing, references, conflicts, recovery and rendering are built on top, so cloud sync is just another provider.
+The browser, a local folder and a future cloud workspace are storage providers. A provider offers only file operations: list, read, write, delete, watch, and a version tag per file for conflict detection. Indexing, references, conflicts, recovery and rendering are built on top, so cloud sync is just another provider. The contract is specified in [Storage provider](storage-provider.md).
