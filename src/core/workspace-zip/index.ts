@@ -11,10 +11,9 @@ import { normalizePath } from '../storage/provider'
 /** First path segments that are excluded from ZIP export and import. */
 const EXCLUDED_PREFIXES = new Set(['node_modules', '.git'])
 
-/** Does this workspace-relative path belong to an excluded top-level folder? */
+/** Does any segment of this workspace-relative path name an excluded folder? */
 function isExcludedPath(path: StoragePath): boolean {
-  const firstSegment = path.split('/')[0]
-  return EXCLUDED_PREFIXES.has(firstSegment)
+  return path.split('/').some(segment => EXCLUDED_PREFIXES.has(segment))
 }
 
 /** Split a file path into its directory part and its file name / extension. */
@@ -154,6 +153,12 @@ export async function importWorkspaceZip(
       continue
     }
     const path = normalized.value
+
+    // Never write Git metadata or dependencies from an archive into a folder workspace.
+    if (isExcludedPath(path)) {
+      rejected.push({ path: zipPath })
+      continue
+    }
 
     // Get the entry's bytes (unzipSync yields Uint8Array, but be defensive).
     const bytes = zipBytes instanceof Uint8Array ? zipBytes : new Uint8Array(zipBytes)
