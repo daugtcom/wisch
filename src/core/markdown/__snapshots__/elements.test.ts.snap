@@ -1,0 +1,130 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Markdown elements > GFM tables with header row and alignment 1`] = `"#table(columns: 3, align: (left, right, center), table.header([Name], [Amount], [Note]), [Widget], [100], [_new_], [Gadget], [250], [])"`;
+
+exports[`Markdown elements > autolinks 1`] = `"#link("https://auto.example")[https://auto.example] and #link("https://bare.example")[https://bare.example] and #link("http://www.example.com")[www.example.com] and #link("mailto:user@example.com")[user\\@example.com] and #link("mailto:user@example.com")[user\\@example.com]"`;
+
+exports[`Markdown elements > blockquotes 1`] = `
+"#quote(block: true)[
+Quoted text.
+
+Second paragraph.
+
+- quoted item
+]"
+`;
+
+exports[`Markdown elements > code blocks keep raw content and language 1`] = `
+"\`\`\`ts
+const sum = a + b
+if (a < b) "#not a heading"
+\`\`\`
+
+\`\`\`
+plain <block>
+\`\`\`"
+`;
+
+exports[`Markdown elements > emphasis 1`] = `"This is _emphasized_ and _also emphasized_."`;
+
+exports[`Markdown elements > footnotes 1`] = `
+"A claim#footnote[A short note.] and another#footnote[
+First paragraph.
+
+Second paragraph.
+]."
+`;
+
+exports[`Markdown elements > hard line breaks 1`] = `
+"First line\\
+Second line\\
+Third line"
+`;
+
+exports[`Markdown elements > headings levels 1 to 6 1`] = `
+"= One
+
+== Two
+
+=== Three
+
+==== Four
+
+===== Five
+
+====== Six"
+`;
+
+exports[`Markdown elements > images keep the path as written and use max width 1`] = `
+"#image("images/site plan.png", width: 100%)
+
+#image("../shared/logo.svg", width: 100%)"
+`;
+
+exports[`Markdown elements > inline code 1`] = `"Use \`const x = 1\` and #raw("a \`tick\` b")."`;
+
+exports[`Markdown elements > links 1`] = `"#link("https://example.com/path?q=1")[Example] and #link("https://example.com")[Titled]."`;
+
+exports[`Markdown elements > list items with multiple blocks 1`] = `
+"- First paragraph.
+
+  Second paragraph.
+  - Nested
+- Next item"
+`;
+
+exports[`Markdown elements > nested lists 1`] = `
+"- Outer
+  - Inner
+    - Deep
+- Outer two
+  + Ordered child
+  + Second child"
+`;
+
+exports[`Markdown elements > ordered lists 1`] = `
+"+ First
++ Second
++ Third"
+`;
+
+exports[`Markdown elements > ordered lists with a custom start 1`] = `
+"3. Third
+4. Fourth"
+`;
+
+exports[`Markdown elements > paragraphs 1`] = `
+"First paragraph.
+Still first paragraph.
+
+Second paragraph."
+`;
+
+exports[`Markdown elements > reference-style images 1`] = `"#image("assets/logo.svg", width: 100%)"`;
+
+exports[`Markdown elements > reference-style links 1`] = `"See #link("https://example.com")[Example]."`;
+
+exports[`Markdown elements > strikethrough 1`] = `"This is #strike[gone]."`;
+
+exports[`Markdown elements > strong 1`] = `"This is *strong* and *also strong*."`;
+
+exports[`Markdown elements > task list items 1`] = `
+"- ☐ Todo
+- ☑ Done
+- Regular
+  - ☑ Nested done"
+`;
+
+exports[`Markdown elements > thematic breaks 1`] = `
+"Before
+
+#line(length: 100%)
+
+After"
+`;
+
+exports[`Markdown elements > unordered lists 1`] = `
+"- One
+- Two
+- Three"
+`;
