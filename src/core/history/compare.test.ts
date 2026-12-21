@@ -4,7 +4,6 @@ import { type HistoryEntryKind, recordEntry } from './index'
 import { compareEntries, compareSources, latestSentEntry } from './compare'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'
-const NOW = new Date('2026-12-21T12:00:00.000Z')
 
 function at(iso: string): Date {
   return new Date(iso)

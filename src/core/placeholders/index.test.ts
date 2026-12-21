@@ -458,8 +458,8 @@ describe('loops and conditions', () => {
   })
 
   it('does not execute functions or getters from input data', () => {
-    const fn = vi.fn(() => 'executed')
-    const getter = vi.fn(() => 'from getter')
+    const fn = vi.fn<() => string>(() => 'executed')
+    const getter = vi.fn<() => string>(() => 'from getter')
     const data: Record<string, unknown> = { fn, name: 'Acme' }
     const nested: Record<string, unknown> = {}
     Object.defineProperty(nested, 'value', {

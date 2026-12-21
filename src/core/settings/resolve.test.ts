@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { resolveSettings, BUILTIN_THEMES, BUILTIN_LAYOUTS } from './resolve'
-import type { WorkspaceIndex, WorkspaceEntry, WorkspaceDiagnostic } from '../workspace/index'
+import type { WorkspaceEntry, WorkspaceDiagnostic } from '../workspace/index'
 
 type AnyIndexResolve = (kind: 'profile' | 'theme' | 'layout', name: string) => WorkspaceEntry | WorkspaceDiagnostic
 
