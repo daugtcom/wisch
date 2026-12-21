@@ -1,6 +1,6 @@
+import { stringify } from 'yaml';
 import { parseDocument } from './index';
 import { locateFrontmatter } from './parse';
-import type { Diagnostic } from './types';
 
 export interface ActiveSettings {
   profile: string | null;
@@ -42,7 +42,10 @@ export function recordSettings(
   }
 
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
-  const missingLines = missing.map((key) => `${key}: ${active[key]}${newline}`).join('');
+  // Quote values YAML would otherwise read as numbers or booleans (`2026`, `yes`).
+  const missingLines = missing
+    .map((key) => `${key}: ${stringify(active[key]).trimEnd()}${newline}`)
+    .join('');
 
   const { hasFrontmatter, frontmatterText, bodyText } = locateFrontmatter(
     source,

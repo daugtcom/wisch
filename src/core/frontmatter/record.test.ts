@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recordSettings } from './record';
+import { parseDocument } from './index';
 import { readFileSync } from 'fs';
 
 describe('recordSettings', () => {
@@ -123,5 +124,12 @@ describe('recordSettings', () => {
     });
     expect(result.changed).toBe(false);
     expect(result.source).toBe(source);
+  });
+
+  it('quotes names YAML would read as numbers or booleans', () => {
+    const { source } = recordSettings('Body', 'a.md', { profile: '2026', theme: 'yes', layout: 'plain', locale: 'en-GB' });
+    const reparsed = parseDocument(source, 'a.md');
+    expect(reparsed.data.profile).toBe('2026');
+    expect(reparsed.data.theme).toBe('yes');
   });
 });
