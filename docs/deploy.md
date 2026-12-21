@@ -1,0 +1,91 @@
+# Deploying Wisch to Cloudflare Pages
+
+Wisch is a static single-page app deployed to Cloudflare Pages at
+[`wisch.daugt.com`](https://wisch.daugt.com). The build output is `dist/client/`.
+
+## Pages project settings
+
+| Setting | Value |
+| --- | --- |
+| Git repository | `daugtcom/wisch` (GitHub) |
+| Production branch | `main` |
+| Framework preset | `None` |
+| Build command | `npm run build` |
+| Build output directory | `dist/client` |
+| Root directory | empty (repository root) |
+| Environment variable | `NODE_VERSION=24` |
+
+There is no Pages Function and no server runtime. The output directory already
+contains `_shell.html`, `_headers` and `_redirects` (the last two are copied
+from `public/` by Vite).
+
+## Split Typst compiler WASM
+
+Cloudflare Pages rejects any single file larger than 25 MiB. The Typst compiler
+WASM from `@myriaddreamin/typst-ts-web-compiler` is about 27 MiB
+(28,325,178 bytes), so `build/vite-plugin-split-wasm.ts` handles it at build
+time:
+
+- Vite emits the WASM asset as usual from the worker's `?url` import.
+- The plugin's `generateBundle` hook finds the emitted `.wasm` asset larger
+  than 25 MiB, splits it into sequential byte-range parts of at most 24 MiB
+  (`typst_ts_web_compiler_bg-<hash>.wasm.part0`,
+  `typst_ts_web_compiler_bg-<hash>.wasm.part1`, ...) and removes the original
+  file. The current WASM becomes two parts of about 14.2 MB each.
+- The virtual module `virtual:wisch-typst-wasm` tells the worker how many part
+  URLs to derive from the original asset URL (the same URL with `.part0`,
+  `.part1`, ... appended). In `npm run dev` it returns the single URL, so local
+  development is unchanged and never splits the file.
+- The worker fetches all parts from the same origin (the browser caches them as
+  immutable assets), concatenates them into one `Uint8Array`, and passes a
+  `getModule` callback returning those bytes to typst.ts, which instantiates
+  the compiler. Since the bytes are instantiated directly, the parts do not
+  depend on `WebAssembly.instantiateStreaming` MIME checks.
+
+`public/_headers` sets `Cache-Control: public, max-age=31536000, immutable` for
+`/assets/*` and `Content-Type: application/wasm` for the `.wasm` and `.wasm.part*`
+assets. Cloudflare's `_headers` patterns allow only one splat per rule, so the
+current two parts have explicit rules; extra parts still work in the worker even
+if they fall back to `application/octet-stream`.
+
+`public/_redirects` serves `/assets/*` as-is and rewrites every other path to
+`/_shell.html` with status 200, so deep client-side routes boot the SPA. The
+asset rule must stay before the catch-all because Cloudflare Pages follows
+rewrites even when a matching file exists.
+
+## Steps the owner must do manually
+
+These happen in the Cloudflare dashboard and GitHub, not in this repository.
+
+1. **Cloudflare account and domain.** Sign in to Cloudflare with access to the
+   `daugt.com` zone. If `daugt.com` is not already on Cloudflare, add it as a
+   site and change its nameservers at the registrar first.
+2. **Connect the repository.** In the Cloudflare dashboard go to
+   **Workers & Pages → Create → Pages → Connect to Git**, authorize the
+   Cloudflare Pages GitHub app for `daugtcom/wisch`, and select the repository.
+3. **Create the project.** Set the project name to `wisch`, production branch
+   `main`, and use the build settings from the table above (`npm run build`,
+   output `dist/client`, `NODE_VERSION=24`). Click **Save and Deploy** and wait
+   for the first deployment to finish. Check `https://wisch.pages.dev/` and
+   `https://wisch.pages.dev/spike/typst` (the Typst spike should preview and
+   offer a PDF download).
+4. **Attach the custom domain.** In the `wisch` Pages project open
+   **Custom domains → Set up a custom domain** and enter `wisch.daugt.com`.
+   Because `daugt.com` is in the same Cloudflare account, Pages normally creates
+   the DNS record automatically. If it does not, add this record in the
+   `daugt.com` DNS zone:
+   - Type: `CNAME`
+   - Name: `wisch`
+   - Target: `wisch.pages.dev`
+   - Proxy status: proxied (orange cloud)
+   - TTL: Auto
+   Do not add an `A` or `AAAA` record for `wisch`. Wait until the custom domain
+   shows **Active** and the certificate is issued.
+5. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
+   (for example `/spike/typst`), and check that the PDF renders. Optionally
+   check response headers on an asset: `Cache-Control: public,
+   max-age=31536000, immutable` and `Content-Type: application/wasm` for the
+   split parts.
+6. **Ongoing deploys.** Pushes to `main` deploy to production automatically.
+   Pull requests create preview deployments under `*.wisch.pages.dev` unless
+   preview deployments are disabled in the project settings.
