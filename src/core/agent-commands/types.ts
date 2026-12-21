@@ -1,5 +1,6 @@
 import type { Diagnostic } from '../diagnostics'
 import type { LayoutDeclaration } from '../layouts'
+import type { LineMap } from '../markdown'
 import type { RenderAssets } from '../assets'
 import type { Theme } from '../theme'
 import type { HistoryEntry } from '../history'
@@ -136,6 +137,8 @@ export interface DocumentAnalysis {
   markdown: string
   /** Body converted to Typst markup. */
   typst: string
+  /** 1-based Typst body line → 1-based line of `markdown` (the filled body). */
+  lineMap: LineMap
   settings: {
     profile: string | null
     theme: string

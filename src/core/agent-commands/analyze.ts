@@ -480,6 +480,7 @@ export async function analyzeSource(
       bodyStartLine: parsed.bodyStartLine,
       markdown: fill.markdown,
       typst: markdownResult.typst,
+      lineMap: markdownResult.lineMap,
       settings,
       profile,
       theme,
