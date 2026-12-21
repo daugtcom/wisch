@@ -13,7 +13,8 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 | [Storage provider](docs/spec/storage-provider.md) | Settled |
 | [History](docs/spec/history.md) | Settled |
 | [Agents](docs/spec/agents.md) | Settled |
-| Editor and visual direction | Open |
+| [Editor](docs/spec/editor.md) | Settled |
+| Visual direction | Open |
 
 ## Technical direction
 
