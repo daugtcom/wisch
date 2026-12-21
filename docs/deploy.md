@@ -53,6 +53,31 @@ if they fall back to `application/octet-stream`.
 asset rule must stay before the catch-all because Cloudflare Pages follows
 rewrites even when a matching file exists.
 
+## Offline service worker
+
+`build/vite-plugin-service-worker.ts` writes `dist/client/sw.js` after the
+client build. It prepends the precache list (`/_shell.html` and every file in
+`dist/client/assets/`, including fonts and the split WASM parts) and a cache
+version (a hash of that list and the worker source) to
+`build/service-worker.js`. Only production builds register the worker, after
+the page's `load` event; `npm run dev` never does.
+
+- **Install** caches everything, about 30 MB, before the worker counts as
+  installed, so an active worker means the app works offline. Hashed assets
+  already cached by an older version are copied instead of downloaded again.
+- **Navigations** outside `/assets/` get the cached `/_shell.html`, so every
+  route boots offline. `/assets/*` is served cache-first. Anything else goes to
+  the network.
+- **Updates.** The browser checks `/sw.js` on navigation (`_headers` sets
+  `Cache-Control: no-cache`). A new version installs in the background and
+  waits; there is no `skipWaiting`. It takes over on the next visit once every
+  Wisch tab is closed, then deletes the old caches and claims open clients.
+  Open tabs are never reloaded and keep their own version's assets, so no
+  unsaved work is lost, and old hashed assets that the new deploy no longer
+  serves still load from the old cache.
+
+`public/_redirects` serves `/sw.js` before the shell catch-all.
+
 ## Steps the owner must do manually
 
 These happen in the Cloudflare dashboard and GitHub, not in this repository.
