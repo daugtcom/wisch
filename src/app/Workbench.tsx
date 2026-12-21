@@ -1,7 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
+import type { DocumentAnalysis } from '../core/agent-commands'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
@@ -15,10 +16,12 @@ import { FilesPane } from './FilesPane'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
 import { forgetDocument, remember } from './recents'
 import { StatusBar } from './StatusBar'
+import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
 import { useAnalysis } from './useAnalysis'
 import { useDocument, type ReplaceResult } from './useDocument'
-import { usePreview, type PreviewState } from './usePreview'
+import { usePreview, type PreviewDoc, type PreviewState } from './usePreview'
 import { useWorkspace } from './useWorkspace'
+import type { PageTextLayout } from '../render/preview'
 
 const PHONE = '(max-width: 760px)'
 const NO_FIELDS: Record<string, LayoutField> = {}
@@ -233,6 +236,86 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     setPendingAgentEdit(null)
   }, [pendingAgentEdit, text])
 
+  // Source↔PDF index for the open preview document, built once per render
+  // from the PDF's text runs and the analysis that produced it.
+  const jumpCache = useRef<{ doc: PreviewDoc; index: Promise<JumpIndex> } | null>(null)
+  const jumpIndexFor = (doc: PreviewDoc, source: DocumentAnalysis): Promise<JumpIndex> => {
+    if (jumpCache.current?.doc === doc) return jumpCache.current.index
+    const index = (async () => {
+      const layouts: PageTextLayout[] = []
+      for (let n = 1; n <= doc.pageCount; n++) layouts.push(await doc.preview.getTextLayout(n))
+      return buildJumpIndex(source, layouts)
+    })()
+    jumpCache.current = { doc, index }
+    return index
+  }
+  const previewRef = useRef(preview)
+  useEffect(() => {
+    previewRef.current = preview
+  }, [preview])
+  const syncTimer = useRef<{ timer?: number; last: number; pending?: number }>({ last: 0 })
+
+  const handlePageClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const pageEl = (event.target as Element | null)?.closest<HTMLElement>('.page')
+    const pageNumber = Number(pageEl?.dataset.page)
+    const current = previewRef.current
+    if (!pageEl || !pageNumber || current.status !== 'ready') return
+    const rect = pageEl.getBoundingClientRect()
+    const { clientX, clientY } = event
+    void (async () => {
+      try {
+        const [layout, index] = await Promise.all([
+          current.doc.preview.getTextLayout(pageNumber),
+          jumpIndexFor(current.doc, current.analysis),
+        ])
+        if (rect.width <= 0 || rect.height <= 0) return
+        const x = ((clientX - rect.left) / rect.width) * layout.width
+        const y = ((clientY - rect.top) / rect.height) * layout.height
+        const line = sourceLineAtPoint(index, layout, pageNumber - 1, x, y)
+        if (line !== undefined) editorRef.current?.revealLine(line)
+      } catch (error) {
+        console.warn('Wisch could not jump to the clicked text.', error)
+      }
+    })()
+  }
+
+  const syncPreviewToLine = async (line: number) => {
+    const current = previewRef.current
+    if (current.status !== 'ready') return
+    try {
+      const index = await jumpIndexFor(current.doc, current.analysis)
+      if (previewRef.current !== current) return
+      const range = findRangeForSourceLine(index.ranges, line)
+      if (!range) return
+      const pagesEl = container.current
+      const desk = pagesEl?.closest<HTMLElement>('.preview-desk')
+      const pageEl = pagesEl?.querySelector<HTMLElement>(`.page[data-page="${range.page + 1}"]`)
+      if (!desk || !pageEl) return
+      scrollPreviewTo(desk, pageEl, range.y)
+    } catch (error) {
+      console.warn('Wisch could not sync the preview.', error)
+    }
+  }
+
+  // Editor cursor moves arrive with every keypress; scroll the preview at
+  // most every ~120 ms with the latest line.
+  const schedulePreviewSync = (line: number) => {
+    const sync = syncTimer.current
+    sync.pending = line
+    if (sync.timer !== undefined) return
+    const wait = Math.max(0, 120 - (performance.now() - sync.last))
+    sync.timer = window.setTimeout(() => {
+      sync.timer = undefined
+      sync.last = performance.now()
+      const pending = sync.pending
+      sync.pending = undefined
+      if (pending !== undefined) void syncPreviewToLine(pending)
+    }, wait)
+  }
+  useEffect(() => () => {
+    if (syncTimer.current.timer !== undefined) window.clearTimeout(syncTimer.current.timer)
+  }, [])
+
   const replaceWithMark = async (next: string): Promise<ReplaceResult> => {
     const before = text
     const result = await replace(next)
@@ -303,6 +386,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
       analysisText={analysisText}
       agentEditRange={agentEditRange}
       onChange={edit}
+      onCursorLine={schedulePreviewSync}
     />
   )
   const fields = (
@@ -315,7 +399,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
       onChange={edit}
     />
   )
-  const pages = <Preview container={container} state={preview} />
+  const pages = <Preview container={container} state={preview} onPageClick={handlePageClick} />
 
   return (
     <Frame title={label} actions={actions}>
@@ -346,7 +430,24 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   )
 }
 
-function Preview({ container, state }: { container: RefObject<HTMLDivElement | null>; state: PreviewState }) {
+/** Scrolls `desk` so the given vertical position on `pageEl` is visible; does nothing when it already is. */
+function scrollPreviewTo(desk: HTMLElement, pageEl: HTMLElement, yRatio: number) {
+  const deskRect = desk.getBoundingClientRect()
+  const pageRect = pageEl.getBoundingClientRect()
+  if (deskRect.height <= 0 || pageRect.height <= 0) return
+  const pageTop = desk.scrollTop + (pageRect.top - deskRect.top)
+  const target = pageTop + yRatio * pageRect.height
+  const margin = 24
+  if (target >= desk.scrollTop + margin && target <= desk.scrollTop + deskRect.height - margin) return
+  const max = Math.max(0, desk.scrollHeight - desk.clientHeight)
+  desk.scrollTop = Math.max(0, Math.min(target - deskRect.height / 2, max))
+}
+
+function Preview({ container, state, onPageClick }: {
+  container: RefObject<HTMLDivElement | null>
+  state: PreviewState
+  onPageClick: (event: ReactMouseEvent<HTMLDivElement>) => void
+}) {
   const dark = useMediaQuery('(prefers-color-scheme: dark)')
   // The first sheet settles onto the desk once; later renders just update in place.
   const [entering, setEntering] = useState(true)
@@ -383,9 +484,13 @@ function Preview({ container, state }: { container: RefObject<HTMLDivElement | n
             <strong>The preview could not be updated.</strong> {state.message}
           </div>
         )}
+        {/* Clicking paper text jumps to its source line, so the desk surface is interactive without being a control. */}
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
           className="pages"
           ref={container}
+          role="presentation"
+          onClick={onPageClick}
           data-enter={entering && state.status === 'ready' ? '' : undefined}
           data-stale={state.status === 'failed' ? '' : undefined}
         >

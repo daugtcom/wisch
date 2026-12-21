@@ -26,6 +26,8 @@ export interface CodeEditorHandle {
   clearAgentEdit(): void
   /** Opens the list of problems; choosing one jumps to its line. */
   openProblems(): void
+  /** Selects a 1-based source line, scrolls it to the middle and focuses the editor. */
+  revealLine(line: number): void
 }
 
 export interface CodeEditorProps {
@@ -39,6 +41,8 @@ export interface CodeEditorProps {
   analysisText?: string
   agentEditRange?: { from: number; to: number } | null
   onChange: (next: string) => void
+  /** Called with the 1-based line of the primary cursor when it moves. */
+  onCursorLine?: (line: number) => void
 }
 
 const outputMark = Decoration.mark({ class: 'cm-placeholder cm-liquid' })
@@ -160,12 +164,14 @@ const agentEditField = StateField.define<DecorationSet>({
  * external `value` changes replace the document.
  */
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, onChange },
+  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, onChange, onCursorLine },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
+  const onCursorLineRef = useRef(onCursorLine)
+  const lastLineRef = useRef<number | null>(null)
   const lastEmittedRef = useRef<string | null>(null)
   const syncingRef = useRef(false)
   const problemsRef = useRef<readonly LintDiagnostic[]>([])
@@ -175,6 +181,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   useEffect(() => {
     onChangeRef.current = onChange
   }, [onChange])
+
+  useEffect(() => {
+    onCursorLineRef.current = onCursorLine
+  }, [onCursorLine])
 
   useImperativeHandle(ref, () => ({
     focus() {
@@ -189,6 +199,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     openProblems() {
       const view = viewRef.current
       if (view) openLintPanel(view)
+    },
+    revealLine(line) {
+      const view = viewRef.current
+      if (!view) return
+      const doc = view.state.doc
+      const number = Math.max(1, Math.min(Math.trunc(line), doc.lines))
+      const target = doc.line(number)
+      view.dispatch({
+        selection: { anchor: target.from, head: target.to },
+        effects: EditorView.scrollIntoView(target.from, { y: 'center' }),
+      })
+      view.focus()
     },
   }), [])
 
@@ -226,11 +248,19 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
           lintGutter(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of(update => {
-            if (!update.docChanged || syncingRef.current) return
-            const next = update.state.doc.toString()
-            lastEmittedRef.current = next
-            problemsRef.current = []
-            onChangeRef.current(next)
+            if (update.docChanged && !syncingRef.current) {
+              const next = update.state.doc.toString()
+              lastEmittedRef.current = next
+              problemsRef.current = []
+              onChangeRef.current(next)
+            }
+            if (!syncingRef.current && (update.selectionSet || update.docChanged)) {
+              const line = update.state.doc.lineAt(update.state.selection.main.head).number
+              if (line !== lastLineRef.current) {
+                lastLineRef.current = line
+                onCursorLineRef.current?.(line)
+              }
+            }
           }),
         ],
       }),
