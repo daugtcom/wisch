@@ -5,6 +5,14 @@
  */
 import { parseDocument } from './frontmatter';
 
+export {
+  fillPlaceholders,
+  escapeMarkdown,
+  type FillPlaceholdersResult,
+  type PlaceholderContext,
+  type PlaceholderOptions,
+} from './placeholders';
+
 /**
  * Label a document by its frontmatter `title`, then its first Markdown
  * heading (ignoring fenced code blocks), then its filename without `.md`.
