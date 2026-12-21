@@ -37,6 +37,18 @@ const INVOICE_LAYOUT = `// ---
 #set page(margin: 20mm)
 `
 
+/** Screenshot of the first preview page; a re-render may replace the canvas mid-capture. */
+async function previewPageShot(page: Page): Promise<Buffer> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await page.locator('.pages canvas').first().screenshot()
+    } catch (error) {
+      if (attempt >= 3 || !/not attached|detached/i.test(String(error))) throw error
+      await page.waitForTimeout(10)
+    }
+  }
+}
+
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
   await page.getByLabel('Paste text').fill(source)
@@ -78,8 +90,7 @@ test('changing Recipient name in the form updates the source and re-renders the 
   const editor = sourceEditor(page)
   await expectEditorText(editor, source)
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
-  const canvas = page.locator('.pages canvas').first()
-  const before = await canvas.screenshot()
+  const before = await previewPageShot(page)
 
   const recipient = page.getByRole('group', { name: 'Recipient' })
   const name = recipient.getByLabel('Name')
@@ -87,7 +98,7 @@ test('changing Recipient name in the form updates the source and re-renders the 
   await name.fill('Ms Berger')
 
   await expectEditorText(editor, source.replace('  name:', '  name: Ms Berger'))
-  await expect.poll(async () => Buffer.compare(await canvas.screenshot(), before) !== 0, {
+  await expect.poll(async () => Buffer.compare(await previewPageShot(page), before) !== 0, {
     timeout: 20000,
   }).toBe(true)
 })
