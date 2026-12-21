@@ -46,9 +46,6 @@ export async function pickFolder(): Promise<{ id: string; name: string } | undef
   return { id, name: handle.name }
 }
 
-/** In-memory fallback used when browser storage is unavailable (e.g. private windows). */
-let privateWorkspace: MemoryWorkspace | undefined
-
 export async function openWorkspace(id: string): Promise<Opened> {
   if (id === BROWSER_WORKSPACE) {
     try {
