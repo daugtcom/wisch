@@ -1,3 +1,4 @@
+import { Credit } from './Credit'
 import type { Problem } from './preview-source'
 import type { SaveState } from './useDocument'
 
@@ -28,6 +29,7 @@ export function StatusBar({ problems, save }: { problems?: readonly Problem[]; s
         {save ? SAVE_LABEL[save] : ''}
       </span>
       <span className="status-agent">No agent connected</span>
+      <Credit />
     </footer>
   )
 }
