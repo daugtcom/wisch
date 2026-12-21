@@ -245,7 +245,11 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
       const layouts: PageTextLayout[] = []
       for (let n = 1; n <= doc.pageCount; n++) layouts.push(await doc.preview.getTextLayout(n))
       return buildJumpIndex(source, layouts)
-    })()
+    })().catch(error => {
+      // A failed lookup (for example a document closed mid-read) is retried on the next use.
+      if (jumpCache.current?.index === index) jumpCache.current = null
+      throw error
+    })
     jumpCache.current = { doc, index }
     return index
   }
