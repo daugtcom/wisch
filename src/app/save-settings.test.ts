@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { MemoryWorkspace } from '../core/storage/memory'
+import { createWorkspaceIndex } from '../core/workspace'
+import {
+  applyFirstSaveSettings,
+  documentSettingsFromData,
+  resolveActiveSettings,
+} from './save-settings'
+
+const active = { profile: null, theme: 'classic', layout: 'plain', locale: 'en-GB' }
+
+describe('documentSettingsFromData', () => {
+  it('keeps only fields of the right type', () => {
+    expect(documentSettingsFromData({
+      profile: null,
+      theme: 'modern',
+      layout: 3,
+      locale: 'de-AT',
+    })).toEqual({ profile: null, theme: 'modern', locale: 'de-AT' })
+    expect(documentSettingsFromData({ profile: 4 })).toEqual({})
+  })
+})
+
+describe('applyFirstSaveSettings', () => {
+  it('adds missing settings on the first valid save', () => {
+    const result = applyFirstSaveSettings('# Hello\n\nBody\n', 'x.md', active)
+    expect(result.recorded).toBe(true)
+    expect(result.source).toBe(
+      '---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: en-GB\n---\n# Hello\n\nBody\n',
+    )
+  })
+
+  it('keeps explicit settings and marks the document recorded', () => {
+    const source = '---\ntitle: Offer\ntheme: modern\n---\nBody\n'
+    const result = applyFirstSaveSettings(source, 'x.md', active)
+    expect(result.recorded).toBe(true)
+    expect(result.source).toBe(
+      '---\ntitle: Offer\ntheme: modern\nprofile: null\nlayout: plain\nlocale: en-GB\n---\nBody\n',
+    )
+  })
+
+  it('never rewrites invalid frontmatter', () => {
+    const source = '---\ntitle: : bad\n---\nBody\n'
+    const result = applyFirstSaveSettings(source, 'x.md', active)
+    expect(result.recorded).toBe(false)
+    expect(result.source).toBe(source)
+  })
+
+  it('reports recorded when all settings are already present', () => {
+    const source = '---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: en-GB\n---\nBody\n'
+    expect(applyFirstSaveSettings(source, 'x.md', active)).toEqual({ source, recorded: true })
+  })
+})
+
+describe('resolveActiveSettings', () => {
+  it('uses workspace defaults and a profile-suggested theme', async () => {
+    const workspace = new MemoryWorkspace({
+      'wisch.json': JSON.stringify({ profile: 'daugt', layout: 'letter' }),
+      'profiles/daugt.json': JSON.stringify({ theme: 'modern' }),
+    })
+    const provider = workspace.open()
+    const index = await createWorkspaceIndex(provider)
+    try {
+      const settings = await resolveActiveSettings(provider, index, 'x.md', '# Hi\n', 'de-AT')
+      expect(settings).toEqual({ profile: 'daugt', theme: 'modern', layout: 'letter', locale: 'de-AT' })
+      const own = await resolveActiveSettings(
+        provider,
+        index,
+        'x.md',
+        '---\nprofile: null\nlayout: plain\nlocale: en-GB\n---\n# Hi\n',
+        'de-AT',
+      )
+      expect(own).toEqual({ profile: null, theme: 'classic', layout: 'plain', locale: 'en-GB' })
+    } finally {
+      index.dispose()
+    }
+  })
+})

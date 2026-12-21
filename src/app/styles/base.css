@@ -420,6 +420,57 @@ a.wordmark:hover {
   margin-top: 4px;
 }
 
+/* Conflict view: both versions side by side */
+.dialog-conflict {
+  width: min(980px, calc(100vw - 32px));
+}
+
+.conflict-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.conflict-column {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conflict-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.conflict-textarea {
+  min-height: 260px;
+  resize: vertical;
+}
+
+.conflict-textarea[readonly] {
+  background: var(--pane);
+  color: var(--muted);
+}
+
+.conflict-missing {
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  padding: 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .conflict-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

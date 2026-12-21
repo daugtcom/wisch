@@ -7,6 +7,7 @@ import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
 import { PreparedPdfButton, UndoAgentEditButton, useAgentBridge, type AgentBridgeView } from './agent'
+import { ConflictDialog } from './ConflictDialog'
 import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
@@ -196,7 +197,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   filesButton: ReactNode
   agent: AgentBridgeView
 }) {
-  const { state, edit, replace, flush } = useDocument(provider, path)
+  const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, index)
   const text = state.status === 'ready' ? state.text : undefined
   // Diagnostics and preview conversion wait for a pause in typing so large
   // documents stay responsive; the editor itself updates synchronously.
@@ -366,13 +367,31 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   )
 
   if (state.status === 'missing') {
+    const draft = state.draft
     return (
       <Frame actions={<>{filesButton}{agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}</>}>
         <div className="layout" data-phone={phone ? '' : undefined}>
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
             <h1 className="notice-title">This document no longer exists</h1>
-            <p className="notice-text">“{path}” was moved or deleted. Choose another document in Files.</p>
+            <p className="notice-text">
+              {draft !== undefined
+                ? `“${path}” was moved or deleted, but an unsaved draft is still in this browser.`
+                : `“${path}” was moved or deleted. Choose another document in Files.`}
+            </p>
+            {draft !== undefined && (
+              <button
+                className="button"
+                data-variant="primary"
+                type="button"
+                onClick={() => {
+                  downloadSource(path, draft)
+                  discardDraft()
+                }}
+              >
+                Download draft
+              </button>
+            )}
           </div>
         </div>
         <StatusBar agent={agent} />
@@ -430,8 +449,20 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         </div>
       )}
       <StatusBar problems={problems} save={state.status === 'ready' ? state.save : undefined} agent={agent} />
+      {state.status === 'ready' && state.conflict && (
+        <ConflictDialog conflict={state.conflict} path={path} onResolve={resolveConflict} />
+      )}
     </Frame>
   )
+}
+
+/** Downloads `source` as a recovered copy of `path`. */
+function downloadSource(path: string, source: string) {
+  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/markdown' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: `${name} (recovered).md` })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** Scrolls `desk` so the given vertical position on `pageEl` is visible; does nothing when it already is. */
