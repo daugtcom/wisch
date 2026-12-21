@@ -91,9 +91,8 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
 3. **Create the project.** Set the project name to `wisch`, production branch
    `main`, and use the build settings from the table above (`npm run build`,
    output `dist/client`, `NODE_VERSION=24`). Click **Save and Deploy** and wait
-   for the first deployment to finish. Check `https://wisch.pages.dev/` and
-   `https://wisch.pages.dev/spike/typst` (the Typst spike should preview and
-   offer a PDF download).
+   for the first deployment to finish. Check `https://wisch.pages.dev/`: paste some text,
+   create a document and check that the preview renders and Download PDF works.
 4. **Attach the custom domain.** In the `wisch` Pages project open
    **Custom domains → Set up a custom domain** and enter `wisch.daugt.com`.
    Because `daugt.com` is in the same Cloudflare account, Pages normally creates
@@ -107,7 +106,7 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
    Do not add an `A` or `AAAA` record for `wisch`. Wait until the custom domain
    shows **Active** and the certificate is issued.
 5. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
-   (for example `/spike/typst`), and check that the PDF renders. Optionally
+   (for example `/start`), create a document and check that the PDF renders. Optionally
    check response headers on an asset: `Cache-Control: public,
    max-age=31536000, immutable` and `Content-Type: application/wasm` for the
    split parts.
