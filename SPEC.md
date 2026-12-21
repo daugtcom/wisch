@@ -12,7 +12,7 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 | [Workspace](docs/spec/workspace.md) | Settled |
 | [Storage provider](docs/spec/storage-provider.md) | Settled |
 | [History](docs/spec/history.md) | Settled |
-| WebMCP | Support researched; agent capabilities open |
+| [Agents](docs/spec/agents.md) | Settled |
 | Editor and visual direction | Open |
 
 ## Technical direction

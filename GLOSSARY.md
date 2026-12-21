@@ -27,6 +27,13 @@ _Avoid_: Revision, version, checkpoint
 A history entry marking that the document went to someone, with a date and a note.
 _Avoid_: Issued, final, done
 
+**Agent**:
+An assistant that works on a workspace through Wisch's tools or directly on its files.
+_Avoid_: Bot, AI
+
+**Format guide**:
+The instructions that teach an agent how to write Wisch documents, templates, profiles, themes and layouts.
+
 **Workspace defaults**:
 The profile, theme, layout and locale used when a document has no selection of its own.
 
