@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { parseTheme, themeToTypst, type Theme } from '../src/core/theme'
+import {
+  BUILTIN_THEME_DEFINITIONS,
+  parseTheme,
+  themeToTypst,
+  type BuiltinThemeId,
+  type Theme,
+} from '../src/core/theme'
 
 async function pageTexts(path: string) {
   const task = getDocument({ data: new Uint8Array(await readFile(path)) })
@@ -141,6 +147,117 @@ test('loads a theme font file and selects it by family name offline', async ({ c
   expect(Buffer.compare(defaultPdf, customPdf)).not.toBe(0)
   expect(defaultPdf.toString('latin1')).not.toContain('Barlow')
   expect(customPdf.toString('latin1')).toContain('Barlow')
+  expect(external).toEqual([])
+  expect(errors).toEqual([])
+})
+
+async function renderBuiltinPdf(page: Page, id: BuiltinThemeId) {
+  await page.goto('/spike/typst')
+  const download = page.getByRole('link', { name: 'Download PDF' })
+  await expect(download).toBeVisible({ timeout: 20000 })
+  const original = await download.getAttribute('href')
+  const source = `${themeToTypst(BUILTIN_THEME_DEFINITIONS[id])}
+= Grüße aus Berlin
+
+Ein Absatz mit Umlauten: äöüß — und noch etwas Text im Fließtext.
+
+== Abschnitt
+
+Zweiter Absatz mit #text(fill: wisch-theme.accent)[Akzent] und normalem Text.
+`
+  await page.getByRole('textbox', { name: 'Typst source' }).fill(source)
+  await expect(download).toBeVisible({ timeout: 20000 })
+  await expect(download).not.toHaveAttribute('href', original!)
+  const beforeFonts = await download.getAttribute('href')
+  await page.getByLabel('Built-in theme').selectOption(id)
+  await expect(download).toBeVisible({ timeout: 20000 })
+  await expect(download).not.toHaveAttribute('href', beforeFonts!)
+  const saved = page.waitForEvent('download')
+  await download.click()
+  return readFile(await (await saved).path())
+}
+
+test('renders the built-in classic, modern and compact themes with bundled fonts offline', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  const external: string[] = []
+  const errors: string[] = []
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) {
+      external.push(url.href)
+      return route.abort()
+    }
+    return route.continue()
+  })
+  page.on('pageerror', error => errors.push(error.message))
+
+  const pdfs: Record<BuiltinThemeId, Buffer> = {
+    classic: await renderBuiltinPdf(page, 'classic'),
+    modern: await renderBuiltinPdf(page, 'modern'),
+    compact: await renderBuiltinPdf(page, 'compact'),
+  }
+
+  for (const pdf of Object.values(pdfs)) {
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  }
+  expect(Buffer.compare(pdfs.classic, pdfs.modern)).not.toBe(0)
+  expect(Buffer.compare(pdfs.classic, pdfs.compact)).not.toBe(0)
+  expect(Buffer.compare(pdfs.modern, pdfs.compact)).not.toBe(0)
+
+  const classic = pdfs.classic.toString('latin1')
+  const modern = pdfs.modern.toString('latin1')
+  const compact = pdfs.compact.toString('latin1')
+  expect(classic).toContain('Literata')
+  expect(classic).not.toContain('Manrope')
+  expect(modern).toContain('Manrope')
+  expect(modern).toContain('Literata')
+  expect(compact).toContain('Manrope')
+  expect(compact).not.toContain('Literata')
+
+  // German text survives with the bundled fonts.
+  const saved = pdfs.compact
+  const task = getDocument({ data: new Uint8Array(saved) })
+  const pdf = await task.promise
+  const { items } = await (await pdf.getPage(1)).getTextContent()
+  const text = items.map(item => ('str' in item ? item.str : '')).join(' ')
+  await task.destroy()
+  expect(text).toContain('Grüße')
+  expect(text).toContain('Umlauten')
+
+  expect(external).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('the workbench preview uses the bundled classic theme by default offline', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  const external: string[] = []
+  const errors: string[] = []
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) {
+      external.push(url.href)
+      return route.abort()
+    }
+    return route.continue()
+  })
+  page.on('pageerror', error => errors.push(error.message))
+
+  await page.goto('/')
+  await page.getByLabel('Paste text').fill('# Angebot\n\nGuten Tag,\n')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const path = await (await saved).path()
+  const pdf = await readFile(path)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(pdf.toString('latin1')).toContain('Literata')
   expect(external).toEqual([])
   expect(errors).toEqual([])
 })

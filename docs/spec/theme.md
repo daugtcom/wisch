@@ -1,6 +1,6 @@
 # Theme JSON
 
-Status: implementation of [Profiles, themes and layouts](profiles-themes-layouts.md). A theme lives in `themes/<id>/theme.json`; asset paths are relative to that folder and nothing is fetched from the internet.
+Status: implementation of [Profiles, themes and layouts](profiles-themes-layouts.md). A theme lives in `themes/<id>/theme.json`; asset paths are relative to that folder and nothing is fetched from the internet. The themes shipped with Wisch (`classic`, `modern`, `compact`) are listed in [Built-in themes](builtin-themes.md).
 
 ```json
 {

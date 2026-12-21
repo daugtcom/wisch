@@ -55,10 +55,11 @@ describe('analyzeDocument', () => {
     expect(directive).toEqual([expect.objectContaining({ severity: 'warning', line: 5 })])
   })
 
-  it('renders the body on the default theme', () => {
+  it('renders the body on the built-in classic theme', () => {
     const { typst, fields } = analyzeDocument('---\nrecipient:\n  name: Alex\n---\nDear Alex,\n', 'a.md')
     expect(fields).toEqual({ recipient: { name: 'Alex' } })
-    expect(typst).toContain('#set text(font: "Atkinson Hyperlegible"')
+    expect(typst).toContain('#set text(font: "Literata"')
+    expect(typst).toContain('#show heading: set text(font: "Literata")')
     expect(typst).toContain('Dear Alex,')
   })
 })
