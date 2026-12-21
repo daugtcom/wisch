@@ -189,6 +189,22 @@ code {
   user-select: none;
 }
 
+.menu-item[data-inset] {
+  padding-left: 32px;
+}
+
+.menu-check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  margin-right: 6px;
+  color: var(--ink);
+}
+
+.menu-check[data-unchecked] {
+  visibility: hidden;
+}
+
 .menu-item[data-highlighted] {
   background: var(--hover);
 }
@@ -207,14 +223,14 @@ code {
 .stamp {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px 3px;
+  padding: 2px 7px 3px;
   border: 1.5px solid currentColor;
   border-radius: 3px;
   outline: 1px solid currentColor;
   outline-offset: 1.5px;
   color: var(--stamp);
   font-family: var(--font-ui);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1;
