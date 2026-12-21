@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, PDFWorker } from 'pdfjs-dist'
+import { getDocument, GlobalWorkerOptions, PDFWorker, Util, type PDFPageProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = workerUrl
@@ -10,31 +10,147 @@ export interface PageImageOptions {
   maxPages?: number
   /** JPEG quality between 0 and 1; defaults to 0.82. */
   quality?: number
+/**
+ * Pages are rasterised at 1.5x so they stay crisp when the preview pane is
+ * wide, matching the original fixed rendering scale. Page sizes in
+ * `OpenedPreview.sizes` are in PDF points (scale 1) and placeholders reserve
+ * the right aspect ratio before a page is drawn.
+ */
+export const PREVIEW_SCALE = 1.5
+
+export interface PageSize {
+  width: number
+  height: number
+}
+
+/** One text run on a page, positioned in viewport pixels at `PREVIEW_SCALE`. */
+export interface PageTextItem {
+  str: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface PageTextLayout {
+  width: number
+  height: number
+  /** Text runs in reading order, in viewport pixels. */
+  items: PageTextItem[]
+}
+
+/**
+ * An opened PDF ready for lazy previewing. Pages are drawn only when asked,
+ * and page text is extracted on demand, so a long document costs nothing
+ * until the reader scrolls to a page or clicks it.
+ */
+export interface OpenedPreview {
+  pageCount: number
+  sizes: PageSize[]
+  /** Paints `pageNumber` (1-based) into a fresh canvas; rejects with AbortError when `signal` aborts. */
+  renderPage(pageNumber: number, signal?: AbortSignal): Promise<HTMLCanvasElement>
+  /** Text runs of `pageNumber` with positions, cached per page. */
+  getTextLayout(pageNumber: number): Promise<PageTextLayout>
+  destroy(): Promise<void>
+}
+
+function abortError() {
+  return new DOMException('The page render was cancelled.', 'AbortError')
 }
 
 export function createPreview() {
   const worker = new PDFWorker()
 
-  async function paint(data: Uint8Array) {
+  async function open(data: Uint8Array): Promise<OpenedPreview> {
     const task = getDocument({ data, worker })
-    try {
-      const pdf = await task.promise
-      const pages = []
-      for (let n = 1; n <= pdf.numPages; n++) {
-        const page = await pdf.getPage(n)
-        const viewport = page.getViewport({ scale: 1.5 })
-        const canvas = document.createElement('canvas')
-        canvas.setAttribute('role', 'img')
-        canvas.setAttribute('aria-label', `Page ${n}`)
-        canvas.width = viewport.width
-        canvas.height = viewport.height
-        canvas.style.width = '100%'
-        await page.render({ canvas, viewport }).promise
-        pages.push(canvas)
+    const pdf = await task.promise
+    const pageCache = new Map<number, Promise<PDFPageProxy>>()
+    const textCache = new Map<number, Promise<PageTextLayout>>()
+
+    const getPage = (pageNumber: number) => {
+      let page = pageCache.get(pageNumber)
+      if (!page) {
+        page = pdf.getPage(pageNumber)
+        pageCache.set(pageNumber, page)
       }
-      return pages
-    } finally {
-      await task.destroy()
+      return page
+    }
+
+    // Every page's viewport at scale 1 reserves the placeholder's aspect ratio.
+    const sizes = await Promise.all(
+      Array.from({ length: pdf.numPages }, async (_, index) => {
+        const page = await getPage(index + 1)
+        const viewport = page.getViewport({ scale: 1 })
+        return { width: viewport.width, height: viewport.height }
+      }),
+    )
+
+    async function renderPage(pageNumber: number, signal?: AbortSignal): Promise<HTMLCanvasElement> {
+      if (signal?.aborted) throw abortError()
+      const page = await getPage(pageNumber)
+      if (signal?.aborted) throw abortError()
+      const viewport = page.getViewport({ scale: PREVIEW_SCALE })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.floor(viewport.width)
+      canvas.height = Math.floor(viewport.height)
+      canvas.setAttribute('role', 'img')
+      canvas.setAttribute('aria-label', `Page ${pageNumber}`)
+      canvas.style.width = '100%'
+      canvas.style.height = '100%'
+      const render = page.render({ canvas, viewport })
+      const cancel = () => render.cancel()
+      signal?.addEventListener('abort', cancel, { once: true })
+      try {
+        // PDF.js rasterises in requestAnimationFrame slices, keeping the main thread free.
+        await render.promise
+        return canvas
+      } catch (error) {
+        if (signal?.aborted) throw abortError()
+        throw error
+      } finally {
+        signal?.removeEventListener('abort', cancel)
+      }
+    }
+
+    async function getTextLayout(pageNumber: number): Promise<PageTextLayout> {
+      let layout = textCache.get(pageNumber)
+      if (!layout) {
+        layout = (async () => {
+          const page = await getPage(pageNumber)
+          const viewport = page.getViewport({ scale: PREVIEW_SCALE })
+          const content = await page.getTextContent()
+          const items: PageTextItem[] = []
+          for (const raw of content.items) {
+            if (!('str' in raw) || raw.str.length === 0) continue
+            const tx = Util.transform(viewport.transform, raw.transform)
+            const height = Math.hypot(tx[2], tx[3]) || Math.abs(raw.height) * viewport.scale
+            if (height === 0) continue
+            items.push({
+              str: raw.str,
+              // `tx[5]` is the baseline; lift the box to the glyph tops.
+              x: tx[4],
+              y: tx[5] - height * 0.8,
+              width: raw.width * viewport.scale,
+              height,
+            })
+          }
+          return { width: viewport.width, height: viewport.height, items }
+        })()
+        textCache.set(pageNumber, layout)
+      }
+      return layout
+    }
+
+    return {
+      pageCount: pdf.numPages,
+      sizes,
+      renderPage,
+      getTextLayout,
+      async destroy() {
+        pageCache.clear()
+        textCache.clear()
+        await task.destroy()
+      },
     }
   }
 
@@ -71,5 +187,5 @@ export function createPreview() {
     }
   }
 
-  return { paint, pageImages, dispose: () => worker.destroy() }
+  return { open, pageImages, dispose: () => worker.destroy() }
 }
