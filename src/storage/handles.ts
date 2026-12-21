@@ -17,7 +17,49 @@ export interface HandleWorkspaceOptions {
   root: () => Promise<FileSystemDirectoryHandle>
   /** Names the Web Lock and the BroadcastChannel shared by every tab on this workspace. */
   key: string
+  /**
+   * Also report changes made outside the browser, such as by an editor, agent
+   * or Git in a folder on disk. Other tabs are always reported.
+   */
+  outsideChanges?: OutsideChangeOptions
 }
+
+/** How a watched workspace notices changes made outside the browser. */
+export interface OutsideChangeOptions {
+  /** Use `FileSystemObserver` where the browser has it. Defaults to `true`. */
+  observer?: boolean
+  /** Milliseconds between checks of recently read or written files, while no observer runs. Defaults to 2000. */
+  fileInterval?: number
+  /** Milliseconds between checks of the whole tree, also as a safety net for the observer. Defaults to 30000. */
+  treeInterval?: number
+}
+
+/** A file's size and modification time: the tag is only hashed again when they change. */
+interface Stamp { size: number; modified: number }
+
+/** A running check for outside changes, while the workspace has listeners. */
+interface Detection {
+  /** The files as last seen, by path. */
+  known: Map<string, Stamp>
+  stop: () => void
+}
+
+/** The minimal `FileSystemObserver` surface used here; the API is still experimental. */
+interface ObserverRecord {
+  type: 'appeared' | 'disappeared' | 'modified' | 'moved' | 'unknown' | 'errored'
+  relativePathComponents: string[]
+  changedHandle: FileSystemHandle | null
+}
+interface Observer {
+  observe(handle: FileSystemDirectoryHandle, options: { recursive: boolean }): Promise<void>
+  disconnect(): void
+}
+type ObserverConstructor = new (callback: (records: ObserverRecord[]) => void) => Observer
+
+/** How many recently read or written files are polled for outside changes. */
+const hotFiles = 8
+/** Milliseconds without observer records before the reported files are checked. */
+const observerSettle = 100
 
 /** A normalized file path and the directory holding it, or `null` if that directory is missing. */
 type Located = { path: string; name: string; parent: FileSystemDirectoryHandle | null }
@@ -31,10 +73,15 @@ const permissionLost = { ok: false, error: { code: 'permission-lost' } } as cons
  * Origin Private File System or a folder the user picked. Writes and deletes
  * hold a Web Lock on `key`, so check-then-write is atomic across tabs, and are
  * announced on the BroadcastChannel `key` so other tabs' watchers report them.
+ * With `outsideChanges`, watchers also report changes by other programs.
  */
-export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): StorageProvider {
+export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspaceOptions): StorageProvider {
   const listeners = new Set<StorageListener>()
   let channel: BroadcastChannel | undefined
+  let detection: Detection | undefined
+  let starting: Promise<Detection> | undefined
+  // Recently read or written paths, oldest first: likely the open documents.
+  const hot = new Set<string>()
   // Events are delivered one batch at a time, in order, so the last one for a path wins.
   let queue = Promise.resolve()
 
@@ -65,9 +112,148 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
 
   function unsubscribe(listener: StorageListener) {
     listeners.delete(listener)
-    if (listeners.size || !channel) return
-    channel.close()
+    if (listeners.size) return
+    detection?.stop()
+    detection = undefined
+    channel?.close()
     channel = undefined
+  }
+
+  function touch(path: string) {
+    hot.delete(path)
+    hot.add(path)
+    if (hot.size > hotFiles) hot.delete(hot.values().next().value!)
+  }
+
+  /** Records a file this provider or another tab changed, so a later scan does not report it again. */
+  function remember(path: string, file: File | null) {
+    if (!detection) return
+    if (file) detection.known.set(path, stampOf(file))
+    else detection.known.delete(path)
+  }
+
+  /** Starts checking for outside changes from the files as they are now. */
+  async function detect(options: OutsideChangeOptions): Promise<Detection> {
+    const { observer: useObserver = true, fileInterval = 2000, treeInterval = 30000 } = options
+    const files = new Map<string, File>()
+    await collect(await root(), '', files)
+    const known = new Map([...files].map(([path, file]) => [path, stampOf(file)]))
+    const timers = [setInterval(() => scan(current, null), treeInterval)]
+    let filePoll: ReturnType<typeof setInterval> | undefined
+    let observer: Observer | undefined
+    // Files the observer reported since the last scan, or `null` for the whole tree.
+    let pending: Set<string> | null = new Set()
+    let settling: ReturnType<typeof setTimeout> | undefined
+
+    const recheck = () => {
+      if (document.visibilityState === 'visible') scan(current, null)
+    }
+    const page = typeof document !== 'undefined'
+    const pollFiles = () => {
+      filePoll ??= setInterval(() => scan(current, [...hot]), fileInterval)
+    }
+    const current: Detection = {
+      known,
+      stop() {
+        for (const timer of [...timers, filePoll]) clearInterval(timer)
+        clearTimeout(settling)
+        observer?.disconnect()
+        if (!page) return
+        removeEventListener('focus', recheck)
+        document.removeEventListener('visibilitychange', recheck)
+      },
+    }
+
+    // Events can be missed while the tab sleeps, so look again when the user comes back.
+    if (page) {
+      addEventListener('focus', recheck)
+      document.addEventListener('visibilitychange', recheck)
+    }
+
+    const Observer = (globalThis as { FileSystemObserver?: ObserverConstructor }).FileSystemObserver
+    if (useObserver && Observer) {
+      // Records are only a hint to look again: their details are not trusted.
+      const candidate = new Observer(records => {
+        if (observer !== candidate) return
+        if (records.some(record => record.type === 'errored')) {
+          // The root moved or vanished, access ended, or the OS ran out of watches.
+          candidate.disconnect()
+          observer = undefined
+          pollFiles()
+          return scan(current, null)
+        }
+        for (const record of records) {
+          const file = record.changedHandle?.kind === 'file' && record.type !== 'moved' && record.type !== 'unknown'
+          if (!file) pending = null
+          else pending?.add(record.relativePathComponents.join('/'))
+        }
+        // Programs write in steps, such as creating an empty file and then filling it: wait until they settle.
+        clearTimeout(settling)
+        settling = setTimeout(() => {
+          scan(current, pending && [...pending])
+          pending = new Set()
+        }, observerSettle)
+      })
+      try {
+        await candidate.observe(await root(), { recursive: true })
+        observer = candidate
+      } catch {
+        candidate.disconnect()
+      }
+    }
+    if (!observer) pollFiles()
+    return current
+  }
+
+  /**
+   * Compares the files at `paths`, or the whole tree if `null`, with the last
+   * scan and reports the differences. Only changed files are hashed.
+   */
+  function scan(scanning: Detection, paths: string[] | null) {
+    deliver(async () => {
+      if (detection !== scanning) return []
+      const { known } = scanning
+      const files = new Map<string, File | null>()
+      try {
+        if (paths) {
+          for (const path of paths) {
+            const located = await locate(root, path)
+            if (located.ok) files.set(located.value.path, await statFile(located.value))
+          }
+        } else {
+          await collect(await root(), '', files)
+          for (const path of known.keys()) if (!files.has(path)) files.set(path, null)
+        }
+      } catch (error) {
+        // The root folder is gone or moved: nothing to compare until it is back.
+        if (isError(error, 'NotFoundError')) return []
+        throw error
+      }
+
+      const events: StorageEvent[] = []
+      for (const [path, file] of files) {
+        const before = known.get(path)
+        if (!file) {
+          if (!before) continue
+          known.delete(path)
+          events.push({ type: 'deleted', path })
+          continue
+        }
+        const stamp = stampOf(file)
+        if (before && before.size === stamp.size && before.modified === stamp.modified) continue
+        let versionTag: VersionTag
+        try {
+          versionTag = await tagOf(file)
+        } catch (error) {
+          // Changed again while hashing: the next scan picks it up.
+          if (isError(error, 'NotReadableError') || isError(error, 'NotFoundError')) continue
+          throw error
+        }
+        known.set(path, stamp)
+        events.push({ type: before ? 'changed' : 'created', path, versionTag })
+      }
+      return events
+    })
   }
 
   /** Reports this provider's own change here and in every other tab. */
@@ -90,6 +276,7 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
         const current = await currentFile(located.value)
         if (!current.ok) continue
         const { path } = located.value
+        remember(path, current.value?.file ?? null)
         if (!current.value) events.push({ type: 'deleted', path })
         else events.push({ type: notice.type === 'deleted' ? 'created' : notice.type, path, versionTag: current.value.versionTag })
       }
@@ -114,6 +301,7 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
       const current = await currentFile(located.value)
       if (!current.ok) return current
       if (!current.value) return notFound(located.value.path)
+      touch(located.value.path)
       const bytes = new Uint8Array(await current.value.file.arrayBuffer())
       return { ok: true, value: { bytes, versionTag: current.value.versionTag } }
     }),
@@ -132,16 +320,23 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
         if (conflict) return conflict
 
         const handle = await (await directory(await root(), normalized, true)).getFileHandle(name, { create: true })
-        let versionTag = await writeFile(handle, content)
-        if (versionTag === before?.versionTag) {
+        // The state just checked; a new file is the empty one `getFileHandle` created.
+        let written = await writeFile(handle, content, before ? { size: before.file.size, modified: before.modified } : stampOf(await handle.getFile()))
+        if (written.ok && written.versionTag === before?.versionTag) {
           // Identical content within the same timestamp kept the old tag: write again once the clock moved on.
           await clockPast(before.modified)
-          versionTag = await writeFile(handle, content)
-          if (versionTag === before.versionTag) throw new Error(`The file clock did not advance for ${normalized}`)
+          written = await writeFile(handle, content, stampOf(written.file))
+          if (written.ok && written.versionTag === before.versionTag) throw new Error(`The file clock did not advance for ${normalized}`)
+        }
+        if (!written.ok) {
+          const actualVersionTag = written.file ? await tagOf(written.file) : null
+          return { ok: false, error: { code: 'conflict', path: normalized, actualVersionTag } } as const
         }
 
-        announce({ type: before ? 'changed' : 'created', path: normalized, versionTag })
-        return { ok: true, value: versionTag }
+        touch(normalized)
+        remember(normalized, written.file)
+        announce({ type: before ? 'changed' : 'created', path: normalized, versionTag: written.versionTag })
+        return { ok: true, value: written.versionTag }
       })
     }),
 
@@ -157,9 +352,12 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
         const conflict = check(normalized, before, expected)
         if (conflict) return conflict
 
+        // As with writes, a change by another program between the check and here is lost.
         await parent!.removeEntry(name)
         // A file recreated with the same content must get a later timestamp, so a different tag.
         await clockPast(before!.modified)
+        hot.delete(normalized)
+        remember(normalized, null)
         announce({ type: 'deleted', path: normalized })
         return { ok: true, value: undefined }
       }),
@@ -167,6 +365,13 @@ export function openHandleWorkspace({ root, key }: HandleWorkspaceOptions): Stor
 
     watch: listener => guard(async () => {
       await root()
+      if (outsideChanges && !detection) {
+        // Concurrent first watchers share one start, which records the files as they are now.
+        starting ??= detect(outsideChanges).finally(() => { starting = undefined })
+        const started = await starting
+        if (!detection) detection = started
+        else if (detection !== started) started.stop()
+      }
       // Wrap so the same listener can subscribe twice and unsubscribe independently.
       const subscription: StorageListener = event => listener(event)
       listeners.add(subscription)
@@ -216,11 +421,33 @@ async function currentFile({ path, name, parent }: Located): Promise<StorageResu
   }
 }
 
-async function writeFile(handle: FileSystemFileHandle, content: Uint8Array<ArrayBuffer>) {
+/**
+ * Writes `content` unless the file no longer matches `base`, the state the
+ * caller checked. Returns the file as it was found on a mismatch.
+ */
+async function writeFile(handle: FileSystemFileHandle, content: Uint8Array<ArrayBuffer>, base: Stamp) {
   const writable = await handle.createWritable()
-  await writable.write(content)
-  await writable.close()
-  return tagOf(await handle.getFile(), content)
+  try {
+    await writable.write(content)
+    // The write is staged until close(), so check again before it replaces the file.
+    // There is no compare-and-swap in the File System Access API: a change by
+    // another program between this check and close() is still overwritten.
+    // Tabs on this workspace hold the Web Lock and never race each other here.
+    const now = await handle.getFile().catch((error: unknown) => {
+      if (isError(error, 'NotFoundError')) return null
+      throw error
+    })
+    if (!now || now.size !== base.size || now.lastModified !== base.modified) {
+      await writable.abort()
+      return { ok: false, file: now } as const
+    }
+    await writable.close()
+  } catch (error) {
+    await writable.abort().catch(() => {})
+    throw error
+  }
+  const file = await handle.getFile()
+  return { ok: true, file, versionTag: await tagOf(file, content) } as const
 }
 
 function check(path: string, current: Current, expected: VersionTag | null | undefined) {
@@ -231,6 +458,7 @@ function check(path: string, current: Current, expected: VersionTag | null | und
 
 async function walk(directory: FileSystemDirectoryHandle, prefix: string, entries: StorageEntry[]) {
   for await (const handle of directory.values()) {
+    if (isSwapFile(handle)) continue
     const path = prefix + handle.name
     if (handle.kind === 'directory') {
       entries.push({ kind: 'directory', path })
@@ -240,6 +468,40 @@ async function walk(directory: FileSystemDirectoryHandle, prefix: string, entrie
       entries.push({ kind: 'file', path, size: file.size, versionTag: await tagOf(file) })
     }
   }
+}
+
+/** Every file below `directory` by path, skipping entries that vanish while walking. */
+async function collect(directory: FileSystemDirectoryHandle, prefix: string, files: Map<string, File | null>) {
+  for await (const handle of directory.values()) {
+    if (isSwapFile(handle)) continue
+    const path = prefix + handle.name
+    try {
+      if (handle.kind === 'directory') await collect(handle, `${path}/`, files)
+      else files.set(path, await handle.getFile())
+    } catch (error) {
+      if (!isError(error, 'NotFoundError')) throw error
+    }
+  }
+}
+
+/** The file at `located` without hashing it, `null` if it is missing or not a file. */
+async function statFile({ name, parent }: Located) {
+  if (!parent) return null
+  try {
+    return await (await parent.getFileHandle(name)).getFile()
+  } catch (error) {
+    if (isError(error, 'NotFoundError') || isError(error, 'TypeMismatchError')) return null
+    throw error
+  }
+}
+
+/** Chrome stages writes to a folder on disk in a `<name>.crswap` file next to it. */
+function isSwapFile(handle: FileSystemHandle) {
+  return handle.kind === 'file' && handle.name.endsWith('.crswap')
+}
+
+function stampOf(file: File): Stamp {
+  return { size: file.size, modified: file.lastModified }
 }
 
 /**
