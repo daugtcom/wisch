@@ -103,7 +103,7 @@ test.describe('desktop', () => {
     await expect(page.locator('.status-count')).toHaveCount(0)
   })
 
-  test('opens with the keyboard, focuses the list and returns focus on Escape', async ({ page }) => {
+  test('opens with the keyboard, focuses the list and returns focus on Escape', async ({ page, browserName }) => {
     await pasteDocument(page, BROKEN)
     const trigger = page.getByRole('button', { name: '2 problems', exact: true })
     await expect(trigger).toBeVisible()
@@ -112,7 +112,8 @@ test.describe('desktop', () => {
     const panel = page.getByRole('dialog', { name: 'Problems' })
     await expect(panel).toBeVisible()
     await expect(panel.locator('.problem-item').first()).toBeFocused()
-    await page.keyboard.press('Tab')
+    // WebKit follows Safari: plain Tab skips buttons unless full keyboard access is on (Option+Tab).
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
     await expect(panel.locator('.problem-item').nth(1)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
