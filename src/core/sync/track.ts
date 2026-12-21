@@ -48,6 +48,8 @@ export interface DocumentTracker {
   readonly dirty: boolean
   /** Register a handler for external change events; returns an unsubscribe. */
   onExternalChange(handler: (event: TrackEvent) => void): () => void
+  /** Stops watching the provider. No further external-change events fire. */
+  dispose(): void
   /** Records the current local source (the editor text). */
   edit(source: string): void
   save(newSource: string): Promise<SaveResult>
@@ -55,8 +57,8 @@ export interface DocumentTracker {
 }
 
 interface PendingConflict {
-  externalSource: string
-  externalVersionTag: VersionTag
+  externalSource: string | null
+  externalVersionTag: VersionTag | null
 }
 
 /**
@@ -139,6 +141,12 @@ class TrackDocumentImpl implements DocumentTracker {
       return
     }
     const { text, versionTag } = result.value
+    if (text === this.saved) {
+      // The content matches what Wisch last saved (for example a stale event
+      // or an identical rewrite): just adopt the newest tag, silently.
+      this.base = versionTag
+      return
+    }
     if (this.dirty) {
       this.pending = { externalSource: text, externalVersionTag: versionTag }
       this.emit({ type: 'conflict', externalSource: text, externalVersionTag: versionTag })
@@ -154,7 +162,7 @@ class TrackDocumentImpl implements DocumentTracker {
 
   private handleDeletedState(): void {
     if (this.dirty) {
-      this.pending = null
+      this.pending = { externalSource: null, externalVersionTag: null }
       this.emit({ type: 'conflict', externalSource: null, externalVersionTag: null })
       return
     }
@@ -202,9 +210,10 @@ class TrackDocumentImpl implements DocumentTracker {
     const external = this.pending
     switch (choice) {
       case 'keep-mine': {
-        // Write mine with the external tag (force overwrite with current tag).
-        const expected = external?.externalVersionTag ?? this.base
-        const result = await writeText(this.provider, this.path, mine, expected ?? undefined)
+        // Write mine with the external tag (force overwrite with current tag;
+        // after an external delete, create only if the file is still absent).
+        const expected = external ? external.externalVersionTag : this.base ?? undefined
+        const result = await writeText(this.provider, this.path, mine, expected)
         if (!result.ok) {
           return { ok: false, error: 'The file changed again while resolving.' }
         }
@@ -223,7 +232,11 @@ class TrackDocumentImpl implements DocumentTracker {
         this.saved = external.externalSource
         this.local = external.externalSource
         this.pending = null
-        return { ok: true, source: external.externalSource, versionTag: external.externalVersionTag }
+        return {
+          ok: true,
+          source: external.externalSource ?? '',
+          versionTag: external.externalVersionTag ?? '',
+        }
       }
       case 'keep-copy': {
         // Write mine as `<name> (Wisch).md` (create-only; if exists use `(Wisch 2)` …)
@@ -237,7 +250,11 @@ class TrackDocumentImpl implements DocumentTracker {
         this.saved = external.externalSource
         this.local = external.externalSource
         this.pending = null
-        return { ok: true, source: external.externalSource, versionTag: external.externalVersionTag }
+        return {
+          ok: true,
+          source: external.externalSource ?? '',
+          versionTag: external.externalVersionTag ?? '',
+        }
       }
       default:
         return { ok: false, error: 'Unknown choice.' }

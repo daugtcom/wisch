@@ -38,6 +38,22 @@ describe('trackDocument', () => {
     expect(tracker.savedSource).toBe('theirs')
   })
 
+  it('ignores an outside rewrite that keeps the saved content', async () => {
+    const events: TrackEvent[] = []
+    tracker.onExternalChange(event => events.push(event))
+
+    await workspace.outside.write('x.md', new TextEncoder().encode('mine'))
+    // Let the watch event be processed; an identical rewrite is not a reload.
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(events).toEqual([])
+    expect(tracker.savedSource).toBe('mine')
+
+    // A later real edit still conflicts against the newest tag.
+    tracker.edit('mine edited')
+    const result = await tracker.save('mine edited')
+    expect(result.ok).toBe(true)
+  })
+
   it('emits conflict when an outside change happens with unsaved edits and never overwrites', async () => {
     const events: TrackEvent[] = []
     tracker.onExternalChange(event => events.push(event))
@@ -75,6 +91,21 @@ describe('trackDocument', () => {
     }
     const current = await readText(provider, 'x.md')
     expect(current.ok ? current.value.text : '').toBe('theirs')
+  })
+
+  it('an external delete while dirty is a conflict and keep-mine recreates the file', async () => {
+    const events: TrackEvent[] = []
+    tracker.onExternalChange(event => events.push(event))
+
+    tracker.edit('mine edited')
+    await workspace.outside.remove('x.md')
+    const event = await eventOf(events)
+    expect(event).toEqual({ type: 'conflict', externalSource: null, externalVersionTag: null })
+
+    const resolved = await tracker.resolveConflict('keep-mine', 'mine edited')
+    expect(resolved.ok).toBe(true)
+    const current = await readText(provider, 'x.md')
+    expect(current.ok ? current.value.text : '').toBe('mine edited')
   })
 
   it('resolveConflict keep-mine overwrites with the external tag', async () => {
