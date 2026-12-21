@@ -5,6 +5,7 @@ import {
   HeadContent,
   Scripts,
 } from '@tanstack/react-router'
+import styles from '../app/styles/index.css?url'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -19,7 +20,10 @@ export const Route = createRootRoute({
       {
         title: 'Wisch',
       },
+      { name: 'theme-color', content: '#f8f9f5', media: '(prefers-color-scheme: light)' },
+      { name: 'theme-color', content: '#141a16', media: '(prefers-color-scheme: dark)' },
     ],
+    links: [{ rel: 'stylesheet', href: styles }],
   }),
   component: RootComponent,
 })

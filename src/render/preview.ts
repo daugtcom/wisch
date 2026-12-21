@@ -15,6 +15,7 @@ export function createPreview() {
         const page = await pdf.getPage(n)
         const viewport = page.getViewport({ scale: 1.5 })
         const canvas = document.createElement('canvas')
+        canvas.setAttribute('role', 'img')
         canvas.setAttribute('aria-label', `Page ${n}`)
         canvas.width = viewport.width
         canvas.height = viewport.height

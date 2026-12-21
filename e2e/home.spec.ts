@@ -12,9 +12,9 @@ const test = base.extend({
   },
 })
 
-test('home page shows the Wisch heading', async ({ page }) => {
+test('a first visit shows the start screen', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Wisch' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
 })
 
 test('a deep unknown path boots the app', async ({ page }) => {

@@ -1,0 +1,117 @@
+import { test as base, expect } from '@playwright/test'
+
+const test = base.extend<{ errors: string[] }>({
+  errors: async ({ page }, use) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    await use(errors)
+    expect(errors).toEqual([])
+  },
+})
+
+const viewports = [
+  { name: 'desktop', viewport: { width: 1440, height: 900 }, phone: false },
+  { name: 'phone', viewport: { width: 390, height: 844 }, phone: true },
+] as const
+
+const pasted = `# Offer for Orchard & Co.
+
+Dear Ms Berger,
+
+thank you for the conversation last week.
+`
+
+for (const { name, viewport, phone } of viewports) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`${name}, ${colorScheme}`, () => {
+      test.use({ viewport, colorScheme, isMobile: phone, hasTouch: phone })
+
+      test('first visit, paste, preview and return visit', async ({ page, errors, baseURL }) => {
+        const external: string[] = []
+        await page.context().route('**/*', route => {
+          const url = new URL(route.request().url())
+          if (url.origin === baseURL) return route.continue()
+          external.push(url.href)
+          return route.abort()
+        })
+
+        await page.goto('/')
+        await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible()
+        await expect(page.getByText('Documents and folders you open appear here.')).toBeVisible()
+        // Playwright's Chromium has the File System Access API, so Open folder shows.
+        await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
+
+        await page.getByLabel('Paste text').fill(pasted)
+        await page.getByRole('button', { name: 'Create document' }).click()
+
+        await expect(page).toHaveURL(/\/edit\?/)
+        await expect(page.getByRole('heading', { name: 'Offer for Orchard & Co.' })).toBeVisible()
+        if (phone) await page.getByRole('tab', { name: 'Preview' }).click()
+        await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+        await expect(page.getByRole('img', { name: 'passt: no problems' })).toBeVisible()
+        await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+
+        // A returning user lands in the last document.
+        await page.goto('/')
+        await expect(page).toHaveURL(/\/edit\?/)
+        await expect(page.getByRole('heading', { name: 'Offer for Orchard & Co.' })).toBeVisible()
+        if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
+        await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue(pasted)
+
+        // The start screen is one click away and lists the document.
+        await page.getByRole('link', { name: 'Wisch' }).click()
+        await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
+        await expect(page.getByRole('link', { name: /Offer for Orchard & Co\./ })).toBeVisible()
+
+        expect(external).toEqual([])
+        expect(errors).toEqual([])
+      })
+    })
+  }
+}
+
+test('edits autosave and survive a reload', async ({ page, errors }) => {
+  await page.goto('/')
+  await page.getByLabel('Paste text').fill('# Draft\n\nFirst line.\n')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  const source = page.getByRole('textbox', { name: 'Document source' })
+  await expect(source).toHaveValue('# Draft\n\nFirst line.\n')
+  await source.press('ControlOrMeta+End')
+  await source.pressSequentially('Second line.')
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(source).toHaveValue('# Draft\n\nFirst line.\nSecond line.')
+  expect(errors).toEqual([])
+})
+
+test('the example opens the bundled letter and appears in files', async ({ page, errors }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try an example' }).click()
+  await expect(page.getByRole('heading', { name: 'Example letter' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Files' }).getByRole('link', { name: 'Example letter.md' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+  expect(errors).toEqual([])
+})
+
+test('a template copy names its template', async ({ page, errors }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New from template' }).click()
+  await page.getByRole('menuitem', { name: 'Mutual NDA' }).click()
+  await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue(/^---\ntemplate: "nda"\ntitle: Mutual NDA/)
+  expect(errors).toEqual([])
+})
+
+test('Open folder is hidden where folders are not supported', async ({ page, errors }) => {
+  await page.addInitScript(() => {
+    delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker
+    delete (Window.prototype as { showDirectoryPicker?: unknown }).showDirectoryPicker
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open folder' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
