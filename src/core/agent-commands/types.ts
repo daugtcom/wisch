@@ -31,6 +31,7 @@ export type AgentErrorCode =
   | 'blocked'
   | 'render-failed'
   | 'not-supported'
+  | 'target-exists'
   | 'permission-lost'
   | 'internal'
 
