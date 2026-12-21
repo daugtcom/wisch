@@ -137,6 +137,8 @@ function readFailureReason(error: StorageError): string {
       return 'invalid path'
     case 'conflict':
       return 'version conflict'
+    case 'target-exists':
+    case 'missing-template':
     case 'permission-lost':
       return 'workspace access was lost'
   }
