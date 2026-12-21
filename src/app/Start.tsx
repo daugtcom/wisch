@@ -103,7 +103,7 @@ export function Start() {
           </div>
         </form>
 
-        <div className="starts" aria-label="Other ways to start" role="group">
+        <div className="starts" role="group" aria-label="Other ways to start">
           <TemplateMenu files={ready ? browser.files : []} onChoose={template} disabled={!ready || busy} />
           {canOpenFolders() && (
             <button className="button" type="button" onClick={folder} disabled={busy}>
