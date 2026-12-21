@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
+import { PreparedPdfButton, UndoAgentEditButton, useAgentBridge, type AgentBridgeView } from './agent'
 import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
@@ -110,6 +111,10 @@ function Ready({ workspace, name, provider, files, index, doc }: {
   const navigate = useNavigate()
   const phone = useMediaQuery(PHONE)
   const [filesOpen, setFilesOpen] = useState(false)
+  const agent = useAgentBridge(provider, index)
+  const undoButton = agent.lastEdit
+    ? <UndoAgentEditButton onUndo={agent.undoLastEdit} />
+    : undefined
 
   async function newDocument() {
     const path = await createDocument(provider, '# Untitled\n\n', 'Untitled.md')
@@ -144,7 +149,7 @@ function Ready({ workspace, name, provider, files, index, doc }: {
 
   if (!doc) {
     return (
-      <Frame actions={filesButton}>
+      <Frame actions={<>{filesButton}{undoButton}</>}>
         <div className="layout" data-phone={phone ? '' : undefined}>
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
@@ -154,7 +159,7 @@ function Ready({ workspace, name, provider, files, index, doc }: {
             <button className="button" data-variant="primary" type="button" onClick={() => void newDocument()}>New document</button>
           </div>
         </div>
-        <StatusBar />
+        <StatusBar agent={agent} />
       </Frame>
     )
   }
@@ -171,11 +176,12 @@ function Ready({ workspace, name, provider, files, index, doc }: {
       phone={phone}
       filesPane={filesPane}
       filesButton={filesButton}
+      agent={agent}
     />
   )
 }
 
-function Document({ workspace, workspaceName, provider, files, index, path, phone, filesPane, filesButton }: {
+function Document({ workspace, workspaceName, provider, files, index, path, phone, filesPane, filesButton, agent }: {
   workspace: string
   workspaceName: string
   provider: StorageProvider
@@ -185,8 +191,9 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   phone: boolean
   filesPane: ReactNode
   filesButton: ReactNode
+  agent: AgentBridgeView
 }) {
-  const { state, edit, replace } = useDocument(provider, path)
+  const { state, edit, replace, flush } = useDocument(provider, path)
   const text = state.status === 'ready' ? state.text : undefined
   // Diagnostics and preview conversion wait for a pause in typing so large
   // documents stay responsive; the editor itself updates synchronously.
@@ -207,6 +214,24 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const [tab, setTab] = useState('edit')
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
+  const [pendingAgentEdit, setPendingAgentEdit] = useState<{ before: string; after: string } | null>(null)
+
+  // Agent tool edits arrive through the bridge; once the editor text catches
+  // up with the new source, highlight the changed range in draft blue.
+  const { subscribeEdits, registerFlush } = agent
+  useEffect(() => subscribeEdits(editEvent => {
+    if (editEvent.path !== path) return
+    setPendingAgentEdit({ before: editEvent.before, after: editEvent.after })
+  }), [subscribeEdits, path])
+  useEffect(() => {
+    registerFlush(flush)
+    return () => registerFlush(null)
+  }, [registerFlush, flush])
+  useEffect(() => {
+    if (!pendingAgentEdit || text !== pendingAgentEdit.after) return
+    setAgentEditRange(changedRange(pendingAgentEdit.before, pendingAgentEdit.after))
+    setPendingAgentEdit(null)
+  }, [pendingAgentEdit, text])
 
   const replaceWithMark = async (next: string): Promise<ReplaceResult> => {
     const before = text
@@ -230,6 +255,10 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const actions = (
     <>
       {filesButton}
+      {agent.preparedExport && agent.preparedExport.path === path && (
+        <PreparedPdfButton prepared={agent.preparedExport} label={label ?? 'document'} />
+      )}
+      {agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}
       {text !== undefined && (
         <CopyMenu
           provider={provider}
@@ -251,7 +280,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
 
   if (state.status === 'missing') {
     return (
-      <Frame actions={filesButton}>
+      <Frame actions={<>{filesButton}{agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}</>}>
         <div className="layout" data-phone={phone ? '' : undefined}>
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
@@ -259,7 +288,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
             <p className="notice-text">“{path}” was moved or deleted. Choose another document in Files.</p>
           </div>
         </div>
-        <StatusBar />
+        <StatusBar agent={agent} />
       </Frame>
     )
   }
@@ -312,7 +341,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
           <div className="pane pane-preview">{pages}</div>
         </div>
       )}
-      <StatusBar problems={problems} save={state.status === 'ready' ? state.save : undefined} />
+      <StatusBar problems={problems} save={state.status === 'ready' ? state.save : undefined} agent={agent} />
     </Frame>
   )
 }

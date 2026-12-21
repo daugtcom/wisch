@@ -108,6 +108,14 @@ export function useDocument(provider: StorageProvider, path: string) {
     session.timer = setTimeout(() => void save(session), AUTOSAVE_MS)
   }, [])
 
+  /** Saves pending typos immediately, for example before an agent tool reads the file. */
+  const flush = useCallback(async () => {
+    const session = current.current
+    if (!session || session.closed) return
+    clearTimeout(session.timer)
+    await save(session)
+  }, [])
+
   /**
    * Replaces the whole document (for example with a pasted AI answer) after
    * saving pending edits. Records a "Before agent edit" history entry first.
@@ -160,7 +168,7 @@ export function useDocument(provider: StorageProvider, path: string) {
     return result
   }, [])
 
-  return { state, edit, replace }
+  return { state, edit, replace, flush }
 }
 
 export type ReplaceResult = { ok: true } | { ok: false; message: string }
