@@ -1,9 +1,35 @@
 import { expect, test } from '@playwright/test'
+import { sourceEditor } from './editor'
 
 // Design review captures, not assertions: SCREENSHOTS=1 npm run test:e2e -- screenshots
 test.skip(!process.env.SCREENSHOTS, 'Set SCREENSHOTS=1 to capture review screenshots.')
 
 const out = '.impeccable/review'
+
+const editorSample = `---
+title: Offer for Orchard & Co.
+recipient:
+  name:
+currency: EUR
+total: 12000
+---
+
+# Offer
+
+Dear {{ recipient.name }},
+
+We are pleased to offer the following:
+
+{% if total %}Total: {{ total | money }}{% endif %}
+
+::pagebreak
+
+:::signatures
+::signature{party="Orchard & Co." name="Alex Berger" role="Managing Director"}
+:::
+
+See [](#terms) for details.
+`
 
 for (const width of [1440, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -43,7 +69,7 @@ for (const width of [1440, 390]) {
 
       // A problem replaces the stamp.
       if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
-      const source = page.getByRole('textbox', { name: 'Document source' })
+      const source = sourceEditor(page)
       await source.press('ControlOrMeta+End')
       await source.pressSequentially('\n\n::unknown\n')
       await expect(page.getByText('1 problem')).toBeVisible()
@@ -59,6 +85,18 @@ for (const width of [1440, 390]) {
         await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
         await page.screenshot({ path: `${out}/${phone ? 'mobile' : 'desktop'}.png` })
       }
+
+      // Code editor with YAML, Markdown, Liquid, directives, blank placeholder and inline problems.
+      await page.goto('/start')
+      await page.getByLabel('Paste text').fill(editorSample)
+      await page.getByRole('button', { name: 'Create document' }).click()
+      await expect(page).toHaveURL(/\/edit\?/)
+      if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
+      await expect(page.locator('.cm-placeholder-blank')).toBeVisible()
+      await expect(page.locator('.cm-lint-marker-error').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(200)
+      await page.screenshot({ path: name('editor') })
     })
   }
 }

@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test'
+import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -60,7 +61,7 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page).toHaveURL(/\/edit\?/)
         await expect(page.getByRole('heading', { name: 'Offer for Orchard & Co.' })).toBeVisible()
         if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
-        await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue(pasted)
+        await expectEditorText(sourceEditor(page), pasted)
 
         // The start screen is one click away and lists the document.
         await page.getByRole('link', { name: 'Wisch' }).click()
@@ -78,13 +79,13 @@ test('edits autosave and survive a reload', async ({ page, errors }) => {
   await page.goto('/')
   await page.getByLabel('Paste text').fill('# Draft\n\nFirst line.\n')
   await page.getByRole('button', { name: 'Create document' }).click()
-  const source = page.getByRole('textbox', { name: 'Document source' })
-  await expect(source).toHaveValue('# Draft\n\nFirst line.\n')
+  const source = sourceEditor(page)
+  await expectEditorText(source, '# Draft\n\nFirst line.\n')
   await source.press('ControlOrMeta+End')
   await source.pressSequentially('Second line.')
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await page.reload()
-  await expect(source).toHaveValue('# Draft\n\nFirst line.\nSecond line.')
+  await expectEditorText(source, '# Draft\n\nFirst line.\nSecond line.')
   expect(errors).toEqual([])
 })
 
@@ -101,7 +102,7 @@ test('a template copy names its template', async ({ page, errors }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'New from template' }).click()
   await page.getByRole('menuitem', { name: 'Mutual NDA' }).click()
-  await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue(/^---\ntemplate: "nda"\ntitle: Mutual NDA/)
+  await expectEditorText(sourceEditor(page), /^---\ntemplate: "nda"\ntitle: Mutual NDA/)
   expect(errors).toEqual([])
 })
 

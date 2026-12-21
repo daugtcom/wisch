@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test'
+import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -16,7 +17,7 @@ async function openExample(page: import('@playwright/test').Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Try an example' }).click()
   await expect(page.getByRole('heading', { name: 'Example letter' })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue(/Offer: website relaunch/)
+  await expectEditorText(sourceEditor(page), /Offer: website relaunch/)
 }
 
 test('Copy for AI puts the format guide and document on the clipboard', async ({ context, page, errors }) => {
@@ -69,7 +70,7 @@ test('Copy as formatted text puts HTML and plain text on the clipboard', async (
 
 test('Paste from AI extracts, validates, replaces and records a history entry', async ({ page, errors }) => {
   await openExample(page)
-  const source = page.getByRole('textbox', { name: 'Document source' })
+  const source = sourceEditor(page)
 
   await page.getByRole('button', { name: 'Copy' }).click()
   await page.getByRole('menuitem', { name: 'Paste from AI' }).click()
@@ -97,7 +98,8 @@ Hope this helps.`
   await expect(dialog).toBeHidden()
 
   const expected = '---\ntitle: Example letter\n---\n# Offer: website relaunch\n\nDear Ms Berger,\n\nThis is the AI rewrite.\n'
-  await expect(source).toHaveValue(expected)
+  await expectEditorText(source, expected)
+  await expect(page.locator('.cm-agent-edit')).toBeVisible()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   await expect.poll(async () => page.evaluate(async () => {
@@ -113,6 +115,10 @@ Hope this helps.`
     const entries = JSON.parse(await (await (await dir.getFileHandle('entries.json')).getFile()).text())
     return entries.map((entry: { kind: string }) => entry.kind)
   })).toContain('agent-edit')
+
+  await source.press('ControlOrMeta+End')
+  await page.keyboard.type('x')
+  await expect(page.locator('.cm-agent-edit')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -127,7 +133,7 @@ test('Paste from AI shows validation diagnostics before replacing', async ({ pag
   await expect(dialog.getByRole('list', { name: 'Diagnostics' })).toContainText('Unknown directive "::toc"')
   await dialog.getByRole('button', { name: 'Replace document' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('textbox', { name: 'Document source' })).toHaveValue('# Test\n\n::toc\n')
+  await expectEditorText(sourceEditor(page), '# Test\n\n::toc\n')
   expect(errors).toEqual([])
 })
 

@@ -1,18 +1,20 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile } from '../core/workspace'
 import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
+import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
+import { changedRange } from './editor/diagnostics'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
 import { DownloadIcon, ListIcon } from './icons'
 import { analyzeDocument } from './preview-source'
 import { forgetDocument, remember } from './recents'
 import { StatusBar } from './StatusBar'
-import { useDocument } from './useDocument'
+import { useDocument, type ReplaceResult } from './useDocument'
 import { usePreview, type PreviewState } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 
@@ -27,6 +29,23 @@ function useMediaQuery(query: string) {
     },
     () => matchMedia(query).matches,
   )
+}
+
+/** Follows `value` after it has been stable for `delay` ms; the first value arrives immediately. */
+function useDebouncedValue<T>(value: T | undefined, delay: number): T | undefined {
+  const [debounced, setDebounced] = useState<T | undefined>(value)
+  const previous = useRef(value)
+  useEffect(() => {
+    if (Object.is(value, previous.current)) return
+    previous.current = value
+    if (debounced === undefined) {
+      setDebounced(value)
+      return
+    }
+    const timer = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay, debounced])
+  return debounced
 }
 
 /** The main screen: files | fields and editor | preview, with the status bar below. */
@@ -163,9 +182,26 @@ function Document({ workspace, workspaceName, provider, files, path, phone, file
 }) {
   const { state, edit, replace } = useDocument(provider, path)
   const text = state.status === 'ready' ? state.text : undefined
-  const analyzed = useMemo(() => (text === undefined ? undefined : analyzeDocument(text, path)), [text, path])
+  // Diagnostics and preview conversion wait for a pause in typing so large
+  // documents stay responsive; the editor itself updates synchronously.
+  const analysisText = useDebouncedValue(text, 300)
+  const analyzed = useMemo(
+    () => analysisText === undefined
+      ? undefined
+      : analyzeDocument(analysisText, path, { locale: typeof navigator === 'undefined' ? 'en' : navigator.language }),
+    [analysisText, path],
+  )
   const { container, state: preview } = usePreview(analyzed?.typst)
   const [tab, setTab] = useState('edit')
+  const editorRef = useRef<CodeEditorHandle>(null)
+  const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
+
+  const replaceWithMark = async (next: string): Promise<ReplaceResult> => {
+    const before = text
+    const result = await replace(next)
+    if (result.ok && before !== undefined) setAgentEditRange(changedRange(before, next))
+    return result
+  }
 
   const label = analyzed?.label
   useEffect(() => {
@@ -188,7 +224,7 @@ function Document({ workspace, workspaceName, provider, files, path, phone, file
           files={files}
           path={path}
           source={text}
-          onReplace={replace}
+          onReplace={replaceWithMark}
         />
       )}
       <DownloadButton preview={preview} label={label ?? 'document'} />
@@ -211,13 +247,15 @@ function Document({ workspace, workspaceName, provider, files, path, phone, file
   }
 
   const editor = (
-    <textarea
-      className="source"
-      aria-label="Document source"
-      spellCheck={false}
+    <CodeEditor
+      ref={editorRef}
       value={text ?? ''}
       disabled={text === undefined}
-      onChange={event => edit(event.target.value)}
+      problems={analyzed?.problems ?? []}
+      placeholders={analyzed?.placeholders ?? []}
+      analysisText={analysisText}
+      agentEditRange={agentEditRange}
+      onChange={edit}
     />
   )
   const fields = <Fields fields={analyzed?.fields ?? {}} />
