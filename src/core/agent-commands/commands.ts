@@ -1,8 +1,7 @@
 import { stringify } from 'yaml'
 import { recordSettings } from '../frontmatter/record'
 import { recordEntry } from '../history'
-import { parseLayoutFields } from '../layouts'
-import { BUILTIN_LAYOUTS } from '../settings/resolve'
+import { BUILTIN_LAYOUTS, parseLayoutFields, type BuiltinLayoutId } from '../layouts'
 import { normalizePath, readText, writeText, type VersionTag } from '../storage/provider'
 import { classifyFile, createWorkspaceIndex, type WorkspaceIndex } from '../workspace'
 import {
@@ -213,10 +212,11 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
         if (!classified.ok) return classified
         const entry = findLiveEntry(classified.value.files, 'layout', layout)
         if (!entry) {
-          if (BUILTIN_LAYOUTS.includes(layout)) {
+          if (Object.hasOwn(BUILTIN_LAYOUTS, layout)) {
+            const { declaration, source } = BUILTIN_LAYOUTS[layout as BuiltinLayoutId]
             return {
               ok: true,
-              value: { layout, fields: {}, profile: {}, diagnostics: [] },
+              value: { layout, fields: declaration.fields, profile: declaration.profile, diagnostics: [], source },
             }
           }
           const workspaceIndex = await getIndex()

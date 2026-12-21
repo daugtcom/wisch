@@ -6,5 +6,5 @@ export {
   type JsonSchema,
 } from './schemas'
 export { createAgentCommands } from './commands'
-export { analyzeDocument } from './analyze'
+export { analyzeDocument, analyzeSource } from './analyze'
 export { setFrontmatterField, replaceExactText } from './edits'
