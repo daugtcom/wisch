@@ -222,6 +222,13 @@ function WorkspaceMenu({ workspace, name, onSetUpForAgents }: {
             {workspace !== BROWSER_WORKSPACE && (
               <Menu.Item className="menu-item" data-inset="" onClick={onSetUpForAgents}>Set up for agents</Menu.Item>
             )}
+            <Menu.Item
+              className="menu-item"
+              data-inset=""
+              onClick={() => navigate({ to: '/brand', search: { ws: workspace } })}
+            >
+              Brand…
+            </Menu.Item>
             <Menu.Separator className="menu-separator" />
             <Menu.Item className="menu-item" data-inset="" onClick={() => navigate({ to: '/start' })}>Start screen</Menu.Item>
           </Menu.Popup>
