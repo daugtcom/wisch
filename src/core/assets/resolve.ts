@@ -96,6 +96,14 @@ export function collectMediaReferences(markdownBody: string): MediaReference[] {
   return references
 }
 
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 function isRemoteMedia(path: string): boolean {
   // Protocol-relative URLs and any URI scheme with at least two letters
   // (http:, https:, data:, file:, ...). Single-letter schemes are drive
@@ -212,7 +220,9 @@ export async function resolveRenderAssets(
       continue
     }
 
-    const joined = documentDir ? `${documentDir}/${raw}` : raw
+    // Markdown percent-encodes paths (`site plan.png` arrives as `site%20plan.png`).
+    const decoded = decodePath(raw)
+    const joined = documentDir ? `${documentDir}/${decoded}` : decoded
     const normalized = normalizePath(joined)
     if (!normalized.ok) {
       const escaped = escapesWorkspace(documentDir, raw)
