@@ -22,7 +22,7 @@ export interface AgentBridgeView extends BridgeState {
   undoLastEdit: () => Promise<UndoResult>
   subscribeEdits: (listener: (edit: AgentEditEvent) => void) => () => void
   /** Lets the open document save pending edits before an agent tool runs. */
-  registerFlush: (flush: (() => Promise<void>) | null) => void
+  registerFlush: (flush: (() => Promise<unknown>) | null) => void
 }
 
 /**
@@ -33,14 +33,14 @@ export function useAgentBridge(provider: StorageProvider, index: WorkspaceIndex)
   const [state, setState] = useState<BridgeState>(EMPTY)
   const bridgeRef = useRef<WebMcpBridge | null>(null)
   const editListeners = useRef(new Set<(edit: AgentEditEvent) => void>())
-  const flushRef = useRef<(() => Promise<void>) | null>(null)
+  const flushRef = useRef<(() => Promise<unknown>) | null>(null)
 
   const subscribeEdits = useCallback((listener: (edit: AgentEditEvent) => void) => {
     editListeners.current.add(listener)
     return () => { editListeners.current.delete(listener) }
   }, [])
 
-  const registerFlush = useCallback((flush: (() => Promise<void>) | null) => {
+  const registerFlush = useCallback((flush: (() => Promise<unknown>) | null) => {
     flushRef.current = flush
   }, [])
 

@@ -359,12 +359,23 @@ export function useDocument(
     session.publish()
   }, [])
 
-  /** Saves pending edits immediately, for example before an agent tool reads the file. */
-  const flush = useCallback(async () => {
+  /**
+   * Saves pending edits immediately, for example before an agent tool reads
+   * the file or before "Mark as sent". Resolves to the saved source or the
+   * reason it could not be saved.
+   */
+  const flush = useCallback(async (): Promise<FlushResult> => {
     const session = current.current
-    if (!session || session.closed || session.gone) return
-    if (session.conflict) return
-    await saveSession(session)
+    if (!session || session.closed || session.gone) return { ok: false, message: 'The document is not open.' }
+    if (session.conflict) return { ok: false, message: 'Resolve the conflict before marking as sent.' }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await saveSession(session)
+      if (session.closed || session.gone || session.conflict || session.saveState === 'failed' || !session.dirty) break
+    }
+    if (session.closed || session.gone) return { ok: false, message: 'The document is not open.' }
+    if (session.conflict) return { ok: false, message: 'The file changed outside Wisch.' }
+    if (session.saveState === 'failed' || session.dirty) return { ok: false, message: 'The document could not be saved.' }
+    return { ok: true, source: session.text }
   }, [])
 
   /** Resolves an open conflict with the user's choice; never overwrites silently. */
@@ -520,3 +531,5 @@ export function useDocument(
 }
 
 export type ReplaceResult = { ok: true } | { ok: false; message: string }
+
+export type FlushResult = { ok: true; source: string } | { ok: false; message: string }
