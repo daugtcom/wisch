@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { yamlFrontmatter } from '@codemirror/lang-yaml'
-import { linter, lintGutter, setDiagnostics, type Diagnostic as LintDiagnostic } from '@codemirror/lint'
+import { linter, lintGutter, openLintPanel, setDiagnostics, type Diagnostic as LintDiagnostic } from '@codemirror/lint'
 import { Compartment, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
 import {
   Decoration,
@@ -24,6 +24,8 @@ export interface CodeEditorHandle {
   /** Highlights [from, to) in draft blue; cleared on the next edit. */
   markAgentEdit(from: number, to: number): void
   clearAgentEdit(): void
+  /** Opens the list of problems; choosing one jumps to its line. */
+  openProblems(): void
 }
 
 export interface CodeEditorProps {
@@ -183,6 +185,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     },
     clearAgentEdit() {
       viewRef.current?.dispatch({ effects: setAgentEditEffect.of(null) })
+    },
+    openProblems() {
+      const view = viewRef.current
+      if (view) openLintPanel(view)
     },
   }), [])
 

@@ -1,10 +1,17 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { parseDocument } from '../../core/frontmatter'
-import { analyzeDocument } from '../preview-source'
+import { MemoryWorkspace } from '../../core/storage'
+import { analyzeEditorSource } from '../preview-source'
 import { changedRange, lintProblems, problemSpan } from './diagnostics'
 import { frontmatterFieldLine, frontmatterTextOf } from './frontmatter-lines'
 import { placeholderMarks, scanDirectives, scanLiquid } from './liquid'
+
+/** Analyses `source` as the editor does, in a workspace holding only `files`. */
+async function analyze(source: string, path: string, files: Record<string, string> = {}) {
+  const provider = new MemoryWorkspace(files).open()
+  return analyzeEditorSource(provider, undefined, path, source)
+}
 
 function docOf(source: string): Text {
   return Text.of(source.split('\n'))
@@ -129,7 +136,7 @@ describe('frontmatterFieldLine', () => {
 })
 
 describe('placeholder marks', () => {
-  it('marks blank and unknown placeholders without marking resolving or loop placeholders', () => {
+  it('marks blank and unknown placeholders without marking resolving or loop placeholders', async () => {
     const source = [
       '---',
       'title: Invoice',
@@ -141,7 +148,7 @@ describe('placeholder marks', () => {
       '- {{ item.name }}',
       '{% endfor %}',
     ].join('\n')
-    const analyzed = analyzeDocument(source, 'invoice.md')
+    const analyzed = await analyze(source, 'invoice.md')
     const slices = analyzed.placeholders.map(mark => ({
       text: source.slice(mark.from, mark.to),
       status: mark.status,
@@ -156,20 +163,22 @@ describe('placeholder marks', () => {
     ]))
   })
 
-  it('resolves placeholders with data and the selected profile', () => {
+  it('resolves placeholders with data and the selected profile', async () => {
     const source = '---\ntitle: Invoice\n---\nHello {{ profile.name }} at {{ title }}.\n'
-    const withProfile = analyzeDocument(source, 'invoice.md', { profile: { name: 'Acme' } })
+    const withProfile = await analyze(source.replace('title:', 'profile: acme\ntitle:'), 'invoice.md', {
+      'profiles/acme.json': JSON.stringify({ name: 'Acme' }),
+    })
     expect(withProfile.placeholders).toEqual([])
     expect(withProfile.problems.filter(problem => (problem.code ?? '').includes('placeholder'))).toEqual([])
 
-    const withoutProfile = analyzeDocument(source, 'invoice.md')
+    const withoutProfile = await analyze(source, 'invoice.md')
     expect(withoutProfile.placeholders.map(mark => mark.status)).toEqual(['unknown'])
     expect(withoutProfile.problems).toEqual([
       expect.objectContaining({ code: 'unknown-placeholder', line: 4 }),
     ])
   })
 
-  it('maps duplicate placeholders on one line and ignores non-output diagnostics', () => {
+  it('maps duplicate placeholders on one line and ignores non-output diagnostics', async () => {
     const source = '---\ntitle: T\n---\n{{ name }} and {{ name }}.\n'
     const diagnostics = [
       {
@@ -186,20 +195,20 @@ describe('placeholder marks', () => {
   })
 })
 
-describe('analyzeDocument export gate problems', () => {
-  it('reports malformed YAML and broken references on their source lines', () => {
-    const malformed = analyzeDocument('---\ntitle: : bad\n---\nText\n', 'a.md')
+describe('analyzeEditorSource export gate problems', () => {
+  it('reports malformed YAML and broken references on their source lines', async () => {
+    const malformed = await analyze('---\ntitle: : bad\n---\nText\n', 'a.md')
     expect(malformed.problems).toEqual([
       expect.objectContaining({ severity: 'error', code: 'malformed-yaml', line: 2 }),
     ])
 
-    const broken = analyzeDocument('---\ntitle: T\n---\n# Heading\n\nSee [](#missing).\n', 'a.md')
+    const broken = await analyze('---\ntitle: T\n---\n# Heading\n\nSee [](#missing).\n', 'a.md')
     expect(broken.problems).toEqual([
       expect.objectContaining({ severity: 'error', code: 'broken-reference', line: 6 }),
     ])
   })
 
-  it('reports formula errors on the frontmatter line of the field', () => {
+  it('reports formula errors on the frontmatter line of the field', async () => {
     const source = [
       '---',
       'title: Offer',
@@ -209,7 +218,7 @@ describe('analyzeDocument export gate problems', () => {
       'Body',
       '',
     ].join('\n')
-    const analyzed = analyzeDocument(source, 'offer.md')
+    const analyzed = await analyze(source, 'offer.md')
     expect(analyzed.problems).toEqual([
       expect.objectContaining({
         severity: 'error',
@@ -220,8 +229,8 @@ describe('analyzeDocument export gate problems', () => {
     ])
   })
 
-  it('keeps frontmatter and markdown warning lines aligned', () => {
-    const analyzed = analyzeDocument('---\ntitle: T\n---\n\n::unknown\n', 'a.md')
+  it('keeps frontmatter and markdown warning lines aligned', async () => {
+    const analyzed = await analyze('---\ntitle: T\n---\n\n::unknown\n', 'a.md')
     expect(analyzed.problems).toEqual([
       expect.objectContaining({ severity: 'warning', code: 'unknown-directive', line: 5 }),
     ])
