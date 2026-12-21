@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { commands } from 'vitest/browser'
+import { readText, writeText } from '../core/storage'
+import type { StorageEvent, StorageResult } from '../core/storage'
+import { describeStorageProvider } from '../core/storage/contract'
+import type { OutsideWriter } from '../core/storage/contract'
+import type { ChangeNotice } from './handles'
+import { openOpfsWorkspace, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
+
+function unwrap<T>(result: StorageResult<T>): T {
+  if (!result.ok) throw new Error(`Unexpected storage error: ${JSON.stringify(result.error)}`)
+  return result.value
+}
+
+const event = (value: StorageEvent) => ({ ok: true, value })
+
+/** A fresh workspace name and a cleanup that removes its directory. */
+function freshWorkspace() {
+  const name = `test-${crypto.randomUUID()}`
+  const cleanup = async () => {
+    const workspaces = await (await navigator.storage.getDirectory()).getDirectoryHandle('workspaces')
+    await workspaces.removeEntry(name, { recursive: true }).catch(() => {})
+  }
+  return { name, cleanup }
+}
+
+/** Writes straight to OPFS and announces the change, like another tab would. */
+function outsideWriter(name: string): OutsideWriter {
+  function announce(notices: ChangeNotice[]) {
+    const channel = new BroadcastChannel(opfsWorkspaceKey(name))
+    channel.postMessage(notices)
+    channel.close()
+  }
+
+  async function parentOf(path: string, create = false) {
+    const parts = path.split('/')
+    const leaf = parts.pop()!
+    let directory = await opfsWorkspaceRoot(name)
+    for (const part of parts) directory = await directory.getDirectoryHandle(part, { create })
+    return { directory, leaf }
+  }
+
+  return {
+    async write(path, bytes) {
+      const { directory, leaf } = await parentOf(path, true)
+      const existed = await directory.getFileHandle(leaf).then(() => true, () => false)
+      const writable = await (await directory.getFileHandle(leaf, { create: true })).createWritable()
+      await writable.write(bytes.slice())
+      await writable.close()
+      announce([{ type: existed ? 'changed' : 'created', path }])
+    },
+    async remove(path) {
+      const { directory, leaf } = await parentOf(path)
+      const files: string[] = []
+      async function collect(handle: FileSystemHandle, path: string) {
+        if (handle.kind === 'file') return files.push(path)
+        for await (const child of (handle as FileSystemDirectoryHandle).values()) await collect(child, `${path}/${child.name}`)
+      }
+      const handle = await directory.getDirectoryHandle(leaf).catch(() => directory.getFileHandle(leaf))
+      await collect(handle, path)
+      await directory.removeEntry(leaf, { recursive: true })
+      announce(files.map(path => ({ type: 'deleted', path })))
+    },
+  }
+}
+
+describeStorageProvider('OPFS', () => {
+  const { name, cleanup } = freshWorkspace()
+  return { provider: openOpfsWorkspace(name), outside: outsideWriter(name), cleanup }
+})
+
+describe('OPFS workspace', () => {
+  afterEach(() => commands.closePeer())
+
+  it('stores the workspace as plain files under workspaces/<name>', async () => {
+    const { name, cleanup } = freshWorkspace()
+    const provider = openOpfsWorkspace(name)
+    unwrap(await provider.write('bids/logo.png', Uint8Array.of(0, 255, 137)))
+
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('workspaces')
+    const file = await (await (await root.getDirectoryHandle(name)).getDirectoryHandle('bids')).getFileHandle('logo.png')
+    expect(new Uint8Array(await (await file.getFile()).arrayBuffer())).toEqual(Uint8Array.of(0, 255, 137))
+    await cleanup()
+  })
+
+  it('rejects invalid workspace names', () => {
+    for (const name of ['', '.', '..', 'a/b', 'a\\b']) expect(() => openOpfsWorkspace(name)).toThrow('Invalid workspace name')
+  })
+
+  it('keeps files and tags across a reload', async () => {
+    const { name, cleanup } = freshWorkspace()
+    await commands.openPeer(name)
+    const versionTag = unwrap(await commands.callPeer('write', 'bids/response.md', 'Grüße'))
+    await commands.reloadPeer()
+    expect(await commands.callPeer('read', 'bids/response.md')).toEqual({ ok: true, value: { text: 'Grüße', versionTag } })
+    expect(await readText(openOpfsWorkspace(name), 'bids/response.md')).toEqual({ ok: true, value: { text: 'Grüße', versionTag } })
+    await cleanup()
+  })
+
+  it('shows two pages each other\'s writes and deletes', async () => {
+    const { name, cleanup } = freshWorkspace()
+    const provider = openOpfsWorkspace(name)
+    const results: StorageResult<StorageEvent>[] = []
+    const stop = unwrap(await provider.watch(result => results.push(result)))
+    await commands.openPeer(name)
+    const peerResults = () => commands.callPeer('events')
+
+    const theirs = unwrap(await commands.callPeer('write', 'doc.md', 'theirs', null))
+    await vi.waitFor(() => expect(results).toContainEqual(event({ type: 'created', path: 'doc.md', versionTag: theirs })))
+
+    const mine = unwrap(await writeText(provider, 'doc.md', 'mine', theirs))
+    await vi.waitFor(async () => expect(await peerResults()).toContainEqual(event({ type: 'changed', path: 'doc.md', versionTag: mine })))
+    expect(await commands.callPeer('write', 'doc.md', 'stale', theirs)).toEqual({
+      ok: false, error: { code: 'conflict', path: 'doc.md', actualVersionTag: mine },
+    })
+
+    unwrap(await provider.delete('doc.md', mine))
+    await vi.waitFor(async () => expect(await peerResults()).toContainEqual(event({ type: 'deleted', path: 'doc.md' })))
+
+    const again = unwrap(await commands.callPeer('write', 'doc.md', 'mine', null))
+    expect(again).not.toBe(mine)
+    unwrap(await commands.callPeer('delete', 'doc.md', again))
+    await vi.waitFor(() => expect(results.at(-1)).toEqual(event({ type: 'deleted', path: 'doc.md' })))
+    stop()
+    await cleanup()
+  })
+
+  it('lets exactly one of many concurrent creates win', async () => {
+    const { name, cleanup } = freshWorkspace()
+    const [a, b] = [openOpfsWorkspace(name), openOpfsWorkspace(name)]
+    const writes = Array.from({ length: 10 }, (_, i) => writeText(i % 2 ? a : b, 'doc.md', `writer ${i}`, null))
+    const results = await Promise.all(writes)
+    expect(results.filter(result => result.ok)).toHaveLength(1)
+    await cleanup()
+  })
+})
