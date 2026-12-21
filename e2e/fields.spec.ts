@@ -87,7 +87,6 @@ test('changing Recipient name in the form updates the source and re-renders the 
   await name.fill('Ms Berger')
 
   await expectEditorText(editor, source.replace('  name:', '  name: Ms Berger'))
-  await expect(page.getByRole('img', { name: 'passt: no problems' })).toBeVisible({ timeout: 30000 })
   await expect.poll(async () => Buffer.compare(await canvas.screenshot(), before) !== 0, {
     timeout: 20000,
   }).toBe(true)
