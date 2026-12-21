@@ -1,0 +1,23 @@
+# Wisch v1 — specification
+
+Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder map](https://github.com/daugtcom/wisch/issues/1); implementation work lives under [Wisch v1 implementation](https://github.com/daugtcom/wisch/issues/15).
+
+| Area | Status |
+|---|---|
+| [Product](docs/spec/product.md) | Settled |
+| [Document format](docs/spec/document-format.md) | Frontmatter settled; templates and variables open |
+| Profiles and themes | Open |
+| Workspace and media | Open |
+| Source history | Open |
+| WebMCP | Support researched; agent capabilities open |
+| Editor and visual direction | Open |
+
+## Technical direction
+
+React, TypeScript, npm, TanStack Start in static SPA mode, TanStack DB with browser SQLite/OPFS, CodeMirror 6, Typst WASM in a worker, PDF.js and Base UI (no shadcn). Choose the smallest Markdown stack that supports the agreed syntax. Spikes verify persistence, folder access and rendering before the full build.
+
+Keep storage behind a provider interface so a cloud provider can be added later.
+
+## Out of scope for v1
+
+Cloud sync, hosted services, invoice workflows, DOCX, signing and visual PDF comparison.

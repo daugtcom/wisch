@@ -1,0 +1,57 @@
+# Document format
+
+Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). Templates, variables and Markdown extensions are still open.
+
+A document is an ordinary `.md` file with optional YAML frontmatter.
+
+## Frontmatter
+
+A flat YAML mapping. Wisch reserves five fields:
+
+| Field | Meaning |
+|---|---|
+| `profile` | Profile ID. `null` means no letterhead. |
+| `theme` | Theme ID. |
+| `locale` | BCP 47 tag, e.g. `en-GB`. |
+| `title` | Document title: identifies the document. Never printed automatically. |
+| `date` | ISO date. Never printed automatically and never invented. |
+
+Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
+
+## Defaults
+
+- Plain Markdown with no frontmatter is valid and renders immediately.
+- Without its own selection, a document uses the workspace defaults for `profile`, `theme` and `locale`.
+- A fresh workspace has no profile, a built-in theme and the browser locale.
+- Opening or previewing a document never modifies it.
+- On the first valid save through Wisch, the active `profile`, `theme` and `locale` are written into frontmatter. Only missing settings are filled; explicit choices win.
+- Changing workspace defaults affects new documents only. Saved selections stay.
+- The selected profile stays live: editing the profile's address or logo changes drafts that use it.
+
+## Saving
+
+- Preserve unrelated source formatting, key order and comments when writing settings.
+- Label a document by `title`, then its first heading, then its filename.
+
+## Invalid documents
+
+- Malformed YAML, invalid settings and missing referenced profiles are saved as drafts without rewriting the broken source.
+- Wisch explains each problem and blocks PDF export until it is fixed.
+- Wisch never silently substitutes a different profile.
+
+## Example
+
+```md
+---
+profile: daugt
+theme: classic
+locale: en-GB
+title: Offer for Alex – internal review
+date: 2026-12-21
+recipient:
+  name: Alex
+---
+Dear {{ recipient.name }},
+```
+
+The PDF starts with "Dear Alex,". The placeholder syntax is illustrative until Markdown and variables is settled.
