@@ -249,6 +249,12 @@ export const DIAGNOSTIC_CODES = {
   },
 
   // Layout fields
+  'invalid-layout-fields': {
+    source: 'layout',
+    severity: 'error',
+    blocksExport: true,
+    summary: 'A layout field declaration block is malformed or invalid.',
+  },
   'missing-required-field': {
     source: 'layout',
     severity: 'error',

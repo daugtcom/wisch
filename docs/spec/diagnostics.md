@@ -50,6 +50,7 @@ export and lists every blocking error.
 | `formula-division-by-zero` | formula | error | yes | A formula divides by zero. |
 | `formula-unknown-function` | formula | error | yes | A formula calls a function Wisch does not support. |
 | `formula-bad-arguments` | formula | error | yes | A formula calls a function with the wrong arguments. |
+| `invalid-layout-fields` | layout | error | yes | A layout field declaration block is malformed or invalid. |
 | `missing-required-field` | layout | error | yes | A field the layout declares as required is missing. |
 | `wrong-field-type` | layout | error | yes | A field value does not match the type declared by the layout. |
 | `missing-media` | media | error | yes | A referenced image or media file does not exist. |
