@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:9999',
+    baseURL: 'http://127.0.0.1:9999',
     trace: 'retain-on-failure',
   },
   projects: [
@@ -15,9 +15,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'vite preview --port 9999',
+    command: 'node e2e/serve.mjs',
     port: 9999,
     timeout: 120000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 })

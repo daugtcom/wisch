@@ -14,7 +14,7 @@ English is the primary product language. Document language is independent of the
 
 ## Development
 
-Requires Node.js and npm.
+Requires Node.js 24 or newer and npm.
 
 ```sh
 npm install
@@ -29,7 +29,7 @@ npm run dev
 | `preview` | Serve the production build locally |
 | `typecheck` | Type-check without emitting |
 | `test` | Run unit tests once (Vitest) |
-| `test:e2e` | Run browser tests against the production build (Playwright) |
+| `test:e2e` | Build and test the static app with the shell fallback (Playwright) |
 
 The app is a static single-page app. Deploy `dist/client/` to any static host and rewrite unknown paths to `/_shell.html`.
 
