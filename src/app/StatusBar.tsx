@@ -1,5 +1,4 @@
 import type { Problem } from './preview-source'
-import { Stamp } from './Stamp'
 import type { SaveState } from './useDocument'
 
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -18,9 +17,7 @@ export function StatusBar({ problems, save }: { problems?: readonly Problem[]; s
   return (
     <footer className="statusbar">
       <div className="status-problems" role="status">
-        {problems === undefined ? null : count === 0 ? (
-          <Stamp />
-        ) : (
+        {problems !== undefined && count > 0 && (
           <span className="status-count" data-severity={errors ? 'error' : 'warning'} title={problems.map(p => p.message).join('\n')}>
             <span className="status-dot" aria-hidden="true" />
             {count === 1 ? '1 problem' : `${count} problems`}

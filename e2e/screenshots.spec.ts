@@ -97,7 +97,7 @@ for (const width of [1440, 390]) {
       await page.getByRole('button', { name: 'Try an example' }).click()
       if (phone) await page.getByRole('tab', { name: 'Preview' }).click()
       await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
-      await expect(page.getByRole('img', { name: 'passt: no problems' })).toBeVisible()
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible()
       await page.screenshot({ path: name(phone ? 'preview' : 'workbench') })
       if (phone) {
         await page.getByRole('tab', { name: 'Edit' }).click()
@@ -117,7 +117,7 @@ for (const width of [1440, 390]) {
         await page.keyboard.press('Escape')
       }
 
-      // A problem replaces the stamp.
+      // A problem appears in the status bar.
       if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
       const source = sourceEditor(page)
       await source.press('ControlOrMeta+End')
