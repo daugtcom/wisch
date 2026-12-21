@@ -34,8 +34,8 @@ test('compiles, previews and downloads a multi-page PDF offline', async ({ conte
   const download = page.getByRole('link', { name: 'Download PDF' })
   await expect(download).toBeVisible({ timeout: 20000 })
   expect(await page.locator('canvas').count()).toBeGreaterThanOrEqual(3)
-  // The worker's WASM fetch went through the route, so blocking covers the worker too.
-  expect(local.some(path => path.endsWith('.wasm'))).toBe(true)
+  // The worker's split WASM fetches went through the route, so blocking covers the worker too.
+  expect(local.filter(path => /\.wasm\.part\d+$/.test(path)).length).toBeGreaterThanOrEqual(2)
 
   const saved = page.waitForEvent('download')
   await download.click()
