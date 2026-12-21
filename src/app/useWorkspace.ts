@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StorageProvider } from '../core/storage'
-import { createWorkspaceIndex, type WorkspaceFile } from '../core/workspace'
+import { createWorkspaceIndex, type WorkspaceFile, type WorkspaceIndex } from '../core/workspace'
 import { openWorkspace, type Opened } from './workspaces'
 
 export type WorkspaceState =
   | { status: 'loading' }
-  | { status: 'ready'; provider: StorageProvider; name: string; files: readonly WorkspaceFile[] }
+  | { status: 'ready'; provider: StorageProvider; name: string; files: readonly WorkspaceFile[]; index: WorkspaceIndex }
   | { status: 'needs-permission'; name: string; grant: () => void }
   | { status: 'missing' }
   | { status: 'error'; message: string }
@@ -13,12 +13,12 @@ export type WorkspaceState =
 /** Opens workspace `id` and keeps its file list current. */
 export function useWorkspace(id: string): WorkspaceState {
   const [opened, setOpened] = useState<Opened | { status: 'loading' } | { status: 'error'; message: string }>({ status: 'loading' })
-  const [files, setFiles] = useState<readonly WorkspaceFile[]>()
+  const [snapshot, setSnapshot] = useState<{ index: WorkspaceIndex; files: readonly WorkspaceFile[] }>()
 
   useEffect(() => {
     let cancelled = false
     setOpened({ status: 'loading' })
-    setFiles(undefined)
+    setSnapshot(undefined)
     openWorkspace(id).then(
       result => { if (!cancelled) setOpened(result) },
       error => { if (!cancelled) setOpened({ status: 'error', message: String(error) }) },
@@ -33,8 +33,8 @@ export function useWorkspace(id: string): WorkspaceState {
     let dispose: (() => void) | undefined
     createWorkspaceIndex(provider).then(index => {
       if (cancelled) return index.dispose()
-      setFiles(index.files)
-      const stop = index.onChange(next => setFiles(next.files))
+      setSnapshot({ index, files: index.files })
+      const stop = index.onChange(next => setSnapshot({ index: next, files: next.files }))
       dispose = () => { stop(); index.dispose() }
     }, error => { if (!cancelled) setOpened({ status: 'error', message: String(error) }) })
     return () => { cancelled = true; dispose?.() }
@@ -46,7 +46,9 @@ export function useWorkspace(id: string): WorkspaceState {
   }, [opened])
 
   if (opened.status === 'ready') {
-    return files ? { status: 'ready', provider: opened.provider, name: opened.name, files } : { status: 'loading' }
+    return snapshot
+      ? { status: 'ready', provider: opened.provider, name: opened.name, files: snapshot.files, index: snapshot.index }
+      : { status: 'loading' }
   }
   if (opened.status === 'needs-permission') return { status: 'needs-permission', name: opened.name, grant }
   return opened
