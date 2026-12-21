@@ -45,9 +45,14 @@ describe('directives', () => {
 :::`,
     )
     expect(result.typst).toBe(
-      '#wisch-signatures(((party: "A \\"Quoted\\" \\\\\\\\ B", name: none, role: none),))',
+      '#wisch-signatures(((party: "A \\"Quoted\\" \\\\ B", name: none, role: none),))',
     )
     expect(result.diagnostics).toEqual([])
+  })
+
+  it('resolves Markdown escapes from filled placeholders in attributes', () => {
+    const result = markdownToTypst(':::signatures\n::signature{party="Orchard \\& Co\\." name="a\\b"}\n:::')
+    expect(result.typst).toBe('#wisch-signatures(((party: "Orchard & Co.", name: "a\\\\b", role: none),))')
   })
 
   it('handles empty :::signatures', () => {
