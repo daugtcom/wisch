@@ -17,7 +17,8 @@ export default defineConfig({
     ...(process.env.ALL_BROWSERS
       ? [
           { name: 'firefox', use: devices['Desktop Firefox'] },
-          { name: 'webkit', use: devices['Desktop Safari'] },
+          // One worker: WebKit shares the origin's file system across contexts (see e2e/test.ts).
+          { name: 'webkit', use: devices['Desktop Safari'], workers: 1 },
         ]
       : []),
   ],

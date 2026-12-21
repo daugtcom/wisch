@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test'
+import { allowClipboard, test as base, expect, type Page } from './test'
 import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
@@ -13,15 +13,15 @@ const test = base.extend<{ errors: string[] }>({
   },
 })
 
-async function openExample(page: import('@playwright/test').Page) {
+async function openExample(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Try an example' }).click()
   await expect(page.getByRole('heading', { name: 'Example letter' })).toBeVisible()
   await expectEditorText(sourceEditor(page), /Offer: website relaunch/)
 }
 
-test('Copy for AI puts the format guide and document on the clipboard', async ({ context, page, errors }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('Copy for AI puts the format guide and document on the clipboard', async ({ browserName, context, page, errors }) => {
+  await allowClipboard(context, browserName)
   await openExample(page)
 
   await page.getByRole('button', { name: 'Copy' }).click()
@@ -42,8 +42,8 @@ test('Copy for AI puts the format guide and document on the clipboard', async ({
   expect(errors).toEqual([])
 })
 
-test('Copy as formatted text puts HTML and plain text on the clipboard', async ({ context, page, errors }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('Copy as formatted text puts HTML and plain text on the clipboard', async ({ browserName, context, page, errors }) => {
+  await allowClipboard(context, browserName)
   await openExample(page)
 
   await page.getByRole('button', { name: 'Copy' }).click()
@@ -60,7 +60,8 @@ test('Copy as formatted text puts HTML and plain text on the clipboard', async (
     }
     return result
   })
-  expect(parts['text/html']).toContain('<h1>Offer: website relaunch</h1>')
+  // WebKit adds inline styles to copied HTML.
+  expect(parts['text/html']).toMatch(/<h1\b[^>]*>Offer: website relaunch<\/h1>/)
   expect(parts['text/html']).toContain('<table')
   expect(parts['text/plain']).toContain('Offer: website relaunch')
   expect(parts['text/plain']).toContain('Dear Ms Berger,')

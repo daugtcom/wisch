@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page } from './test'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {

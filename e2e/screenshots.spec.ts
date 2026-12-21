@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { sourceEditor } from './editor'
 
 // Design review captures, not assertions: SCREENSHOTS=1 npm run test:e2e -- screenshots

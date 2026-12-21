@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test'
+import { allowClipboard, test as base, expect } from './test'
 import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
@@ -105,8 +105,8 @@ test('undo and redo work with the keyboard', async ({ page, errors }) => {
   expect(errors).toEqual([])
 })
 
-test('a large document stays responsive while typing', async ({ page, errors, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('a large document stays responsive while typing', async ({ browserName, page, errors, context }) => {
+  await allowClipboard(context, browserName)
   await pasteDocument(page, '# Large\n\nStart.\n')
   const editor = sourceEditor(page)
   await expectEditorText(editor, '# Large\n\nStart.\n')
