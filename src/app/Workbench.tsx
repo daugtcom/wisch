@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DocumentAnalysis } from '../core/agent-commands'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
@@ -22,7 +22,7 @@ import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpInd
 import { useAnalysis } from './useAnalysis'
 import { useDocument, type ReplaceResult } from './useDocument'
 import { useMediaQuery } from './useMediaQuery'
-import { usePreview, type PreviewDoc, type PreviewState } from './usePreview'
+import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 import type { PageTextLayout } from '../render/preview'
 
