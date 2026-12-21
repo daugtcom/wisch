@@ -51,6 +51,14 @@ export const CheckIcon = () => (
   <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>
 )
 
+export const ErrorIcon = () => (
+  <Icon><circle cx="8" cy="8" r="6.25" /><path d="M8 4.75v3.75M8 11.05v.2" /></Icon>
+)
+
+export const WarningIcon = () => (
+  <Icon><path d="M8 2.25 14.25 13.25H1.75z" /><path d="M8 6.1v3.2M8 11.3v.2" /></Icon>
+)
+
 /** A sheet of paper with a turned corner and a few lines, for empty desks. */
 export const SheetMark = () => (
   <svg

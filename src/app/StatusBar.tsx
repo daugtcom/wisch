@@ -2,7 +2,8 @@ import { Popover } from '@base-ui/react/popover'
 import { AgentActivityList } from './agent/AgentControls'
 import type { AgentActivityEntry } from './agent/bridge'
 import { Credit } from './Credit'
-import type { Problem } from './preview-source'
+import { ProblemsPopover } from './ProblemsPopover'
+import type { Problem } from './problems'
 import type { SaveState } from './useDocument'
 
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -41,10 +42,13 @@ function AgentStatusView({ agent }: { agent?: AgentStatus }) {
   )
 }
 
-export function StatusBar({ problems, save, agent }: {
+export function StatusBar({ problems, save, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem }: {
   problems?: readonly Problem[]
   save?: SaveState
   agent?: AgentStatus
+  problemsOpen?: boolean
+  onProblemsOpenChange?: (open: boolean) => void
+  onSelectProblem?: (problem: Problem) => void
 }) {
   const errors = problems?.filter(problem => problem.severity === 'error').length ?? 0
   const count = problems?.length ?? 0
@@ -55,10 +59,23 @@ export function StatusBar({ problems, save, agent }: {
           {save ? SAVE_LABEL[save] : ''}
         </span>
         {problems !== undefined && count > 0 && (
-          <span className="status-count" role="status" data-severity={errors ? 'error' : 'warning'} title={problems.map(p => p.message).join('\n')}>
-            <span className="status-dot" aria-hidden="true" />
-            {count === 1 ? '1 problem' : `${count} problems`}
-          </span>
+          <Popover.Root open={problemsOpen} onOpenChange={onProblemsOpenChange}>
+            <Popover.Trigger
+              className="status-count status-count-button"
+              data-severity={errors ? 'error' : 'warning'}
+              title="Open problems"
+            >
+              <span className="status-dot" aria-hidden="true" />
+              {count === 1 ? '1 problem' : `${count} problems`}
+            </Popover.Trigger>
+            <ProblemsPopover
+              open={problemsOpen}
+              problems={problems}
+              onSelect={problem => onSelectProblem?.(problem)}
+              side="top"
+              align="start"
+            />
+          </Popover.Root>
         )}
       </div>
       <div className="status-right">
