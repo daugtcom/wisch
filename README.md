@@ -4,13 +4,15 @@
 
 Deutsch: **Jeder Wisch ein Meisterwerk.**
 
-Wisch is a local-first Markdown editor for personal and business documents. Write a letter, proposal or agreement, apply a reusable profile and theme, and download a typeset PDF directly in the browser.
+Wisch turns plain text into properly typeset PDFs, consistently — by hand or through an AI assistant. Write a letter, proposal or agreement in Markdown, apply a reusable profile and theme, and download a PDF directly in the browser. Files stay plain files in a workspace you own; nothing needs an account.
 
-By [daugt](https://daugt.com) · Planned address: `wisch.daugt.com`
+Provided by [daugt](https://daugt.com) · `wisch.daugt.com`
 
-English is the primary product language. Document language is independent of the interface.
+English is the primary interface language. Document language is independent of it.
 
-[Document format and workspace spec](SPEC.md) · Draft, before implementation
+- [SPEC.md](SPEC.md) — index of the settled specification in [docs/spec/](docs/spec/)
+- [docs/deploy.md](docs/deploy.md) — Cloudflare Pages setup
+- [AGENTS.md](AGENTS.md) — conventions for agents working in this repo
 
 ## Development
 
@@ -18,21 +20,31 @@ Requires Node.js 24 or newer and npm.
 
 ```sh
 npm install
-npx playwright install chromium   # once, for e2e tests
+npx playwright install chromium firefox webkit   # once, for browser and e2e tests
 npm run dev
 ```
 
 | Script | Does |
 |---|---|
 | `dev` | Start the dev server |
-| `build` | Build the static app into `dist/client/` |
+| `build` | Build the static app into `dist/client/` (Typst WASM split under 25 MiB) |
 | `preview` | Serve the production build locally |
+| `lint` | Oxlint, including the `src/core` boundary rule |
 | `typecheck` | Type-check without emitting |
-| `test` | Run unit tests once (Vitest) |
-| `test:e2e` | Build and test the static app with the shell fallback (Playwright) |
+| `test` | Unit tests plus browser storage tests in Chromium (Vitest) |
+| `test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
+| `test:e2e` | Build, then Playwright e2e against the static output (Chromium) |
+| `test:e2e:all` | The same in Chromium, Firefox and WebKit |
+| `check` | lint + typecheck + test |
 
-The app is a static single-page app. Deploy `dist/client/` to any static host and rewrite unknown paths to `/_shell.html`.
+CI runs lint, typecheck, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
 
-`src/core/` is the document engine and must stay free of React and browser UI code.
+## Architecture
 
-`src/core/pipeline/` turns a document into a Typst project (theme, layout, body, media and fonts) for one render function shared by the editor preview, export and agents. `src/render/` is that render function: it compiles Typst to PDF in a Web Worker (typst.ts) and previews it with PDF.js. It is browser-only and bundles its fonts, so rendering works offline. The static host must serve `.wasm` as `application/wasm` and `.mjs` as JavaScript.
+- `src/core/` — the framework-free document engine: frontmatter, settings, formulas, Liquid placeholders, Markdown → Typst, themes, layouts, diagnostics, history, sync/recovery, templates, move/rename, ZIP, agent commands and the render pipeline. Must not import React, browser UI or `src/render`.
+- `src/render/` — Typst in a Web Worker (typst.ts) and PDF.js preview; bundled fonts, works offline.
+- `src/storage/` — storage providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
+- `src/app/` — the editor UI (React, TanStack Start SPA, CodeMirror 6, Base UI). Design system in [DESIGN.md](DESIGN.md).
+- `src/core/pipeline/` builds one Typst project (theme, layout, body, media, fonts) for a single render function shared by editor preview, export and agents.
+
+Deployment, headers and redirects are in [docs/deploy.md](docs/deploy.md).
