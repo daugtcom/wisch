@@ -143,6 +143,7 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
   const source = '---\ntitle: Offer\n---\nBody\n'
   await pasteDocument(page, source)
   const editor = sourceEditor(page)
+  await expectEditorText(editor, source)
 
   const theme = page.getByLabel('Theme')
   await expect(theme.locator('option')).toHaveText(['Workspace default', 'classic', 'modern', 'compact'])
