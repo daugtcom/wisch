@@ -1,0 +1,280 @@
+# Wisch format guide
+
+This guide teaches an agent to write Wisch documents, templates, profiles, themes and layouts. Write only the file contents; Wisch handles saving, history and rendering.
+
+## What Wisch is
+
+Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace. A workspace is a folder of plain files that holds documents, templates, profiles, themes, layouts and their assets, whether it lives in the browser or on disk.
+
+## Workspace folder layout
+
+```text
+my-workspace/
+├── wisch.json                 workspace defaults: profile, theme, layout, locale
+├── profiles/daugt.json
+├── themes/daugt/theme.json    plus logo and font files
+├── layouts/tender-response.typ
+├── templates/nda.md
+└── bids/2026-12-stadt-wien/
+    ├── response.md
+    └── site-plan.png
+```
+
+- Reserved names: `wisch.json`, `profiles/`, `themes/<id>/`, `layouts/`, `templates/` and `.wisch/`, which holds Wisch's own data such as history.
+- Every other `.md` file is a document, organized however the user likes. Dot-folders and `node_modules` are ignored.
+- A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path. Files carry no hidden IDs.
+- Images and other media use paths relative to the document. Nothing is fetched from the internet.
+- `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout` and `locale`; a fresh workspace has no profile, a built-in theme, the `plain` layout and the browser locale.
+- A document without its own selection uses the workspace defaults. On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter; only missing settings are filled and explicit choices win. Changing workspace defaults affects new documents only.
+- Selected profiles, themes and layouts are live: editing one updates every draft that uses it. Wisch never silently substitutes a different profile.
+- Label a document by its `title`, then its first heading, then its filename.
+
+## Document frontmatter
+
+A document is an ordinary `.md` file with optional YAML frontmatter: a flat YAML mapping. Plain Markdown with no frontmatter is valid and renders immediately.
+
+Wisch reserves these fields:
+
+| Field | Meaning |
+|---|---|
+| `profile` | Profile ID. `null` means no letterhead. |
+| `theme` | Theme ID. |
+| `layout` | Layout ID. |
+| `locale` | BCP 47 tag, e.g. `en-GB`. |
+| `title` | Document title: identifies the document. Never printed automatically. |
+| `date` | ISO date. Never printed automatically and never invented. |
+| `template` | Name of the template the document was copied from. Informational only. |
+
+Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
+
+Malformed YAML, invalid settings and missing references are saved as drafts without rewriting the broken source. Opening or previewing a document never modifies it.
+
+## Markdown, placeholders and filters
+
+Use CommonMark plus the GFM extensions tables, strikethrough and autolinks, plus footnotes and images. Raw HTML is shown as plain text with a warning and is never rendered. Raw Typst is not allowed in documents; anything special belongs in a layout. The layout decides whether headings are numbered: `agreement` numbers them, `plain` does not.
+
+Documents and templates use Liquid for placeholders, loops, conditions and filters. Most documents only need `{{ field }}`.
+
+- Available data: the document's frontmatter fields, plus `profile.*` from the selected profile.
+- Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
+- Wisch filters: `money` (uses the `currency` field and the locale), `date` (uses the locale) and `number` (uses the locale).
+- A blank or unknown placeholder is highlighted in the preview, for example as `⟨counterparty.name⟩`, and blocks export.
+
+```md
+{% for item in items %}
+| {{ item.description }} | {{ item.quantity }} | {{ item.unit_price | money }} |
+{% endfor %}
+
+{% if discount %}Includes a {{ discount }}% discount.{% endif %}
+Total: {{ total | money }}
+```
+
+## Formulas
+
+A frontmatter string value that starts with `=` is a formula. Wisch computes all formulas before rendering, so the document text and the layout always show the same numbers.
+
+- Exact decimal arithmetic: `+ - * /`, parentheses, `sum(list, expression)` and `round(value, places)`.
+- Formulas can reference other fields, including other formulas.
+- Write `\=` to start a literal value with `=`.
+- Syntax errors, unknown fields and circular references block export.
+
+```yaml
+items:
+  - { description: Website redesign, quantity: 24, unit_price: 150 }
+tax_rate: 20
+subtotal: =sum(items, quantity * unit_price)
+tax: =round(subtotal * tax_rate / 100, 2)
+total: =subtotal + tax
+```
+
+## Directives
+
+Directives use the generic Markdown directive syntax. Unknown directives produce a warning.
+
+| Directive | Meaning |
+|---|---|
+| `::pagebreak` | Start a new page. |
+| `:::signatures` … `:::` | A signature block that is never split across pages. |
+| `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
+
+```md
+:::signatures
+::signature{party="{{ profile.name }}" name="Felix Beer" role="Managing Director"}
+::signature{party="{{ counterparty.name }}"}
+:::
+```
+
+## References
+
+Label a heading with `{#id}` and reference it with `[](#id)`. Wisch fills in the current number, such as "Section 4", so inserting a clause renumbers every reference. A broken reference blocks export.
+
+```md
+## Confidentiality {#confidentiality}
+
+This obligation survives termination; see [](#confidentiality).
+```
+
+## Templates
+
+A template is reusable wording: an ordinary `.md` file in `templates/` that renders like any document. It may carry placeholder fields in frontmatter, either blank or with defaults, and `{{ }}` references in the body.
+
+- Creating a document copies the whole file, frontmatter and placeholders included.
+- Add `template: <name>` to the copy. The field is informational: it helps find documents made from a template, never changes content, and does not break if the template is renamed or deleted.
+- Later template edits never touch existing documents. A negotiated edit lives only in that document.
+- Any document can be duplicated or saved as a template.
+- Page structure (address blocks, cover pages, invoice tables) belongs to layouts, not templates.
+
+## Profiles, themes and layouts
+
+| | Answers | Stored as |
+|---|---|---|
+| **Profile** | Who sends it: the facts | `profiles/<id>.json` |
+| **Theme** | How it looks: logo, colors, fonts, sizes, spacing | JSON plus assets |
+| **Layout** | Where things go on the page | Typst file |
+| **Document** | What it says | `.md` |
+
+- **Profile:** free-form facts about a person or organization: name, address, legal numbers, contact, signatories, anything else. There are no standard fields. Each profile suggests a theme; choosing the profile also picks that theme unless the document sets its own. One profile can be used with several themes.
+- **Theme:** settings only, no code, editable through a form or by an agent. It holds the brand: logo, colors and fonts. For its shape, see the theme file.
+- **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in the workspace and can be written and previewed by agents. Each layout declares the document fields and profile fields it reads, with types and whether each is required; see the layout's field declarations. Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The invoice layout ships to prove the format; there are no invoicing features beyond it. Calculations such as invoice totals and tax come from frontmatter formulas.
+- A missing profile, theme or layout blocks export. A rename outside Wisch shows the reference as missing, with a "did you mean" hint, and blocks export.
+
+## What blocks PDF export
+
+Wisch explains each problem and blocks PDF export until it is fixed:
+
+- malformed YAML frontmatter or invalid settings;
+- a missing profile, theme or layout, including a referenced one that was renamed or deleted;
+- a blank or unknown placeholder;
+- a formula with a syntax error, an unknown field or a circular reference;
+- a required field declared by the layout that is missing;
+- a broken reference, such as a heading label that no longer exists;
+- missing media or fonts.
+
+A malformed document stays saved as a draft without its broken source being rewritten.
+
+## Examples
+
+### Personal letter
+
+```md
+---
+profile: daugt
+theme: daugt
+layout: letter
+locale: en-GB
+title: Letter to Alex Carter
+date: 2026-12-21
+recipient:
+  name: Alex Carter
+  address: 12 Harbour Road, Bristol BS1 4AA
+---
+Dear {{ recipient.name }},
+
+Thank you for your message. I am pleased to confirm our meeting on Monday at 10:00.
+
+Yours sincerely,
+{{ profile.name }}
+```
+
+### Proposal with pricing table
+
+```md
+---
+profile: daugt
+theme: daugt
+layout: proposal
+locale: en-GB
+title: Website redesign proposal
+date: 2026-12-21
+currency: EUR
+recipient:
+  name: Alex Carter
+items:
+  - { description: Discovery workshop, quantity: 1, unit_price: 900 }
+  - { description: Design and build, quantity: 24, unit_price: 150 }
+subtotal: =sum(items, quantity * unit_price)
+tax_rate: 20
+tax: =round(subtotal * tax_rate / 100, 2)
+total: =subtotal + tax
+---
+# Proposal for {{ recipient.name }}
+
+## Scope
+
+We will redesign your website, from discovery through launch.
+
+## Pricing
+
+| Item | Quantity | Unit price |
+|---|---|---|
+{% for item in items %}| {{ item.description }} | {{ item.quantity | number }} | {{ item.unit_price | money }} |
+{% endfor %}
+
+Subtotal: {{ subtotal | money }}
+Tax ({{ tax_rate | number }}%): {{ tax | money }}
+Total: {{ total | money }}
+```
+
+### Mutual NDA with signatures and a reference
+
+```md
+---
+profile: daugt
+theme: classic
+layout: agreement
+locale: en-GB
+title: Mutual NDA
+date: 2026-12-21
+counterparty:
+  name: Alex Carter
+term_months: 24
+---
+# Mutual Non-Disclosure Agreement
+
+This agreement is made between {{ profile.name }} and {{ counterparty.name }}.
+
+## Confidentiality {#confidentiality}
+
+Each party keeps the other's confidential information secret for {{ term_months }} months. This obligation survives termination; see [](#confidentiality).
+
+:::signatures
+::signature{party="{{ profile.name }}" name="Felix Beer" role="Managing Director"}
+::signature{party="{{ counterparty.name }}"}
+:::
+```
+
+### Invoice
+
+```md
+---
+profile: daugt
+theme: daugt
+layout: invoice
+locale: de-AT
+title: Invoice 2026-041
+date: 2026-12-21
+currency: EUR
+recipient:
+  name: Stadt Wien
+  address: Rathaus, 1010 Wien
+items:
+  - { description: Tender response, quantity: 1, unit_price: 2400 }
+  - { description: Site plan, quantity: 2, unit_price: 350 }
+tax_rate: 20
+subtotal: =sum(items, quantity * unit_price)
+tax: =round(subtotal * tax_rate / 100, 2)
+total: =subtotal + tax
+---
+# Invoice 2026-041
+
+Billed to {{ recipient.name }}, {{ recipient.address }}.
+
+| Description | Quantity | Unit price |
+|---|---|---|
+{% for item in items %}| {{ item.description }} | {{ item.quantity | number }} | {{ item.unit_price | money }} |
+{% endfor %}
+
+Subtotal: {{ subtotal | money }}
+Tax ({{ tax_rate | number }}%): {{ tax | money }}
+Total: {{ total | money }}
+```
