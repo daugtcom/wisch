@@ -1,6 +1,6 @@
 # Document format
 
-Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). [Templates](templates.md) and [profiles, themes and layouts](profiles-themes-layouts.md) settled. Variables and Markdown extensions are still open.
+Status: frontmatter and defaults settled ([decision](https://github.com/daugtcom/wisch/issues/2#issuecomment-7896369554)). [Templates](templates.md) and [profiles, themes and layouts](profiles-themes-layouts.md) settled. See [Markdown and variables](markdown-and-variables.md) for placeholders, formulas and directives.
 
 A document is an ordinary `.md` file with optional YAML frontmatter.
 
@@ -56,4 +56,4 @@ recipient:
 Dear {{ recipient.name }},
 ```
 
-The PDF starts with "Dear Alex,". The placeholder syntax is illustrative until Markdown and variables is settled.
+The PDF starts with "Dear Alex,". Placeholders use Liquid; see [Markdown and variables](markdown-and-variables.md).

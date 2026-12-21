@@ -21,5 +21,15 @@ _Avoid_: Document template
 **Theme**:
 The look of the page, including the brand: logo, colors, fonts and spacing. One profile can use several themes.
 
+**Placeholder**:
+A reference to a field, such as `{{ counterparty.name }}`, that Wisch fills in when rendering. A blank placeholder blocks export.
+_Avoid_: Variable
+
+**Formula**:
+A frontmatter value that Wisch computes from other fields, such as a total.
+
+**Directive**:
+A Markdown extension for something that isn't text, such as a page break or a signature block.
+
 **Document title**:
 The name used to identify a document. It can differ from the heading a recipient sees.

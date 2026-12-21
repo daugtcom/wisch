@@ -1,0 +1,73 @@
+# Markdown and variables
+
+Status: settled ([decision](https://github.com/daugtcom/wisch/issues/4)).
+
+## Markdown
+
+- CommonMark plus the GFM extensions tables, strikethrough and autolinks, plus footnotes and images. Image paths are decided in Portable workspaces.
+- Raw HTML is shown as plain text with a warning. It is never rendered.
+- Raw Typst is not allowed in documents. Anything special belongs in a layout.
+- The layout decides whether headings are numbered: `agreement` numbers them, `plain` does not.
+
+## Placeholders: Liquid
+
+Documents and templates use [Liquid](https://shopify.github.io/liquid/) for placeholders, loops, conditions and filters. Most documents only use `{{ field }}`.
+
+- Available data: the document's frontmatter fields, plus `profile.*` from the selected profile.
+- Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
+- Wisch filters: `money` (uses the `currency` field and the locale), `date` (locale) and `number` (locale).
+- A blank or unknown placeholder is highlighted in the preview, for example as ⟨counterparty.name⟩, and blocks export.
+
+```md
+{% for item in items %}
+| {{ item.description }} | {{ item.quantity }} | {{ item.unit_price | money }} |
+{% endfor %}
+
+{% if discount %}Includes a {{ discount }}% discount.{% endif %}
+Total: {{ total | money }}
+```
+
+## Formulas
+
+A frontmatter string value that starts with `=` is a formula. Wisch computes all formulas before rendering, so the document text and the layout always show the same numbers.
+
+- Exact decimal arithmetic: `+ - * /`, parentheses, `sum(list, expression)` and `round(value, places)`.
+- Formulas can reference other fields, including other formulas.
+- Write `\=` to start a literal value with `=`.
+- Syntax errors, unknown fields and circular references block export.
+
+```yaml
+items:
+  - { description: Website redesign, quantity: 24, unit_price: 150 }
+tax_rate: 20
+subtotal: =sum(items, quantity * unit_price)
+tax: =round(subtotal * tax_rate / 100, 2)
+total: =subtotal + tax
+```
+
+## Directives
+
+These use the generic Markdown directive syntax. Unknown directives produce a warning.
+
+| Directive | Meaning |
+|---|---|
+| `::pagebreak` | Start a new page. |
+| `:::signatures` … `:::` | A signature block that is never split across pages. |
+| `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
+
+```md
+:::signatures
+::signature{party="{{ profile.name }}" name="Felix Beer" role="Managing Director"}
+::signature{party="{{ counterparty.name }}"}
+:::
+```
+
+## References
+
+Label a heading with `{#id}` and reference it with `[](#id)`. Wisch fills in the current number, such as "Section 4", so inserting a clause renumbers every reference. A broken reference blocks export.
+
+```md
+## Confidentiality {#confidentiality}
+
+This obligation survives termination; see [](#confidentiality).
+```

@@ -1,6 +1,6 @@
 # Profiles, themes and layouts
 
-Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomment-7896676915)). Calculations are decided in Markdown and variables.
+Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomment-7896676915)). Calculations: see [Markdown and variables](markdown-and-variables.md#formulas).
 
 | | Answers | Stored as |
 |---|---|---|
@@ -33,4 +33,4 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomm
 - `profile`, `theme` and `layout` each have a workspace default. The default layout is `plain`. All three are written into the document on first save; see [Document format](document-format.md).
 - They are live: editing one updates every draft that uses it.
 - A missing profile, theme or layout blocks export. Wisch never silently replaces it.
-- Calculations such as invoice totals and tax come from Wisch's placeholder language, so the text and the layout show identical numbers.
+- Calculations such as invoice totals and tax come from frontmatter [formulas](markdown-and-variables.md#formulas), so the text and the layout show identical numbers.
