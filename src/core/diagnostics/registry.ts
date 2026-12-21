@@ -177,6 +177,12 @@ export const DIAGNOSTIC_CODES = {
     blocksExport: false,
     summary: 'An unknown directive is kept as plain text.',
   },
+  'invalid-code-language': {
+    source: 'markdown',
+    severity: 'warning',
+    blocksExport: false,
+    summary: 'A code fence language is invalid; emitted without language info.',
+  },
   'broken-reference': {
     source: 'markdown',
     severity: 'error',
@@ -188,6 +194,12 @@ export const DIAGNOSTIC_CODES = {
     severity: 'error',
     blocksExport: true,
     summary: 'More than one heading uses the same label.',
+  },
+  'invalid-label': {
+    source: 'markdown',
+    severity: 'error',
+    blocksExport: true,
+    summary: 'A heading label or link target is not a valid Typst label id.',
   },
 
   // Placeholders

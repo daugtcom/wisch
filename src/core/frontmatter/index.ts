@@ -1,4 +1,3 @@
-import { readFileSync } from 'fs';
 import type { ParsedDocument, Diagnostic } from './types';
 import { Document } from 'yaml';
 import { locateFrontmatter } from './parse';
@@ -55,14 +54,4 @@ export function parseDocument(source: string, filename: string): ParsedDocument 
     diagnostics,
     yamlDocument,
   };
-}
-
-/**
- * Read a .md file and parse its frontmatter.
- * @param filename Path to the markdown file.
- * @returns Parsed document with data, settings, body, label, diagnostics and yaml document.
- */
-export function readDocument(filename: string): ParsedDocument {
-  const source = readFileSync(filename, 'utf8');
-  return parseDocument(source, filename);
 }

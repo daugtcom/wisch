@@ -39,8 +39,10 @@ export and lists every blocking error.
 | `invalid-type` | theme | error | yes | A theme section must be an object. |
 | `raw-html` | markdown | warning | no | Raw HTML is shown as plain text and is never rendered. |
 | `unknown-directive` | markdown | warning | no | An unknown directive is kept as plain text. |
+| `invalid-code-language` | markdown | warning | no | A code fence language is invalid; emitted without language info. |
 | `broken-reference` | markdown | error | yes | A reference points to a heading label that does not exist. |
 | `duplicate-label` | markdown | error | yes | More than one heading uses the same label. |
+| `invalid-label` | markdown | error | yes | A heading label or link target is not a valid Typst label id. |
 | `blank-placeholder` | placeholder | error | yes | A placeholder resolves to a blank value. |
 | `unknown-placeholder` | placeholder | error | yes | A placeholder references a field that does not exist. |
 | `formula-syntax` | formula | error | yes | A formula has invalid syntax. |

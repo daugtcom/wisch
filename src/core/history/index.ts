@@ -31,6 +31,13 @@ const ENTRY_KINDS = new Set<HistoryEntryKind>([
   'sent',
 ])
 
+/** A safe single path segment: no separators and not `.` or `..`. */
+const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/
+
+function isSafeSegment(segment: string): boolean {
+  return segment !== '.' && segment !== '..' && SAFE_SEGMENT.test(segment)
+}
+
 /** Kinds that are always recorded, even when the source matches the latest entry. */
 const ALWAYS_RECORD = new Set<HistoryEntryKind>(['named', 'sent'])
 
@@ -140,6 +147,9 @@ export async function readEntry(
   const entry = manifest.value.entries.find(candidate => candidate.id === entryId)
   if (!entry) return notFound(docPath)
 
+  // Defense in depth: the resolved path must stay inside `.wisch/history/<folder>/`.
+  if (!isHistoryEntryPath(folder, entry.file)) return notFound(docPath)
+
   const result = await readText(provider, entryPath(folder, entry.file))
   if (!result.ok) return result
   return { ok: true, value: result.value.text }
@@ -209,6 +219,7 @@ export async function pruneEntries(
   if (!manifestWritten.ok) return manifestWritten
 
   for (const entry of removed) {
+    if (!isHistoryEntryPath(folder, entry.file)) continue
     const result = await provider.delete(entryPath(folder, entry.file))
     if (!result.ok && result.error.code !== 'not-found') return result
   }
@@ -232,6 +243,9 @@ async function loadIndex(provider: StorageProvider): Promise<StorageResult<Loade
   for (const [path, folder] of Object.entries(parsed)) {
     if (typeof folder !== 'string' || !folder) {
       throw new Error(`${HISTORY_INDEX_PATH} has an invalid folder for ${path}.`)
+    }
+    if (!isSafeSegment(folder)) {
+      throw new Error(`${HISTORY_INDEX_PATH} has an invalid folder ${folder} for ${path}.`)
     }
     map[path] = folder
   }
@@ -301,6 +315,9 @@ function validateEntry(value: unknown, path: string, index: number): HistoryEntr
     typeof raw.file !== 'string'
   ) {
     throw new Error(`${path} entry ${index} is missing required fields.`)
+  }
+  if (!isSafeSegment(raw.file)) {
+    throw new Error(`${path} entry ${index} has an unsafe file name.`)
   }
   const entry: HistoryEntry = {
     id: raw.id,
@@ -377,6 +394,12 @@ function manifestPath(folder: string): string {
 
 function entryPath(folder: string, file: string): string {
   return `${HISTORY_ROOT}/${folder}/${file}`
+}
+
+/** Returns `true` only when the entry resolves inside `.wisch/history/<folder>/`. */
+function isHistoryEntryPath(folder: string, file: string): boolean {
+  if (!isSafeSegment(folder) || !isSafeSegment(file)) return false
+  return entryPath(folder, file).startsWith(`${HISTORY_ROOT}/${folder}/`)
 }
 
 function notFound(path: StoragePath): StorageResult<never> {
