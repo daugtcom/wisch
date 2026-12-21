@@ -8,20 +8,18 @@ Wisch lives in the daugt.com world and adds one signature of its own.
 
 - **Type:** Literata (serif) for titles and documents: start screen headline, document and panel titles, empty states, printed themes. Manrope for every control: buttons, fields, lists, the file tree, labels. A monospace face in the code editor.
 - **Ground and ink:** calm, slightly green-tinted neutrals with daugt's green ink (see daugt.com: ink `#263a2b`, ground `#f8f9f5`).
-- **Modes:** light and dark at launch, following the system setting. In both modes the PDF preview is real white paper on the tinted ground.
+- **Modes:** light and dark at launch, following the system setting. The PDF preview follows the mode too: paper stays paper-white in light mode and is shown dimmed in dark mode (review feedback, #63).
 - **Color strategy:** restrained, meaning neutrals plus one accent.
 
-## Signature: the stamp
+## Signature: still open
 
-- A "passt" stamp in **Amtsstempel blue**, a deep office-stamp blue, as the one accent.
-- The stamp shows when a document has no problems and is pressed onto the page on export.
-- The same blue marks focus and agent edits.
+The first "passt" stamp in the status bar was rejected on review (2026-12-21): it read as odd UI, not as character. The stamp is removed for now; Wisch's own signature is an open design question to be explored in the app itself (#63).
 
 ## Meaning of color
 
 | Color | Means |
 |---|---|
-| Stamp blue | Agent edits, focus, the stamp |
+| Accent blue | Agent edits, focus |
 | daugt green | Placeholders and fields |
 | Red | Errors only |
 | Amber | Warnings only |
@@ -34,7 +32,7 @@ Wisch lives in the daugt.com world and adds one signature of its own.
 - cute or playful (mascots, bouncy motion, emoji);
 - so minimal it is hard to use: prefer clear labels over mystery icons.
 
-Motion is for state changes only, plus the stamp press.
+Motion is for state changes only.
 
 ## Printed themes
 
@@ -45,6 +43,10 @@ Built in, all fonts open-licensed and bundled offline:
 | `classic` (default) | Literata | Literata | Letters, agreements |
 | `modern` | Manrope | Literata | Proposals, bids |
 | `compact` | Manrope, dense | Manrope | Long agreements, tender forms |
+
+## Credit
+
+Somewhere persistent but quiet (start screen footer and about/help), say that Wisch is provided by daugt, linking to daugt.com.
 
 ## Components
 
