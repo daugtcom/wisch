@@ -24,7 +24,7 @@ Every other field is user data. Wisch preserves it as written, including nested 
 
 - Plain Markdown with no frontmatter is valid and renders immediately.
 - Without its own selection, a document uses the workspace defaults for `profile`, `theme`, `layout` and `locale`.
-- A fresh workspace has no profile, a built-in theme, the `plain` layout and the browser locale.
+- A fresh workspace has no profile, the `classic` theme, the `plain` layout and the browser locale.
 - Opening or previewing a document never modifies it.
 - On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter. Only missing settings are filled; explicit choices win.
 - Changing workspace defaults affects new documents only. Saved selections stay.
