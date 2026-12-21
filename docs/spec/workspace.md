@@ -19,7 +19,7 @@ daugt-docs/
 ```
 
 - Any folder is a workspace. `wisch.json` is written only when a workspace default changes.
-- Reserved: `wisch.json`, `profiles/`, `themes/<id>/`, `layouts/`, `templates/`.
+- Reserved: `wisch.json`, `profiles/`, `themes/<id>/`, `layouts/`, `templates/`, and `.wisch/`, which holds Wisch's own data such as [history](history.md).
 - Every other `.md` file is a document, organized however the user likes. Dot-folders and `node_modules` are ignored.
 
 ## Identity and references
