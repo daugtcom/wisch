@@ -9,7 +9,7 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 | [Markdown and variables](docs/spec/markdown-and-variables.md) | Settled |
 | [Templates](docs/spec/templates.md) | Settled |
 | [Profiles, themes and layouts](docs/spec/profiles-themes-layouts.md) | Settled |
-| Workspace and media | Open |
+| [Workspace](docs/spec/workspace.md) | Settled |
 | Source history | Open |
 | WebMCP | Support researched; agent capabilities open |
 | Editor and visual direction | Open |

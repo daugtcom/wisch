@@ -7,6 +7,12 @@ Wisch helps people and their assistants prepare personal and business documents.
 **Profile**:
 The facts about a person or organization who sends documents, such as name, address and legal numbers. It suggests a theme. A draft keeps its chosen profile and reflects updates to that profile’s details.
 
+**Workspace**:
+A folder of documents, profiles, themes, layouts and templates. It can live in the browser or on disk, with the same files either way.
+
+**Recovery draft**:
+An unsaved edit kept in browser storage until it can be safely saved to the workspace.
+
 **Workspace defaults**:
 The profile, theme, layout and locale used when a document has no selection of its own.
 
