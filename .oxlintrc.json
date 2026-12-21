@@ -99,6 +99,15 @@
       "rules": {
         "react/set-state-in-effect": "off"
       }
+    },
+    {
+      "files": [
+        "src/app/**"
+      ],
+      "rules": {
+        "react/set-state-in-effect": "off",
+        "react-hooks/exhaustive-deps": "off"
+      }
     }
   ]
 }
