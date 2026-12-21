@@ -11,3 +11,26 @@ By [daugt](https://daugt.com) · Planned address: `wisch.daugt.com`
 English is the primary product language. Document language is independent of the interface.
 
 [Document format and workspace spec](SPEC.md) · Draft, before implementation
+
+## Development
+
+Requires Node.js and npm.
+
+```sh
+npm install
+npx playwright install chromium   # once, for e2e tests
+npm run dev
+```
+
+| Script | Does |
+|---|---|
+| `dev` | Start the dev server |
+| `build` | Build the static app into `dist/client/` |
+| `preview` | Serve the production build locally |
+| `typecheck` | Type-check without emitting |
+| `test` | Run unit tests once (Vitest) |
+| `test:e2e` | Run browser tests against the production build (Playwright) |
+
+The app is a static single-page app. Deploy `dist/client/` to any static host and rewrite unknown paths to `/_shell.html`.
+
+`src/core/` is the document engine and must stay free of React and browser UI code.
