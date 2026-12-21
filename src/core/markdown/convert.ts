@@ -73,6 +73,8 @@ const ALWAYS_ESCAPED = new Set([
   '[',
   ']',
   '~',
+  // `//` and `/*` start comments in Typst markup.
+  '/',
 ])
 
 function lineOf(node: { position?: { start?: { line?: number } } }): number {
@@ -109,6 +111,12 @@ function escapeTypstSegment(text: string, lineStart: boolean): string {
       out += `\\${ch}`
     } else if (i === enumDot) {
       out += `\\${ch}`
+    } else if (ch === '-' && text[i + 1] === '-') {
+      // `--` and `---` would become en and em dashes.
+      out += '-\\'
+    } else if (ch === '.' && text.startsWith('..', i + 1)) {
+      // `...` would become an ellipsis.
+      out += '.\\'
     } else {
       out += ch
     }
