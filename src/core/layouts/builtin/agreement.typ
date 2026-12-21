@@ -44,7 +44,13 @@
 // The document title is centered in the theme heading face; body sections
 // are numbered from one.
 #show heading.where(level: 1): set align(center)
-#set heading(numbering: "1.")
+// Sections may start at `#` or `##`: levels above the first used one are
+// dropped, so `##` sections read "1.", "2." rather than "0.1.".
+#set heading(numbering: (..nums) => {
+  let parts = nums.pos()
+  while parts.len() > 1 and parts.first() == 0 { parts = parts.slice(1) }
+  numbering("1.", ..parts)
+})
 
 #if _title != "" {
   align(center)[
