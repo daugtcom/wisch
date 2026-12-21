@@ -53,7 +53,7 @@ function useDebouncedValue<T>(value: T | undefined, delay: number): T | undefine
 /** The main screen: files | fields and editor | preview, with the status bar below. */
 export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   const workspace = useWorkspace(ws)
-  if (workspace.status === 'ready') {
+  if (workspace.status === 'ready' || workspace.status === 'private') {
     return <Ready workspace={ws} name={workspace.name} provider={workspace.provider} files={workspace.files} index={workspace.index} doc={doc} />
   }
   return (
