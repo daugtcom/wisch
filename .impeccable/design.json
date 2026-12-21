@@ -1,24 +1,9 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T00:45:22.868392+00:00",
+  "generatedAt": "2026-12-21T01:27:45.559Z",
   "title": "Design System: Wisch",
   "extensions": {
     "colorMeta": {
-      "stamp-blue": {
-        "role": "primary",
-        "displayName": "Amtsstempel Blue",
-        "canonical": "#1f3d8c",
-        "tonalRamp": [
-          "oklch(15% 0.047 265)",
-          "oklch(25% 0.07 265)",
-          "oklch(35% 0.093 265)",
-          "oklch(45% 0.117 265)",
-          "oklch(58% 0.133 265)",
-          "oklch(72% 0.1 265)",
-          "oklch(85% 0.07 265)",
-          "oklch(95% 0.047 265)"
-        ]
-      },
       "field-green": {
         "role": "secondary",
         "displayName": "daugt Field Green",
@@ -103,6 +88,21 @@
           "oklch(85% 0.06 70)",
           "oklch(95% 0.04 70)"
         ]
+      },
+      "draft-blue": {
+        "role": "primary",
+        "displayName": "Draft Blue",
+        "canonical": "#1f3d8c",
+        "tonalRamp": [
+          "oklch(15% 0.047 265)",
+          "oklch(25% 0.07 265)",
+          "oklch(35% 0.093 265)",
+          "oklch(45% 0.117 265)",
+          "oklch(58% 0.133 265)",
+          "oklch(72% 0.1 265)",
+          "oklch(85% 0.07 265)",
+          "oklch(95% 0.047 265)"
+        ]
       }
     },
     "typographyMeta": {
@@ -138,8 +138,13 @@
     "shadows": [
       {
         "name": "paper",
-        "value": "0 1px 2px rgb(38 58 43 / 0.12), 0 4px 14px rgb(38 58 43 / 0.08)",
-        "purpose": "PDF pages on the desk."
+        "value": "0 0 0 1px rgb(38 58 43 / 0.04), 0 1px 2px rgb(38 58 43 / 0.10), 0 10px 26px -8px rgb(38 58 43 / 0.16)",
+        "purpose": "PDF pages and the sheet skeleton on the desk."
+      },
+      {
+        "name": "sheet",
+        "value": "0 1px 2px rgb(38 58 43 / 0.05), 0 10px 24px -16px rgb(38 58 43 / 0.18)",
+        "purpose": "The paste box, the first sheet on the desk."
       },
       {
         "name": "popup",
@@ -154,9 +159,9 @@
         "purpose": "All state transitions (150-220ms)."
       },
       {
-        "name": "stamp-press",
-        "value": "280ms ease-out, scale 1.7 to 1, opacity 0 to 0.92, rotate -4deg",
-        "purpose": "The stamp appearing; skipped under reduced motion."
+        "name": "sheet-settle",
+        "value": "360ms ease-out, translateY(8px) to 0, opacity 0 to 1",
+        "purpose": "The first page settling onto the desk; skipped under reduced motion."
       }
     ],
     "breakpoints": [
@@ -186,9 +191,9 @@
     {
       "name": "Paste Box",
       "kind": "input",
-      "description": "The start screen's primary input.",
+      "description": "The first sheet on the desk; the start screen's primary input.",
       "html": "<div class=\"ds-paste\"><label class=\"ds-paste-label\">Paste text</label><textarea class=\"ds-paste-input\" rows=\"4\" placeholder=\"# Offer for Orchard &amp; Co.\"></textarea><div class=\"ds-paste-foot\">Markdown works.</div></div>",
-      "css": ".ds-paste{border:1px solid #b9c4b3;border-radius:8px;background:#fff;color:#263a2b;font:14px Manrope,system-ui,sans-serif}.ds-paste:focus-within{border-color:#1f3d8c;box-shadow:0 0 0 3px #e3e8f5}.ds-paste-label{display:block;padding:14px 18px 0;font-weight:600}.ds-paste-input{display:block;width:100%;box-sizing:border-box;padding:8px 18px 14px;border:0;background:transparent;font:13.5px/1.65 ui-monospace,Menlo,monospace;outline:none;resize:vertical}.ds-paste-foot{padding:10px 18px;border-top:1px solid #d6ddd1;border-radius:0 0 7px 7px;background:#f1f4ed;color:#526253;font-size:13px}"
+      "css": ".ds-paste{border:1px solid #b9c4b3;border-radius:8px;background:#fff;color:#263a2b;box-shadow:0 1px 2px rgb(38 58 43 / 0.05),0 10px 24px -16px rgb(38 58 43 / 0.18);font:14px Manrope,system-ui,sans-serif}.ds-paste:focus-within{border-color:#1f3d8c;box-shadow:0 0 0 3px #e3e8f5,0 1px 2px rgb(38 58 43 / 0.05),0 10px 24px -16px rgb(38 58 43 / 0.18)}.ds-paste-label{display:block;padding:16px 20px 0;font-weight:600}.ds-paste-input{display:block;width:100%;box-sizing:border-box;padding:10px 20px 16px;border:0;background:transparent;font:13.5px/1.65 ui-monospace,Menlo,monospace;outline:none;resize:vertical}.ds-paste-foot{padding:10px 10px 10px 20px;border-top:1px solid #d6ddd1;border-radius:0 0 7px 7px;background:#f1f4ed;color:#526253;font-size:13px}"
     },
     {
       "name": "File Tree Row",
@@ -205,35 +210,27 @@
       "description": "Problems, save state, agent state.",
       "html": "<div class=\"ds-status\"><span class=\"ds-count\"><i></i>2 problems</span><span>Saved</span><span class=\"ds-agent\">No agent connected</span></div>",
       "css": ".ds-status{display:flex;align-items:center;gap:20px;height:32px;padding:0 14px;border-top:1px solid #d6ddd1;background:#f1f4ed;color:#526253;font:500 12px Manrope,system-ui,sans-serif}.ds-count{display:inline-flex;align-items:center;gap:6px;color:#b3261e;font-weight:650}.ds-count i{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-agent{margin-left:auto;color:#627062}"
-    },
-    {
-      "name": "Stamp",
-      "kind": "custom",
-      "refersTo": "stamp",
-      "description": "The passt mark: no problems.",
-      "html": "<span class=\"ds-stamp\">passt</span>",
-      "css": ".ds-stamp{display:inline-flex;padding:2px 7px 3px;border:1.5px solid currentColor;border-radius:3px;outline:1px solid currentColor;outline-offset:1.5px;color:#1f3d8c;font:800 13px/1 Manrope,system-ui,sans-serif;letter-spacing:.06em;transform:rotate(-4deg);opacity:.92;animation:ds-press 280ms cubic-bezier(0.16,1,0.3,1) both}@keyframes ds-press{from{opacity:0;transform:rotate(-4deg) scale(1.7)}55%{opacity:1}to{opacity:.92;transform:rotate(-4deg) scale(1)}}"
     }
   ],
   "narrative": {
     "northStar": "The Calm Desk",
-    "overview": "Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, hairline rules and a serif voice for anything with a title. The interface is quiet so the paper can be the brightest thing on screen. In both light and dark mode the PDF preview is real white paper on a tinted desk; nothing else in the app is pure white except raised controls in light mode.\n\nThe system is restrained: neutrals tinted from the world plus one accent, Amtsstempel blue, which belongs to the stamp, focus and agent edits. Colour beyond that carries meaning only: daugt green marks fields and placeholders, red marks errors, amber marks warnings. It must not feel like an IDE, a Word clone, a generic AI app, or a toy; clear text labels win over mystery icons.\n\nThe one signature is the \"passt\" stamp: a double-ruled, slightly rotated blue mark that is pressed once into the status bar when a document has no problems, and onto the page on export.",
+    "overview": "Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, hairline rules and a serif voice for anything with a title. The interface is quiet so the paper can be the brightest thing on screen. In light mode the PDF preview is real white paper on a tinted desk; at night the desk darkens and the paper is dimmed to sit in the room, never inverted. The paste box on the start screen is the first sheet on that desk. Nothing else is pure white except raised controls in light mode.\n\nThe system is restrained: neutrals tinted from the world plus one accent, Draft Blue, which belongs to focus and agent edits. Colour beyond that carries meaning only: daugt green marks fields and placeholders, red marks errors, amber marks warnings. It must not feel like an IDE, a Word clone, a generic AI app, or a toy; clear text labels win over mystery icons.\n\nThe signature is paper on the desk, not a badge. The \"passt\" stamp was rejected on review (2026-12-21) and removed; nothing replaces it as a mark. Instead the brand lives in how paper is staged: the \"Wisch.\" wordmark with its full stop, the letterhead rule and gloss on the start screen, the paste box as a sheet with a soft shadow, the ledger-like Recent list, the preview as white paper on a tinted desk with a slim Preview header and a sheet skeleton, one authored moment when the first page settles onto the desk, and the quiet \"Provided by daugt\" credit.",
     "keyCharacteristics": [
-      "Literata for titles and empty states, Manrope for every control, system mono only in code.",
-      "Flat, tonal layering; shadows only on paper and popups.",
-      "One accent (stamp blue), used for focus, agent edits and the stamp, never decoration.",
-      "Light and dark follow the system setting; paper stays white.",
-      "Motion only for state changes, plus the stamp press."
+      "Literata for titles, the wordmark, the start gloss and empty states; Manrope for every control; system mono only in code.",
+      "Flat, tonal layering; shadows only on paper (paste sheet, PDF pages) and popups.",
+      "One accent (Draft Blue), used for focus and agent edits, never decoration.",
+      "Light and dark follow the system setting; paper is white in the light and dimmed in the dark.",
+      "Motion only for state changes, plus the first sheet settling onto the desk."
     ],
     "rules": [
       {
         "name": "The One Blue Rule",
-        "body": "Stamp blue means focus, agent edits or \"passt\". It never decorates, never fills a button and never marks a link.",
+        "body": "Draft blue means focus or agent edits. It never decorates, never fills a button and never marks a link.",
         "section": "colors"
       },
       {
-        "name": "The Paper Stays White Rule",
-        "body": "The preview paper is #ffffff in both modes; dark mode darkens the desk, never the page.",
+        "name": "The Paper Follows the Room Rule",
+        "body": "Preview paper is #ffffff in the DOM and in the exported PDF in both modes. In light mode it sits white on the desk; in dark mode it is rendered dimmed with brightness(0.84) contrast(1.03) sepia(0.04) so it belongs to the night without inverting or losing text contrast.",
         "section": "colors"
       },
       {
@@ -243,7 +240,7 @@
       },
       {
         "name": "The Serif Names, Sans Operates Rule",
-        "body": "Literata for headlines, document and pane titles, and empty-state sentences; Manrope for anything you click, type into or scan.",
+        "body": "Literata for headlines, document and pane titles, the wordmark, the gloss and empty-state sentences; Manrope for anything you click, type into or scan.",
         "section": "typography"
       },
       {
@@ -253,22 +250,24 @@
       },
       {
         "name": "The Only Paper Floats Rule",
-        "body": "Panels, buttons and lists never cast shadows; pages and popups do.",
+        "body": "Panels, buttons and lists never cast shadows; the paste sheet, PDF pages and popups do.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep stamp blue for focus, agent edits and the stamp.",
-      "Do set titles and empty states in Literata and every control in Manrope.",
-      "Do keep the PDF paper white on the tinted desk in both modes.",
-      "Do use text labels on actions (\"Download PDF\", \"New from template\"); icons accompany labels.",
-      "Do keep transitions at 150–220ms on the shared ease-out, for state changes only."
+      "Do keep draft blue for focus and agent edits only.",
+      "Do set titles, the wordmark, the gloss and empty states in Literata and every control in Manrope.",
+      "Do stage the paper: paste box as the first sheet, preview pages on the tinted desk with their shadows, dimmed in dark mode.",
+      "Do use text labels on actions (\"Download PDF\", \"New from template\", \"+ New\"); icons accompany labels.",
+      "Do keep transitions at 150–220ms on the shared ease-out for state changes; the first sheet settling (360ms) is the one authored entrance.",
+      "Do keep the credit quiet and persistent: start footer and status bar."
     ],
     "donts": [
       "Don't add dark IDE chrome, tab strips or panels everywhere.",
       "Don't add ribbons or formatting toolbars.",
       "Don't use purple gradients, sparkles or glowing chat bubbles.",
       "Don't use mascots, emoji or bouncy motion.",
+      "Don't replace the removed \"passt\" stamp with another badge, stamp, or gimmick.",
       "Don't load fonts or anything else from a remote host; fonts ship with the app."
     ]
   }

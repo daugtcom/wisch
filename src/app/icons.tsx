@@ -50,3 +50,23 @@ export const ListIcon = () => (
 export const CheckIcon = () => (
   <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>
 )
+
+/** A sheet of paper with a turned corner and a few lines, for empty desks. */
+export const SheetMark = () => (
+  <svg
+    width="32"
+    height="40"
+    viewBox="0 0 32 40"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.25"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d="M5 3h15l7 7v27H5z" />
+    <path d="M20 3v7h7" />
+    <path d="M10 18h12M10 23h12M10 28h7" />
+  </svg>
+)

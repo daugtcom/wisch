@@ -56,10 +56,10 @@
   --selected: #dde6d7;
   --selection: #cbdcc4;
 
-  /* Amtsstempel blue: focus, agent edits and the stamp. */
-  --stamp: #1f3d8c;
-  --stamp-soft: #e3e8f5;
-  --focus: #1f3d8c;
+  /* Draft blue: focus and agent edits. */
+  --accent: #1f3d8c;
+  --accent-soft: #e3e8f5;
+  --focus: var(--accent);
 
   /* daugt green: placeholders and fields. */
   --field: #3e6b45;
@@ -70,11 +70,12 @@
   --warning: #8a5a00;
   --warning-soft: #f7ecd4;
 
-  /* The preview is real white paper on a tinted desk; in the dark the sheet is dimmed to sit in the room. */
-  --desk: #e4e9df;
+  /* The preview is white paper on a tinted desk; a sheet in the hand (paste box) sits on it too. */
+  --desk: #e1e7dc;
   --paper: #ffffff;
   --paper-filter: none;
-  --paper-shadow: 0 1px 2px rgb(38 58 43 / 0.12), 0 4px 14px rgb(38 58 43 / 0.08);
+  --paper-shadow: 0 0 0 1px rgb(38 58 43 / 0.04), 0 1px 2px rgb(38 58 43 / 0.10), 0 10px 26px -8px rgb(38 58 43 / 0.16);
+  --sheet-shadow: 0 1px 2px rgb(38 58 43 / 0.05), 0 10px 24px -16px rgb(38 58 43 / 0.18);
 
   --popup-shadow: 0 2px 4px rgb(38 58 43 / 0.08), 0 10px 28px rgb(38 58 43 / 0.14);
 
@@ -105,9 +106,9 @@
     --selected: #2b392e;
     --selection: #34503b;
 
-    --stamp: #93abef;
-    --stamp-soft: #1f2840;
-    --focus: #93abef;
+    --accent: #93abef;
+    --accent-soft: #1f2840;
+    --focus: var(--accent);
 
     --field: #9cc69f;
     --field-soft: #1f2e22;
@@ -117,10 +118,11 @@
     --warning: #e7bb63;
     --warning-soft: #352a14;
 
-    --desk: #0e1310;
+    --desk: #0c110e;
     --paper: #ffffff;
     --paper-filter: brightness(0.84) contrast(1.03) sepia(0.04);
-    --paper-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 18px rgb(0 0 0 / 0.35);
+    --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.5), 0 14px 32px -8px rgb(0 0 0 / 0.55);
+    --sheet-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.5);
 
     --popup-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
   }

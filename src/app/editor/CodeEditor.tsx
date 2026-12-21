@@ -21,7 +21,7 @@ import { editorTheme, wischSyntaxHighlighting } from './theme'
 
 export interface CodeEditorHandle {
   focus(): void
-  /** Highlights [from, to) in stamp blue; cleared on the next edit. */
+  /** Highlights [from, to) in draft blue; cleared on the next edit. */
   markAgentEdit(from: number, to: number): void
   clearAgentEdit(): void
 }

@@ -11,7 +11,7 @@ import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
 import { changedRange } from './editor/diagnostics'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
-import { DownloadIcon, ListIcon } from './icons'
+import { DownloadIcon, ListIcon, SheetMark } from './icons'
 import { analyzeDocument } from './preview-source'
 import { forgetDocument, remember } from './recents'
 import { StatusBar } from './StatusBar'
@@ -89,7 +89,7 @@ function Frame({ title, actions, children }: { title?: string; actions?: ReactNo
   return (
     <div className="workbench">
       <header className="topbar">
-        <Link className="wordmark" to="/start" title="Start screen">Wisch</Link>
+        <Link className="wordmark" to="/start" title="Start screen">Wisch<span className="wordmark-dot" aria-hidden="true">.</span></Link>
         {title && <h1 className="doc-title">{title}</h1>}
         <div className="topbar-actions">{actions}</div>
       </header>
@@ -147,6 +147,7 @@ function Ready({ workspace, name, provider, files, index, doc }: {
         <div className="layout" data-phone={phone ? '' : undefined}>
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
+            <span className="notice-mark" aria-hidden="true"><SheetMark /></span>
             <h1 className="notice-title">No document open</h1>
             <p className="notice-text">Choose a document in Files, or start a new one.</p>
             <button className="button" data-variant="primary" type="button" onClick={() => void newDocument()}>New document</button>
@@ -341,6 +342,13 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
 
 function Preview({ container, state }: { container: RefObject<HTMLDivElement | null>; state: PreviewState }) {
   const dark = useMediaQuery('(prefers-color-scheme: dark)')
+  // The first sheet settles onto the desk once; later renders just update in place.
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    if (state.status !== 'ready' || !entering) return
+    const timer = setTimeout(() => setEntering(false), 380)
+    return () => clearTimeout(timer)
+  }, [state.status, entering])
   return (
     <section
       className="preview"
@@ -348,18 +356,33 @@ function Preview({ container, state }: { container: RefObject<HTMLDivElement | n
       aria-busy={state.status === 'starting' || state.status === 'rendering'}
       data-paper={dark ? 'dim' : 'paper'}
     >
-      {state.status === 'starting' && (
-        <div className="preview-starting">
-          <div className="sheet-skeleton" aria-hidden="true" />
-          <p className="preview-note">Preparing the typesetter. The first time takes a few seconds.</p>
-        </div>
-      )}
-      {state.status === 'failed' && (
-        <div className="preview-error" role="alert">
-          <strong>The preview could not be updated.</strong> {state.message}
-        </div>
-      )}
-      <div className="pages" ref={container} data-stale={state.status === 'failed' ? '' : undefined} />
+      <div className="preview-head">
+        <h2 className="pane-title">Preview</h2>
+        {state.status === 'ready' && (
+          <span className="preview-meta">{state.pages === 1 ? '1 page' : `${state.pages} pages`}</span>
+        )}
+      </div>
+      <div className="preview-desk">
+        {state.status === 'starting' && (
+          <div className="preview-starting">
+            <div className="sheet-skeleton" aria-hidden="true">
+              <span /><span /><span /><span /><span />
+            </div>
+            <p className="preview-note">Preparing the typesetter. The first time takes a few seconds.</p>
+          </div>
+        )}
+        {state.status === 'failed' && (
+          <div className="preview-error" role="alert">
+            <strong>The preview could not be updated.</strong> {state.message}
+          </div>
+        )}
+        <div
+          className="pages"
+          ref={container}
+          data-enter={entering && state.status === 'ready' ? '' : undefined}
+          data-stale={state.status === 'failed' ? '' : undefined}
+        />
+      </div>
     </section>
   )
 }

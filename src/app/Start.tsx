@@ -61,10 +61,11 @@ export function Start() {
   return (
     <div className="start">
       <header className="start-header">
-        <span className="wordmark">Wisch</span>
+        <span className="wordmark">Wisch<span className="wordmark-dot" aria-hidden="true">.</span></span>
+        <span className="start-gloss">Austrian, for a piece of paperwork.</span>
       </header>
       <main className="start-main">
-        <h1 className="start-title">Plain text. Proper paperwork.</h1>
+        <h1 className="start-title">Plain text.<br />Proper paperwork.</h1>
         <p className="start-lead">
           Paste Markdown or plain text and Wisch sets it as a PDF. Everything stays on this device: in this
           browser, or in a folder you choose.

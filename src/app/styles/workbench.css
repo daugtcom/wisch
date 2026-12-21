@@ -10,9 +10,17 @@
   gap: 16px;
   min-width: 0;
   height: 52px;
-  padding: 0 10px 0 18px;
+  padding: 0 12px 0 20px;
   border-bottom: 1px solid var(--line);
   background: var(--ground);
+}
+
+.topbar .wordmark {
+  flex: none;
+}
+
+.wordmark-dot {
+  margin-left: 1px;
 }
 
 .doc-title {
@@ -89,7 +97,9 @@
 }
 
 .pane-preview {
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-right: 0;
   background: var(--desk);
 }
@@ -104,7 +114,7 @@
 
 /* Files */
 .files {
-  padding: 8px;
+  padding: 10px 8px 8px;
 }
 
 .files-head {
@@ -112,7 +122,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.files-new {
+  flex: none;
+  color: var(--muted);
+}
+
+.files-new:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .workspace-trigger {
@@ -128,6 +147,7 @@
   font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
 }
 
 .workspace-trigger:hover,
@@ -179,6 +199,7 @@
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 120ms var(--ease-out);
 }
 
 .tree-row svg {
@@ -216,7 +237,7 @@
 
 /* Fields: pickers, form controls and the raw YAML editor. */
 .fields {
-  padding: 12px 16px 16px;
+  padding: 14px 20px 16px;
 }
 
 .fields-head {
@@ -257,7 +278,14 @@
   color: var(--muted);
   font-family: var(--font-title);
   font-size: var(--text-md);
-  line-height: 1.55;
+  line-height: 1.6;
+}
+
+.fields-empty code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--sunken);
+  font-size: 0.86em;
 }
 
 .fields-notice {
@@ -734,25 +762,56 @@
   font-weight: 400;
 }
 
-/* Agent edits: stamp blue, cleared on the next edit. */
+/* Agent edits: draft blue, cleared on the next edit. */
 .cm-agent-edit {
   border-radius: 3px;
-  background: var(--stamp-soft);
-  box-shadow: inset 0 -2px 0 var(--stamp);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* Preview: white paper on the desk in both modes. */
+/* Preview: the desk, with white paper on it (dimmed in dark mode). */
 .preview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preview-head {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 20px 11px;
+  border-bottom: 1px solid var(--line);
+  background: var(--desk);
+}
+
+.preview-head .pane-title {
+  margin: 0;
+}
+
+.preview-meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-desk {
   position: relative;
-  min-height: 100%;
-  padding: 24px 28px 40px;
+  flex: 1;
+  min-height: 0;
+  padding: 28px 32px 48px;
+  overflow-y: auto;
 }
 
 .pages {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 760px;
+  gap: 24px;
+  max-width: 720px;
   margin: 0 auto;
   transition: opacity 200ms var(--ease-out);
 }
@@ -763,44 +822,101 @@
 
 .pages canvas {
   display: block;
+  border-radius: 2px;
   background: var(--paper);
   box-shadow: var(--paper-shadow);
   filter: var(--paper-filter);
   transition: filter 200ms var(--ease-out);
 }
 
+/* One authored moment: the first sheet settles onto the desk. */
+.pages[data-enter] canvas {
+  animation: sheet-settle 360ms var(--ease-out) both;
+}
+
+@keyframes sheet-settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .preview-starting {
-  max-width: 760px;
+  display: grid;
+  gap: 18px;
+  max-width: 720px;
   margin: 0 auto;
 }
 
 .sheet-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   aspect-ratio: 210 / 297;
+  padding: 12%;
+  border-radius: 2px;
   background: var(--paper);
   box-shadow: var(--paper-shadow);
   filter: var(--paper-filter);
-  opacity: 0.7;
-  animation: skeleton 1.6s ease-in-out infinite alternate;
+  transition: filter 200ms var(--ease-out);
+  animation: skeleton 2.4s ease-in-out infinite alternate;
+}
+
+.sheet-skeleton span {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ink) 18%, transparent);
+}
+
+.sheet-skeleton span:first-child {
+  width: 44%;
+  height: 10px;
+  margin-bottom: 4%;
+  background: color-mix(in oklab, var(--ink) 32%, transparent);
+}
+
+.sheet-skeleton span:nth-child(2) {
+  width: 100%;
+}
+
+.sheet-skeleton span:nth-child(3) {
+  width: 94%;
+}
+
+.sheet-skeleton span:nth-child(4) {
+  width: 86%;
+}
+
+.sheet-skeleton span:nth-child(5) {
+  width: 52%;
 }
 
 @keyframes skeleton {
   to {
-    opacity: 0.4;
+    opacity: 0.62;
   }
 }
 
 .preview-note {
-  margin: 14px 0 0;
+  margin: 0;
   color: var(--muted);
   font-family: var(--font-title);
   font-size: var(--text-md);
+  font-style: italic;
+  line-height: 1.5;
   text-align: center;
 }
 
 .preview-error {
-  max-width: 760px;
-  margin: 0 auto 16px;
-  padding: 10px 12px;
+  max-width: 720px;
+  margin: 0 auto 18px;
+  padding: 12px 14px;
   border: 1px solid color-mix(in oklab, var(--error) 35%, transparent);
   border-radius: var(--radius);
   background: var(--error-soft);
@@ -809,10 +925,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Status bar */
+/* Status bar: save state left, problems beside it only when present; agent and credit right. */
 .statusbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 20px;
   height: 32px;
   padding: 0 14px;
@@ -824,10 +941,31 @@
   white-space: nowrap;
 }
 
-.status-problems {
+.status-left {
   display: flex;
   align-items: center;
-  min-width: 84px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.status-save {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 150ms var(--ease-out);
+}
+
+.status-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-divider {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
 }
 
 .status-count {
@@ -835,6 +973,14 @@
   align-items: center;
   gap: 6px;
   font-weight: 650;
+  animation: status-in 180ms var(--ease-out) both;
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
 }
 
 .status-count[data-severity='error'] {
@@ -863,7 +1009,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
   color: var(--faint);
 }
 
@@ -881,9 +1026,15 @@
   align-content: center;
   justify-items: start;
   gap: 12px;
-  width: min(100% - 48px, 480px);
+  width: min(100% - 48px, 460px);
   margin: auto;
   padding: 48px 0;
+}
+
+.notice-mark {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--line-strong);
 }
 
 .notice-title {
@@ -897,6 +1048,7 @@
 
 .notice-text {
   margin: 0 0 4px;
+  max-width: 44ch;
   color: var(--muted);
   font-size: var(--text-md);
   line-height: 1.6;
@@ -956,12 +1108,25 @@
   display: flex;
 }
 
-.tab-panel.pane-preview {
+.tab-panel.pane-preview:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--desk);
 }
 
-.tab-panel .preview {
-  padding: 16px;
+.tab-panel .preview-head {
+  display: none;
+}
+
+.tab-panel .preview-desk {
+  padding: 16px 16px 32px;
+}
+
+.tab-panel .pages,
+.tab-panel .preview-starting {
+  gap: 16px;
+  max-width: 560px;
 }
 
 .sheet-backdrop {
@@ -1020,12 +1185,23 @@
   }
 
   .statusbar {
-    gap: 14px;
-    padding: 0 12px calc(env(safe-area-inset-bottom));
+    gap: 12px;
+    padding: 0 12px;
+  }
+
+  .status-right {
+    gap: 10px;
   }
 
   .code-editor .cm-content {
     padding: 14px 16px 40px 2px;
     font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .status-agent,
+  .status-divider {
+    display: none;
   }
 }

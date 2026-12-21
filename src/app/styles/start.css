@@ -1,4 +1,6 @@
 .start {
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
 }
 
@@ -9,72 +11,73 @@
   margin-inline: auto;
 }
 
-.start-footer {
+/* A letterhead rule: wordmark left, the name's gloss right. */
+.start-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 0 36px;
-  border-top: 1px solid var(--line);
-}
-
-.start-footer-note {
-  color: var(--faint);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.start-header {
-  display: flex;
-  align-items: center;
   height: 88px;
+  border-bottom: 1px solid var(--line);
 }
 
 .start-header .wordmark {
   font-size: 1.5rem;
 }
 
+.start-gloss {
+  color: var(--muted);
+  font-family: var(--font-title);
+  font-size: var(--text-sm);
+  font-style: italic;
+  letter-spacing: 0.005em;
+  line-height: 1.3;
+  text-align: right;
+}
+
 .start-main {
-  padding: 40px 0 56px;
+  flex: 1;
+  padding: 60px 0 64px;
 }
 
 .start-title {
   max-width: 18ch;
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   font-family: var(--font-title);
-  font-size: 2.75rem;
+  font-size: 3rem;
   font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 
 .start-lead {
-  max-width: 34rem;
-  margin: 0 0 36px;
+  max-width: 35rem;
+  margin: 0 0 40px;
   color: var(--muted);
-  font-size: var(--text-base);
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.68;
   text-wrap: pretty;
 }
 
+/* The paste box is the first sheet on the desk. */
 .paste {
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   overflow: hidden;
   background: var(--raised);
+  box-shadow: var(--sheet-shadow);
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
 .paste:focus-within {
   border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--stamp-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--sheet-shadow);
 }
 
 .paste-label {
   display: block;
-  padding: 14px 18px 0;
+  padding: 16px 20px 0;
   font-weight: 600;
   font-size: var(--text-md);
 }
@@ -82,8 +85,8 @@
 .paste-input {
   display: block;
   width: 100%;
-  min-height: 176px;
-  padding: 8px 18px 14px;
+  min-height: 184px;
+  padding: 10px 20px 16px;
   border: 0;
   background: transparent;
   font-family: var(--font-code);
@@ -102,7 +105,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 10px 10px 18px;
+  padding: 10px 10px 10px 20px;
   border-top: 1px solid var(--line);
   background: var(--pane);
 }
@@ -124,7 +127,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .start-error {
@@ -138,8 +141,8 @@
 }
 
 .recents {
-  margin-top: 64px;
-  padding-top: 28px;
+  margin-top: 72px;
+  padding-top: 32px;
   border-top: 1px solid var(--line);
 }
 
@@ -157,12 +160,24 @@
   color: var(--muted);
   font-family: var(--font-title);
   font-size: var(--text-base);
+  font-style: italic;
+  line-height: 1.55;
 }
 
+/* Recent items read as a ledger: hairline rules, no tiles. */
 .recents-list {
   margin: 0 -10px;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.recents-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.recents-list li:last-child {
+  border-bottom: 1px solid var(--line);
 }
 
 .recent {
@@ -173,8 +188,7 @@
     '. where where';
   column-gap: 10px;
   row-gap: 2px;
-  padding: 10px;
-  border-radius: var(--radius);
+  padding: 12px 10px;
   text-decoration: none;
   transition: background-color 150ms var(--ease-out);
 }
@@ -215,22 +229,55 @@
   font-variant-numeric: tabular-nums;
 }
 
+.start-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0 40px;
+  border-top: 1px solid var(--line);
+}
+
+.start-footer .credit {
+  font-size: var(--text-sm);
+}
+
+.start-footer .credit-mark {
+  font-size: 1.12em;
+}
+
+.start-footer-note {
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 @media (max-width: 760px) {
   .start-header {
     height: 64px;
   }
 
+  .start-gloss {
+    font-size: 0.75rem;
+  }
+
   .start-main {
-    padding-top: 16px;
+    padding: 32px 0 44px;
   }
 
   .start-title {
-    font-size: 2rem;
+    margin-bottom: 16px;
+    font-size: 2.125rem;
   }
 
   .start-lead {
+    margin-bottom: 28px;
     font-size: var(--text-md);
-    margin-bottom: 24px;
+  }
+
+  .paste-input {
+    min-height: 160px;
   }
 
   .paste-footer {
@@ -241,5 +288,14 @@
 
   .starts .button {
     flex: 1 1 auto;
+  }
+
+  .recents {
+    margin-top: 56px;
+    padding-top: 26px;
+  }
+
+  .start-footer {
+    padding: 18px 0 28px;
   }
 }
