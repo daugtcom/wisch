@@ -155,7 +155,55 @@ export async function createWorkspaceIndex(
       diagnostics = [settingsError('wisch.json must contain a JSON object.')]
       return
     }
-    settings = parsed as WorkspaceSettings
+    const parsedObj = parsed as Record<string, unknown>
+    const next: WorkspaceSettings = {}
+
+    // profile: string | null
+    if ('profile' in parsedObj) {
+      const v = parsedObj.profile
+      if (v === null || typeof v === 'string') {
+        next.profile = v
+      } else {
+        diagnostics = [settingsError('The profile setting must be a string or null.')]
+      }
+    }
+
+    // theme: string
+    if ('theme' in parsedObj) {
+      const v = parsedObj.theme
+      if (typeof v === 'string' && v.length > 0) {
+        next.theme = v
+      } else {
+        diagnostics = [settingsError('The theme setting must be a string.')]
+      }
+    }
+
+    // layout: string
+    if ('layout' in parsedObj) {
+      const v = parsedObj.layout
+      if (typeof v === 'string' && v.length > 0) {
+        next.layout = v
+      } else {
+        diagnostics = [settingsError('The layout setting must be a string.')]
+      }
+    }
+
+    // locale: string (valid BCP47)
+    if ('locale' in parsedObj) {
+      const v = parsedObj.locale
+      if (typeof v === 'string' && v.length > 0) {
+        try {
+          Intl.getCanonicalLocales(v)
+          next.locale = v
+        } catch {
+          diagnostics = [settingsError('The locale is not a valid BCP 47 language tag.')]
+        }
+      } else {
+        diagnostics = [settingsError('The locale setting must be a string.')]
+      }
+    }
+
+    settings = next
   }
 
   function resolve(

@@ -77,6 +77,14 @@ const ALWAYS_ESCAPED = new Set([
   '/',
 ])
 
+/** Valid Typst heading label: starts with alphanumeric/underscore, then letters digits dots colons hyphens. */
+const VALID_LABEL_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/
+
+/** Valid Typst label: starts with alphanumeric/underscore, then letters digits dots colons hyphens. */
+function isValidLabel(label: string): boolean {
+  return VALID_LABEL_RE.test(label)
+}
+
 function lineOf(node: { position?: { start?: { line?: number } } }): number {
   return node.position?.start?.line ?? 1
 }
@@ -359,18 +367,28 @@ function renderHeading(node: Heading, ctx: Context): string {
   let line = `${'='.repeat(node.depth)} ${text}`
 
   if (label) {
-    if (ctx.seenLabels.has(label)) {
+    if (!isValidLabel(label)) {
       report(
         ctx,
         'error',
-        'duplicate-label',
-        `Duplicate heading label "#${label}".`,
+        'invalid-label',
+        `Invalid heading label "#${label}".`,
         node,
       )
     } else {
-      ctx.seenLabels.add(label)
+      if (ctx.seenLabels.has(label)) {
+        report(
+          ctx,
+          'error',
+          'duplicate-label',
+          `Duplicate heading label "#${label}".`,
+          node,
+        )
+      } else {
+        ctx.seenLabels.add(label)
+      }
+      line += ` <${label}>`
     }
-    line += ` <${label}>`
   }
 
   return line
