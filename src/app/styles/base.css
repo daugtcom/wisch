@@ -340,6 +340,79 @@ a.wordmark:hover {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+.dialog-field {
+  display: grid;
+  gap: 5px;
+}
+
+.dialog-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.dialog-input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.dialog-input:hover {
+  border-color: var(--faint);
+}
+
+.dialog-input:focus-visible {
+  border-color: var(--focus);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.dialog-date {
+  max-width: 200px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog-check {
+  display: grid;
+  gap: 6px;
+}
+
+.dialog-check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialog-checkbox {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.dialog-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
 .dialog-hint {
   margin: 0;
   color: var(--faint);

@@ -48,10 +48,17 @@
 }
 
 .topbar-note {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.label-narrow {
+  display: none;
 }
 
 .layout {
@@ -1031,6 +1038,19 @@
   background: currentColor;
 }
 
+/* Latest sent entry: a quiet inline chip, not a stamp or badge. */
+.status-sent {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-small);
+  background: var(--sunken);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  animation: status-in 180ms var(--ease-out) both;
+}
+
 /* Problems popover: errors in red, warnings in amber, calm rows with source and location. */
 .problems-popover {
   display: flex;
@@ -1481,6 +1501,10 @@
 
   .label-wide {
     display: none;
+  }
+
+  .label-narrow {
+    display: inline;
   }
 
   .statusbar {

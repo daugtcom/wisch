@@ -6,6 +6,9 @@ import { MemoryWorkspace } from '../core/storage/memory'
 export const BROWSER_WORKSPACE = 'browser'
 const OPFS_NAME = 'default'
 
+/** The tab's in-memory fallback, shared by the start screen and the editor. */
+let privateWorkspace: MemoryWorkspace | undefined
+
 export type Opened =
   | { status: 'ready'; provider: StorageProvider; name: string }
   | { status: 'needs-permission'; name: string; grant: () => Promise<Opened> }

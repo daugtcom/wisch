@@ -1,9 +1,11 @@
 import { Popover } from '@base-ui/react/popover'
+import type { HistoryEntry } from '../core/history'
 import { AgentActivityList } from './agent/AgentControls'
 import type { AgentActivityEntry } from './agent/bridge'
 import { Credit } from './Credit'
 import { ProblemsPopover } from './ProblemsPopover'
 import type { Problem } from './problems'
+import { sentStatusLabel } from './sent'
 import type { SaveState } from './useDocument'
 
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -42,9 +44,11 @@ function AgentStatusView({ agent }: { agent?: AgentStatus }) {
   )
 }
 
-export function StatusBar({ problems, save, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem }: {
+export function StatusBar({ problems, save, sent, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem }: {
   problems?: readonly Problem[]
   save?: SaveState
+  /** Latest `sent` history entry, shown as "Sent <date>". */
+  sent?: HistoryEntry | null
   agent?: AgentStatus
   problemsOpen?: boolean
   onProblemsOpenChange?: (open: boolean) => void
@@ -76,6 +80,11 @@ export function StatusBar({ problems, save, agent, problemsOpen = false, onProbl
               align="start"
             />
           </Popover.Root>
+        )}
+        {sent && (
+          <span className="status-sent" title={sent.note ?? sent.name}>
+            {sentStatusLabel(sent)}
+          </span>
         )}
       </div>
       <div className="status-right">
