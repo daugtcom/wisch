@@ -40,6 +40,8 @@ export interface CodeEditorProps {
   /** The source text the problems and placeholders were computed from. */
   analysisText?: string
   agentEditRange?: { from: number; to: number } | null
+  /** Accessible name of the editing surface; documents use the default. */
+  ariaLabel?: string
   onChange: (next: string) => void
   /** Called with the 1-based line of the primary cursor when it moves. */
   onCursorLine?: (line: number) => void
@@ -164,7 +166,7 @@ const agentEditField = StateField.define<DecorationSet>({
  * external `value` changes replace the document.
  */
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, onChange, onCursorLine },
+  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, ariaLabel = 'Document source', onChange, onCursorLine },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -175,7 +177,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const lastEmittedRef = useRef<string | null>(null)
   const syncingRef = useRef(false)
   const problemsRef = useRef<readonly LintDiagnostic[]>([])
-  const initialRef = useRef({ value, disabled })
+  const initialRef = useRef({ value, disabled, ariaLabel })
   const [editable] = useState(() => new Compartment())
 
   useEffect(() => {
@@ -229,7 +231,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
           EditorState.allowMultipleSelections.of(true),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({
-            'aria-label': 'Document source',
+            'aria-label': initial.ariaLabel,
             spellcheck: 'false',
             autocapitalize: 'off',
             autocorrect: 'off',
