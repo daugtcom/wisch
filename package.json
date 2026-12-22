@@ -2,7 +2,7 @@
   "name": "wisch",
   "private": true,
   "version": "0.1.0",
-  "description": "Plain text. Proper paperwork. \u2014 Wisch document editor foundation.",
+  "description": "Plain text. Proper paperwork. — Wisch document editor foundation.",
   "type": "module",
   "engines": {
     "node": ">=24"
