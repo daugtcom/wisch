@@ -355,6 +355,7 @@ function Preview({ container, state }: { container: RefObject<HTMLDivElement | n
     const timer = setTimeout(() => setEntering(false), 380)
     return () => clearTimeout(timer)
   }, [state.status, entering])
+  const doc = 'doc' in state ? state.doc : undefined
   return (
     <section
       className="preview"
@@ -387,7 +388,16 @@ function Preview({ container, state }: { container: RefObject<HTMLDivElement | n
           ref={container}
           data-enter={entering && state.status === 'ready' ? '' : undefined}
           data-stale={state.status === 'failed' ? '' : undefined}
-        />
+        >
+          {doc?.sizes.map((size, index) => (
+            <div
+              key={`${doc.id}:${index}`}
+              className="page"
+              data-page={index + 1}
+              style={{ aspectRatio: `${size.width} / ${size.height}` }}
+            />
+          ))}
+        </div>
       </div>
     </section>
   )
