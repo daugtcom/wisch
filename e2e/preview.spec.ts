@@ -150,18 +150,36 @@ test('opens the live preview in a Document Picture-in-Picture window', async ({ 
     const bar = doc.querySelector<HTMLElement>('.pip-preview .pip-bar')!
     const desk = doc.querySelector<HTMLElement>('.pip-preview .preview-desk')!
     const page = doc.querySelector<HTMLElement>('.pip-preview .page')!
+    const barRect = bar.getBoundingClientRect()
     return {
       barPosition: win.getComputedStyle(bar).position,
-      barTop: bar.getBoundingClientRect().top,
+      barBottomGap: win.innerHeight - barRect.bottom,
+      barOpacity: win.getComputedStyle(bar).opacity,
       deskPadding: win.getComputedStyle(desk).paddingLeft,
       pageWidth: page.getBoundingClientRect().width,
       deskWidth: desk.clientWidth,
     }
   })
   expect(layout.barPosition).toBe('absolute')
-  expect(layout.barTop).toBeGreaterThan(0)
+  expect(layout.barBottomGap).toBeGreaterThanOrEqual(0)
+  expect(layout.barBottomGap).toBeLessThanOrEqual(16)
+  expect(layout.barOpacity).toBe('0')
   expect(layout.deskPadding).toBe('0px')
   expect(Math.abs(layout.pageWidth - layout.deskWidth)).toBeLessThanOrEqual(1)
+
+  // The bar reveals itself on hover and fades away again when the pointer leaves.
+  await expect.poll(() => page.context().pages().length).toBe(2)
+  const pipPage = page.context().pages().find(candidate => candidate !== page)!
+  const barBox = await pipPage.locator('.pip-bar').boundingBox()
+  if (!barBox) throw new Error('PiP bar is not laid out')
+  await pipPage.mouse.move(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2)
+  const pipBarOpacity = () => page.evaluate(() => {
+    const win = window.documentPictureInPicture.window!
+    return win.getComputedStyle(win.document.querySelector('.pip-bar')!).opacity
+  })
+  await expect.poll(pipBarOpacity).toBe('1')
+  await pipPage.mouse.move(10, 200)
+  await expect.poll(pipBarOpacity).toBe('0')
 
   // Edits in the main window keep flowing into the floating preview.
   const editor = sourceEditor(page)

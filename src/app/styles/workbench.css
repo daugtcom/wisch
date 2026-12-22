@@ -1065,7 +1065,7 @@
 
 .pip-preview .pip-bar {
   position: absolute;
-  top: 12px;
+  bottom: 12px;
   left: 50%;
   z-index: 2;
   width: max-content;
@@ -1077,8 +1077,15 @@
   background: color-mix(in oklab, var(--raised) 88%, transparent);
   box-shadow: var(--popup-shadow);
   backdrop-filter: blur(10px);
-  transform: translateX(-50%);
-  transform-origin: top center;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.pip-preview .pip-bar:hover,
+.pip-preview .pip-bar:focus-within {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .pip-preview .preview-tools button {

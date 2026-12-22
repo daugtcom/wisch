@@ -80,7 +80,9 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
     }
     try {
       const pip = await window.documentPictureInPicture!.requestWindow({ width: 700, height: 900 })
-      copyStylesTo(pip)
+      pip.document.documentElement.style.background = getComputedStyle(document.documentElement).getPropertyValue('--desk')
+      await copyStylesTo(pip)
+      if (pip.closed) return
       pip.addEventListener('pagehide', () => {
         if (pipRef.current !== pip) return
         pipRef.current = null
@@ -204,14 +206,24 @@ function syncPipDocument(pip: Window, heading: string) {
 }
 
 /** Copies stylesheets into the separate PiP document; links stay absolute through a base URL. */
-function copyStylesTo(target: Window) {
+async function copyStylesTo(target: Window) {
   const doc = target.document
   const base = doc.createElement('base')
   base.href = document.baseURI
   doc.head.append(base)
+  const loading: Promise<void>[] = []
   for (const sheet of Array.from(document.styleSheets)) {
     const owner = sheet.ownerNode
-    if (owner instanceof HTMLLinkElement || owner instanceof HTMLStyleElement) {
+    if (owner instanceof HTMLLinkElement) {
+      const link = owner.cloneNode(true) as HTMLLinkElement
+      loading.push(new Promise<void>(resolve => {
+        link.addEventListener('load', () => resolve(), { once: true })
+        link.addEventListener('error', () => resolve(), { once: true })
+      }))
+      doc.head.append(link)
+      continue
+    }
+    if (owner instanceof HTMLStyleElement) {
       doc.head.append(owner.cloneNode(true))
       continue
     }
@@ -222,6 +234,9 @@ function copyStylesTo(target: Window) {
     } catch {
       // Cross-origin stylesheets cannot be read; they do not style the preview.
     }
+  }
+  if (loading.length > 0) {
+    await Promise.race([Promise.all(loading), new Promise<void>(resolve => setTimeout(resolve, 1000))])
   }
 }
 
