@@ -6,6 +6,7 @@ import { openWorkspace, type Opened } from './workspaces'
 export type WorkspaceState =
   | { status: 'loading' }
   | { status: 'ready'; provider: StorageProvider; name: string; files: readonly WorkspaceFile[]; index: WorkspaceIndex }
+  | { status: 'private'; provider: StorageProvider; name: string; files: readonly WorkspaceFile[]; index: WorkspaceIndex }
   | { status: 'needs-permission'; name: string; grant: () => void }
   | { status: 'missing' }
   | { status: 'error'; message: string }
@@ -45,9 +46,9 @@ export function useWorkspace(id: string): WorkspaceState {
     opened.grant().then(setOpened, error => setOpened({ status: 'error', message: String(error) }))
   }, [opened])
 
-  if (opened.status === 'ready') {
+  if (opened.status === 'ready' || opened.status === 'private') {
     return snapshot
-      ? { status: 'ready', provider: opened.provider, name: opened.name, files: snapshot.files, index: snapshot.index }
+      ? { status: opened.status, provider: opened.provider, name: opened.name, files: snapshot.files, index: snapshot.index }
       : { status: 'loading' }
   }
   if (opened.status === 'needs-permission') return { status: 'needs-permission', name: opened.name, grant }

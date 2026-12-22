@@ -36,17 +36,17 @@ export function Start() {
   }
 
   const paste = () => run(async () => {
-    if (browser.status !== 'ready') return
+    if (browser.status !== 'ready' && browser.status !== 'private') return
     await open(BROWSER_WORKSPACE, await createDocument(browser.provider, text))
   })
 
   const example = () => run(async () => {
-    if (browser.status !== 'ready') return
+    if (browser.status !== 'ready' && browser.status !== 'private') return
     await open(BROWSER_WORKSPACE, await ensureExample(browser.provider))
   })
 
   const template = (choice: TemplateChoice) => run(async () => {
-    if (browser.status !== 'ready') return
+    if (browser.status !== 'ready' && browser.status !== 'private') return
     const source = choice.kind === 'bundled' ? choice.source : await readTemplate(browser.provider, choice.path)
     await open(BROWSER_WORKSPACE, await createFromTemplate(browser.provider, { id: choice.id, source }))
   })
@@ -70,6 +70,12 @@ export function Start() {
           Paste Markdown or plain text and Wisch sets it as a PDF. Everything stays on this device: in this
           browser, or in a folder you choose.
         </p>
+
+        {browser.status === 'private' && (
+          <p className="start-private" role="status">
+            Private window: documents work but are not saved after you close this tab.
+          </p>
+        )}
 
         <form
           className="paste"
@@ -99,20 +105,20 @@ export function Start() {
             <p className="paste-hint" id={hintId}>
               Markdown works: <code># Heading</code>, <code>**bold**</code>, lists and tables.
             </p>
-            <button className="button" data-variant="primary" type="submit" disabled={!text.trim() || !ready || busy}>
+            <button className="button" data-variant="primary" type="submit" disabled={!text.trim() || (!ready && browser.status !== 'private') || busy}>
               Create document
             </button>
           </div>
         </form>
 
         <div className="starts" role="group" aria-label="Other ways to start">
-          <TemplateMenu files={ready ? browser.files : []} onChoose={template} disabled={!ready || busy} />
+          <TemplateMenu files={ready ? browser.files : []} onChoose={template} disabled={(!ready && browser.status !== 'private') || busy} />
           {canOpenFolders() && (
             <button className="button" type="button" onClick={folder} disabled={busy}>
               Open folder
             </button>
           )}
-          <button className="button" type="button" onClick={example} disabled={!ready || busy}>
+          <button className="button" type="button" onClick={example} disabled={(!ready && browser.status !== 'private') || busy}>
             Try an example
           </button>
         </div>

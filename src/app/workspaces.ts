@@ -1,5 +1,6 @@
 import type { StorageProvider } from '../core/storage'
 import { openHandleWorkspace, openOpfsWorkspace } from '../storage'
+import { MemoryWorkspace } from '../core/storage/memory'
 
 /** The one browser workspace for now; folders get `folder-<uuid>` ids. */
 export const BROWSER_WORKSPACE = 'browser'
@@ -9,6 +10,7 @@ export type Opened =
   | { status: 'ready'; provider: StorageProvider; name: string }
   | { status: 'needs-permission'; name: string; grant: () => Promise<Opened> }
   | { status: 'missing' }
+  | { status: 'private'; provider: StorageProvider; name: string }
 
 type DirectoryPicker = (options?: { mode?: 'read' | 'readwrite'; id?: string }) => Promise<FileSystemDirectoryHandle>
 type PermissionHandle = FileSystemDirectoryHandle & {
@@ -43,7 +45,17 @@ export async function pickFolder(): Promise<{ id: string; name: string } | undef
 
 export async function openWorkspace(id: string): Promise<Opened> {
   if (id === BROWSER_WORKSPACE) {
-    return { status: 'ready', provider: openOpfsWorkspace(OPFS_NAME), name: 'This browser' }
+    try {
+      const provider = openOpfsWorkspace(OPFS_NAME)
+      await provider.list() // Surface storage-unavailable errors (e.g. private windows) at open time
+      return { status: 'ready', provider, name: 'This browser' }
+    } catch {
+      // Private window or other context where the Origin Private File System
+      // is unavailable: fall back to an in-memory workspace. Documents work,
+      // but nothing is persisted when the tab closes.
+      const memory = new MemoryWorkspace()
+      return { status: 'private', provider: memory.open(), name: 'This browser' }
+    }
   }
   const handle = await getHandle(id) as PermissionHandle | undefined
   if (!handle) return { status: 'missing' }
