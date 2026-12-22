@@ -214,4 +214,13 @@ describe('exportWorkspaceZip / importWorkspaceZip round-trip', () => {
     const texts = await Promise.all(['a.md', 'a (imported).md', 'a (imported 2).md'].map(p => readText(provider, p)))
     expect(texts.map(r => (r.ok ? r.value.text : null))).toEqual(['original', 'first', 'second'])
   })
+
+  it('refuses git metadata and node_modules at any depth on import', async () => {
+    const target = new MemoryWorkspace({})
+    const zip = makeZip({ '.git/hooks/post-checkout': '#!/bin/sh', 'sub/.git/config': 'x', 'a/node_modules/x.js': 'x', 'ok.md': 'fine' })
+    const result = await importWorkspaceZip(target.open(), zip)
+    expect(result.ok && result.written).toEqual(['ok.md'])
+    expect(result.ok && result.rejected.map(r => r.path).sort()).toEqual(['.git/hooks/post-checkout', 'a/node_modules/x.js', 'sub/.git/config'])
+  })
 })
+
