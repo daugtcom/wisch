@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import type { WorkspaceFile } from '../core/workspace'
-import { ChevronDown, ChevronRight, FileIcon, PlusIcon } from './icons'
+import { CheckIcon, ChevronDown, ChevronRight, FileIcon, PlusIcon } from './icons'
 import { readRecents, remember } from './recents'
 import { BROWSER_WORKSPACE, canOpenFolders, pickFolder } from './workspaces'
 
@@ -130,7 +130,10 @@ function kindLabel(file: WorkspaceFile) {
 /** Switches between this browser's workspace and folders opened before. */
 function WorkspaceMenu({ workspace, name }: { workspace: string; name: string }) {
   const navigate = useNavigate()
-  const folders = readRecents().filter(item => item.kind === 'folder' && item.workspace !== workspace)
+  const folders = readRecents().filter(item => item.kind === 'folder')
+  if (workspace !== BROWSER_WORKSPACE && !folders.some(item => item.workspace === workspace)) {
+    folders.unshift({ kind: 'folder', workspace, workspaceName: name, openedAt: Date.now() })
+  }
 
   async function openFolder() {
     const picked = await pickFolder()
@@ -148,30 +151,27 @@ function WorkspaceMenu({ workspace, name }: { workspace: string; name: string })
       <Menu.Portal>
         <Menu.Positioner className="positioner" sideOffset={6} align="start">
           <Menu.Popup className="menu">
-            <Menu.Group>
+            <Menu.RadioGroup
+              value={workspace}
+              onValueChange={value => navigate({ to: '/edit', search: { ws: String(value) } })}
+            >
               <Menu.GroupLabel className="menu-label">Workspaces</Menu.GroupLabel>
-              <Menu.Item
-                className="menu-item"
-                disabled={workspace === BROWSER_WORKSPACE}
-                onClick={() => navigate({ to: '/edit', search: { ws: BROWSER_WORKSPACE } })}
-              >
+              <Menu.RadioItem className="menu-item" value={BROWSER_WORKSPACE}>
+                <Menu.RadioItemIndicator className="menu-check" keepMounted><CheckIcon /></Menu.RadioItemIndicator>
                 This browser
-              </Menu.Item>
+              </Menu.RadioItem>
               {folders.map(folder => (
-                <Menu.Item
-                  key={folder.workspace}
-                  className="menu-item"
-                  onClick={() => navigate({ to: '/edit', search: { ws: folder.workspace } })}
-                >
+                <Menu.RadioItem key={folder.workspace} className="menu-item" value={folder.workspace}>
+                  <Menu.RadioItemIndicator className="menu-check" keepMounted><CheckIcon /></Menu.RadioItemIndicator>
                   {folder.workspaceName}
-                </Menu.Item>
+                </Menu.RadioItem>
               ))}
-              {canOpenFolders() && (
-                <Menu.Item className="menu-item" onClick={() => void openFolder()}>Open folder…</Menu.Item>
-              )}
-            </Menu.Group>
+            </Menu.RadioGroup>
+            {canOpenFolders() && (
+              <Menu.Item className="menu-item" data-inset="" onClick={() => void openFolder()}>Open folder…</Menu.Item>
+            )}
             <Menu.Separator className="menu-separator" />
-            <Menu.Item className="menu-item" onClick={() => navigate({ to: '/start' })}>Start screen</Menu.Item>
+            <Menu.Item className="menu-item" data-inset="" onClick={() => navigate({ to: '/start' })}>Start screen</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

@@ -46,3 +46,7 @@ export const PlusIcon = () => (
 export const ListIcon = () => (
   <Icon><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></Icon>
 )
+
+export const CheckIcon = () => (
+  <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>
+)
