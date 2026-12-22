@@ -10,6 +10,8 @@ export interface PageImageOptions {
   maxPages?: number
   /** JPEG quality between 0 and 1; defaults to 0.82. */
   quality?: number
+}
+
 /**
  * Pages are rasterised at 1.5x so they stay crisp when the preview pane is
  * wide, matching the original fixed rendering scale. Page sizes in
