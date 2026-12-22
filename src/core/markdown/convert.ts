@@ -35,9 +35,80 @@ export type Diagnostic = {
   line?: number
 }
 
+/** Maps a 1-based Typst output line to the 1-based Markdown body line it came from. */
+export type LineMap = Map<number, number>
+
 export type MarkdownToTypstResult = {
   typst: string
   diagnostics: Diagnostic[]
+  lineMap: LineMap
+}
+
+/**
+ * Internal markers placed before block output while rendering, carrying the
+ * Markdown line the following text came from. They are stripped from `typst`
+ * and turned into `lineMap` at the end. NUL cannot appear in Markdown text in
+ * practice and keeps the markers out of the way of Typst syntax.
+ */
+const LINE_MARK_START = '\u0000'
+
+function lineMark(line: number): string {
+  return `${LINE_MARK_START}${line}${LINE_MARK_START}`
+}
+
+/** Prefixes each line of `text` with a marker pointing `step` lines apart from `startLine`. */
+function markLines(text: string, startLine: number, step = 1): string {
+  return text
+    .split('\n')
+    .map((line, index) => `${lineMark(startLine + index * step)}${line}`)
+    .join('\n')
+}
+
+/** Strips markers from rendered Typst and records which Markdown line each Typst line came from. */
+function extractLineMap(marked: string): { typst: string; lineMap: LineMap } {
+  const out: string[] = []
+  const lineMap: LineMap = new Map()
+  let line = 1
+  let current: number | undefined
+  let pending: number | undefined
+  let hasContent = false
+
+  const write = (text: string) => {
+    for (const ch of text) {
+      if (ch === '\n') {
+        out.push(ch)
+        line++
+        hasContent = false
+        pending = undefined
+        continue
+      }
+      if (!hasContent && ch !== ' ' && ch !== '\t') {
+        const source = pending ?? current
+        if (source !== undefined) lineMap.set(line, source)
+        current = source
+        pending = undefined
+        hasContent = true
+      }
+      out.push(ch)
+    }
+  }
+
+  let last = 0
+  let search = 0
+  while (search < marked.length) {
+    const start = marked.indexOf(LINE_MARK_START, search)
+    if (start === -1) break
+    const end = marked.indexOf(LINE_MARK_START, start + 1)
+    if (end === -1) break
+    const digits = marked.slice(start + 1, end)
+    search = end + 1
+    if (!/^\d+$/.test(digits)) continue
+    write(marked.slice(last, start))
+    if (!hasContent) pending = Number(digits)
+    last = end + 1
+  }
+  write(marked.slice(last))
+  return { typst: out.join(''), lineMap }
 }
 
 type ContainerDirective = Extract<RootContent, { type: 'containerDirective' }>
@@ -452,7 +523,8 @@ function renderList(node: List, ctx: Context): string {
       } else {
         marker = `${start + index}. `
       }
-      return renderListItem(item, marker, ctx)
+      const rendered = renderListItem(item, marker, ctx)
+      return rendered ? `${lineMark(lineOf(item))}${rendered}` : rendered
     })
     .join('\n')
 }
@@ -610,16 +682,20 @@ function renderLeafDirective(node: LeafDirective, ctx: Context): string {
   }
 }
 
-function renderBlock(node: RootContent, ctx: Context): string {
+function renderBlockContent(node: RootContent, ctx: Context): string {
   switch (node.type) {
-    case 'paragraph':
-      return renderInline((node as Paragraph).children, ctx, true)
+    case 'paragraph': {
+      const rendered = renderInline((node as Paragraph).children, ctx, true)
+      return rendered ? markLines(rendered, lineOf(node)) : rendered
+    }
 
     case 'heading':
       return renderHeading(node as Heading, ctx)
 
-    case 'code':
-      return rawBlock(node as Code)
+    case 'code': {
+      const rendered = rawBlock(node as Code)
+      return rendered ? markLines(rendered, lineOf(node)) : rendered
+    }
 
     case 'blockquote':
       return renderBlockquote(node as Blockquote, ctx)
@@ -671,6 +747,11 @@ function renderBlock(node: RootContent, ctx: Context): string {
   }
 }
 
+function renderBlock(node: RootContent, ctx: Context): string {
+  const rendered = renderBlockContent(node, ctx)
+  return rendered ? `${lineMark(lineOf(node))}${rendered}` : rendered
+}
+
 function renderBlocks(nodes: RootContent[], ctx: Context): string {
   return nodes
     .map(node => renderBlock(node, ctx))
@@ -710,6 +791,6 @@ export function markdownToTypst(markdownBody: string): MarkdownToTypstResult {
     activeFootnotes: new Set(),
   }
 
-  const typst = renderBlocks(tree.children, ctx)
-  return { typst, diagnostics: ctx.diagnostics }
+  const { typst, lineMap } = extractLineMap(renderBlocks(tree.children, ctx))
+  return { typst, diagnostics: ctx.diagnostics, lineMap }
 }
