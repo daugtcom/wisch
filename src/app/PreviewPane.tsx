@@ -247,9 +247,9 @@ function PipPreview({ state, zoom, setZoom, dark, lang, title }: {
       aria-busy={state.status === 'starting' || state.status === 'rendering'}
       data-paper={dark ? 'dim' : 'paper'}
     >
-      <div className="preview-head">
-        <h2 className="pane-title">{heading}</h2>
-        {doc && (
+      <h2 className="visually-hidden">{heading}</h2>
+      {doc && (
+        <div className="preview-head pip-bar">
           <div className="preview-tools">
             <span className="preview-meta">{doc.pageCount === 1 ? t('1 page', '1 Seite') : t(`${doc.pageCount} pages`, `${doc.pageCount} Seiten`)}</span>
             <button type="button" aria-label={t('Zoom out', 'Verkleinern')} disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>−</button>
@@ -258,8 +258,8 @@ function PipPreview({ state, zoom, setZoom, dark, lang, title }: {
             </button>
             <button type="button" aria-label={t('Zoom in', 'Vergrößern')} disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="preview-desk" tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}

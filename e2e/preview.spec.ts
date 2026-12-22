@@ -143,6 +143,26 @@ test('opens the live preview in a Document Picture-in-Picture window', async ({ 
   await expect.poll(pipState).toMatchObject({ title: 'Preview · Wisch', theme: 'light', pages: 2, display: 'flex' })
   await expect.poll(async () => (await pipState())?.painted ?? 0).toBeGreaterThan(0)
 
+  // Pages sit full-bleed in the window while the controls float above them.
+  const layout = await page.evaluate(() => {
+    const win = window.documentPictureInPicture.window!
+    const doc = win.document
+    const bar = doc.querySelector<HTMLElement>('.pip-preview .pip-bar')!
+    const desk = doc.querySelector<HTMLElement>('.pip-preview .preview-desk')!
+    const page = doc.querySelector<HTMLElement>('.pip-preview .page')!
+    return {
+      barPosition: win.getComputedStyle(bar).position,
+      barTop: bar.getBoundingClientRect().top,
+      deskPadding: win.getComputedStyle(desk).paddingLeft,
+      pageWidth: page.getBoundingClientRect().width,
+      deskWidth: desk.clientWidth,
+    }
+  })
+  expect(layout.barPosition).toBe('absolute')
+  expect(layout.barTop).toBeGreaterThan(0)
+  expect(layout.deskPadding).toBe('0px')
+  expect(Math.abs(layout.pageWidth - layout.deskWidth)).toBeLessThanOrEqual(1)
+
   // Edits in the main window keep flowing into the floating preview.
   const editor = sourceEditor(page)
   await editor.click()
