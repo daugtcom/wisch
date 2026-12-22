@@ -377,51 +377,6 @@ code {
   margin-top: 4px;
 }
 
-/* The stamp: Amtsstempel blue, double-ruled, pressed once. */
-.stamp {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px 3px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  outline: 1px solid currentColor;
-  outline-offset: 1.5px;
-  color: var(--stamp);
-  font-family: var(--font-ui);
-  font-size: 0.8125rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  transform: rotate(-4deg);
-  opacity: 0.92;
-  animation: stamp-press 280ms var(--ease-out) both;
-  user-select: none;
-}
-
-.stamp[data-size='large'] {
-  padding: 5px 12px 6px;
-  border-width: 2.5px;
-  outline-width: 1.5px;
-  outline-offset: 2.5px;
-  font-size: 1.25rem;
-}
-
-@keyframes stamp-press {
-  from {
-    opacity: 0;
-    transform: rotate(-4deg) scale(1.7);
-  }
-
-  55% {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0.92;
-    transform: rotate(-4deg) scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

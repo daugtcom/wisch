@@ -55,7 +55,7 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page.getByRole('heading', { name: 'Offer for Orchard & Co.' })).toBeVisible()
         if (phone) await page.getByRole('tab', { name: 'Preview' }).click()
         await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
-        await expect(page.getByRole('img', { name: 'passt: no problems' })).toBeVisible()
+        await expect(page.locator('.stamp')).toHaveCount(0)
         await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
         // A returning user lands in the last document.
