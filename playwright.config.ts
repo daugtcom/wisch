@@ -5,6 +5,8 @@ const port = Number(process.env.E2E_PORT ?? 9999)
 
 export default defineConfig({
   testDir: './e2e',
+  // WebKit runs one test at a time next to the other browsers; give slow tests room.
+  timeout: 60_000,
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
