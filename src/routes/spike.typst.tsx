@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import { BUILTIN_THEME_DEFINITIONS, BUILTIN_THEME_IDS } from '../core/theme'
+import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
 import { createRenderer } from '../render'
 import { createPreview } from '../render/preview'
 import sample from '../render/sample.typ?raw'
@@ -14,6 +16,7 @@ const files = { 'logo.svg': new TextEncoder().encode(logo) }
 function TypstSpike() {
   const [source, setSource] = useState(sample)
   const [fonts, setFonts] = useState<Uint8Array[]>([])
+  const [builtinTheme, setBuiltinTheme] = useState('')
   const [status, setStatus] = useState('Rendering…')
   const [download, setDownload] = useState<string>()
   const output = useRef<HTMLDivElement>(null)
@@ -66,6 +69,23 @@ function TypstSpike() {
       <p>
         <output>{status}</output>{' '}
         {download && <a href={download} download="orchard.pdf">Download PDF</a>}{' '}
+        <label>
+          Built-in theme{' '}
+          <select
+            aria-label="Built-in theme"
+            value={builtinTheme}
+            onChange={async event => {
+              const id = event.target.value
+              setBuiltinTheme(id)
+              setFonts(await loadBuiltinThemeFonts(id))
+            }}
+          >
+            <option value="">None</option>
+            {BUILTIN_THEME_IDS.map(id => (
+              <option key={id} value={id}>{BUILTIN_THEME_DEFINITIONS[id].name}</option>
+            ))}
+          </select>
+        </label>{' '}
         <label>
           Font files{' '}
           <input

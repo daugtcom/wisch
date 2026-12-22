@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { DEFAULT_BUILTIN_THEME, type BuiltinThemeId } from '../core/theme'
+import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
 import { renderingWorkers } from './render'
 
 export type PreviewState =
@@ -13,7 +15,7 @@ const PAUSE_MS = 400
  * Renders `typst` into `container` after a pause in typing. The first render
  * also downloads the Typst compiler, so it gets its own state.
  */
-export function usePreview(typst: string | undefined) {
+export function usePreview(typst: string | undefined, theme: BuiltinThemeId = DEFAULT_BUILTIN_THEME) {
   const container = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PreviewState>({ status: 'starting' })
   const first = useRef(true)
@@ -26,7 +28,9 @@ export function usePreview(typst: string | undefined) {
       if (!first.current) setState({ status: 'rendering', pdf: last.current })
       const { renderer, preview } = renderingWorkers()
       try {
-        const bytes = await renderer.renderPdf(typst, {})
+        const fonts = await loadBuiltinThemeFonts(theme)
+        if (cancelled) return
+        const bytes = await renderer.renderPdf(typst, {}, fonts)
         if (cancelled) return
         // PDF.js takes ownership of the buffer it paints from.
         const pages = await preview.paint(bytes.slice())
@@ -45,7 +49,7 @@ export function usePreview(typst: string | undefined) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [typst])
+  }, [typst, theme])
 
   return { container, state }
 }

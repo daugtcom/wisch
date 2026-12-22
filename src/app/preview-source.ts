@@ -2,7 +2,7 @@ import { firstHeading, locateFrontmatter, parseFrontmatterYaml } from '../core/f
 import type { Diagnostic } from '../core/frontmatter/types'
 import { validateReservedFields } from '../core/frontmatter/validate'
 import { markdownToTypst } from '../core/markdown'
-import { DEFAULT_THEME, themeToTypst } from '../core/theme'
+import { CLASSIC_THEME, themeToTypst } from '../core/theme'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -35,7 +35,7 @@ const SIGNATURES = `#let wisch-signatures(signers) = grid(
 
 /**
  * The shell's preview pipeline: frontmatter is read for the label and fields,
- * the body goes through the Markdown converter onto the default theme.
+ * the body goes through the Markdown converter onto the built-in classic theme.
  * Placeholders, profiles and layouts are not applied yet.
  */
 export function analyzeDocument(source: string, path: string): AnalyzedDocument {
@@ -57,7 +57,7 @@ export function analyzeDocument(source: string, path: string): AnalyzedDocument 
       severity, message, line: line === undefined ? undefined : line + offset,
     })),
   ]
-  return { label, fields, typst: `${themeToTypst(DEFAULT_THEME)}${SIGNATURES}\n${markdown.typst}\n`, problems }
+  return { label, fields, typst: `${themeToTypst(CLASSIC_THEME)}${SIGNATURES}\n${markdown.typst}\n`, problems }
 }
 
 /** A file name for new text: its label, made safe, with `.md`. */
