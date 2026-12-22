@@ -1,9 +1,9 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import { parseLayoutFields, type LayoutField } from '../core/layouts'
-import { readText, type StorageProvider } from '../core/storage'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
+import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
 import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
@@ -12,14 +12,15 @@ import { changedRange } from './editor/diagnostics'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
-import { analyzeDocument } from './preview-source'
 import { forgetDocument, remember } from './recents'
 import { StatusBar } from './StatusBar'
+import { useAnalysis } from './useAnalysis'
 import { useDocument, type ReplaceResult } from './useDocument'
 import { usePreview, type PreviewState } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 
 const PHONE = '(max-width: 760px)'
+const NO_FIELDS: Record<string, LayoutField> = {}
 
 function useMediaQuery(query: string) {
   return useSyncExternalStore(
@@ -190,49 +191,19 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   // Diagnostics and preview conversion wait for a pause in typing so large
   // documents stay responsive; the editor itself updates synchronously.
   const analysisText = useDebouncedValue(text, 300)
-  const analyzed = useMemo(
-    () => analysisText === undefined
-      ? undefined
-      : analyzeDocument(analysisText, path, { locale: typeof navigator === 'undefined' ? 'en' : navigator.language }),
-    [analysisText, path],
-  )
-  const { container, state: preview } = usePreview(analyzed?.typst)
+  // The whole render pipeline runs on the text as typed: settings, profile,
+  // theme and layout from the workspace, formulas, placeholders and Typst.
+  const analyzed = useAnalysis(provider, index, path, analysisText)
+  const { container, state: preview } = usePreview(analyzed?.analysis)
 
-  // The form comes from the layout's field declaration when that layout is a
-  // file in the workspace. Built-in layouts have no declaration yet.
-  const layoutId = typeof analyzed?.fields.layout === 'string'
-    ? analyzed.fields.layout
-    : index.settings?.layout ?? 'plain'
-  const resolvedLayout = index.resolve('layout', layoutId)
-  const layoutPath = 'severity' in resolvedLayout ? undefined : resolvedLayout.path
-  const [layoutFields, setLayoutFields] = useState<Record<string, LayoutField>>({})
-  const [layoutErrors, setLayoutErrors] = useState<readonly string[]>([])
-  useEffect(() => {
-    if (!layoutPath) {
-      setLayoutFields({})
-      setLayoutErrors([])
-      return
-    }
-    let cancelled = false
-    const load = async () => {
-      const result = await readText(provider, layoutPath)
-      if (cancelled) return
-      if (!result.ok) {
-        setLayoutFields({})
-        setLayoutErrors([])
-        return
-      }
-      const parsed = parseLayoutFields(result.value.text)
-      setLayoutFields(parsed.declaration.fields)
-      setLayoutErrors(parsed.diagnostics.map(diagnostic => diagnostic.message))
-    }
-    void load()
-    const stop = index.onChange(() => { void load() })
-    return () => {
-      cancelled = true
-      stop()
-    }
-  }, [index, provider, layoutPath])
+  // The form comes from the selected layout's field declaration.
+  const layoutFields = analyzed?.analysis.layout.declaration.fields ?? NO_FIELDS
+  const layoutErrors = useMemo(
+    () => analyzed?.analysis.diagnostics
+      .filter(diagnostic => diagnostic.code === INVALID_LAYOUT_FIELDS_CODE)
+      .map(diagnostic => diagnostic.message) ?? [],
+    [analyzed],
+  )
   const [tab, setTab] = useState('edit')
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
@@ -268,7 +239,13 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
           onReplace={replaceWithMark}
         />
       )}
-      <DownloadButton preview={preview} label={label ?? 'document'} />
+      <DownloadButton
+        // Only a PDF of the current text may be downloaded, never a stale one.
+        pdf={preview.status === 'ready' && preview.analysis === analyzed?.analysis ? preview.pdf : undefined}
+        label={label ?? 'document'}
+        blocking={analyzed?.blocking.length ?? 0}
+        onFix={() => editorRef.current?.openProblems()}
+      />
     </>
   )
 
@@ -387,8 +364,29 @@ function Preview({ container, state }: { container: RefObject<HTMLDivElement | n
   )
 }
 
-function DownloadButton({ preview, label }: { preview: PreviewState; label: string }) {
-  const pdf = 'pdf' in preview ? preview.pdf : undefined
+function DownloadButton({ pdf, label, blocking, onFix }: {
+  pdf: Uint8Array | undefined
+  label: string
+  /** Number of problems that block export. */
+  blocking: number
+  onFix: () => void
+}) {
+  const explanation = useId()
+  if (blocking > 0) {
+    return (
+      <button
+        className="button"
+        data-variant="primary"
+        type="button"
+        aria-describedby={explanation}
+        title="Download is blocked until these problems are fixed."
+        onClick={onFix}
+      >
+        <DownloadIcon /><span>{blocking === 1 ? 'Fix 1 problem' : `Fix ${blocking} problems`}</span>
+        <span id={explanation} className="visually-hidden">Download is blocked until these problems are fixed.</span>
+      </button>
+    )
+  }
   return (
     <button
       className="button"

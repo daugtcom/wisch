@@ -35,4 +35,4 @@ The app is a static single-page app. Deploy `dist/client/` to any static host an
 
 `src/core/` is the document engine and must stay free of React and browser UI code.
 
-`src/render/` compiles Typst to PDF in a Web Worker (typst.ts) and previews it with PDF.js. It is browser-only and bundles its font, so rendering works offline. The static host must serve `.wasm` as `application/wasm` and `.mjs` as JavaScript. `/spike/typst` exercises it.
+`src/core/pipeline/` turns a document into a Typst project (theme, layout, body, media and fonts) for one render function shared by the editor preview, export and agents. `src/render/` is that render function: it compiles Typst to PDF in a Web Worker (typst.ts) and previews it with PDF.js. It is browser-only and bundles its fonts, so rendering works offline. The static host must serve `.wasm` as `application/wasm` and `.mjs` as JavaScript.

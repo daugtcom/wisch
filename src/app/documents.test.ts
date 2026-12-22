@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace, readText } from '../core/storage'
 import { createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, withTemplateField } from './documents'
-import { analyzeDocument, fileNameFor } from './preview-source'
+import { analyzeEditorSource, fileNameFor } from './preview-source'
+
+/** Analyses `source` as the editor does, in a workspace holding only `files`. */
+async function analyze(source: string, path: string, files: Record<string, string> = {}) {
+  const provider = new MemoryWorkspace(files).open()
+  return analyzeEditorSource(provider, undefined, path, source)
+}
 
 describe('createDocument', () => {
   it('names the file after the label and never replaces an existing file', async () => {
@@ -41,25 +47,35 @@ describe('templates', () => {
   })
 })
 
-describe('analyzeDocument', () => {
-  it('labels by title, then heading, then filename', () => {
-    expect(analyzeDocument('---\ntitle: Offer\n---\n# Heading\n', 'a.md').label).toBe('Offer')
-    expect(analyzeDocument('# Heading\n', 'a.md').label).toBe('Heading')
-    expect(analyzeDocument('Text\n', 'bids/response.md').label).toBe('response')
+describe('analyzeEditorSource', () => {
+  it('labels by title, then heading, then filename', async () => {
+    expect((await analyze('---\ntitle: Offer\n---\n# Heading\n', 'a.md')).label).toBe('Offer')
+    expect((await analyze('# Heading\n', 'a.md')).label).toBe('Heading')
+    expect((await analyze('Text\n', 'bids/response.md')).label).toBe('response')
   })
 
-  it('reports frontmatter and Markdown problems with source lines', () => {
-    const { problems } = analyzeDocument('---\ntitle: [\n---\nText\n', 'a.md')
+  it('reports frontmatter and Markdown problems with source lines', async () => {
+    const { problems } = await analyze('---\ntitle: [\n---\nText\n', 'a.md')
     expect(problems.some(problem => problem.severity === 'error')).toBe(true)
-    const directive = analyzeDocument('---\ntitle: T\n---\n\n::unknown\n', 'a.md').problems
+    const directive = (await analyze('---\ntitle: T\n---\n\n::unknown\n', 'a.md')).problems
     expect(directive).toEqual([expect.objectContaining({ severity: 'warning', line: 5 })])
   })
 
-  it('renders the body on the built-in classic theme', () => {
-    const { typst, fields } = analyzeDocument('---\nrecipient:\n  name: Alex\n---\nDear Alex,\n', 'a.md')
-    expect(fields).toEqual({ recipient: { name: 'Alex' } })
-    expect(typst).toContain('#set text(font: "Literata"')
-    expect(typst).toContain('#show heading: set text(font: "Literata")')
-    expect(typst).toContain('Dear Alex,')
+  it('resolves the built-in classic theme and plain layout', async () => {
+    const { analysis } = await analyze('---\nrecipient:\n  name: Alex\n---\nDear Alex,\n', 'a.md')
+    expect(analysis.data).toEqual({ recipient: { name: 'Alex' } })
+    expect(analysis.settings).toMatchObject({ theme: 'classic', layout: 'plain' })
+    expect(analysis.typst).toContain('Dear Alex,')
+  })
+
+  it('locates settings and layout problems on their frontmatter lines', async () => {
+    const { problems, blocking } = await analyze('---\ntitle: T\nlayout: nope\n---\nBody\n', 'a.md')
+    expect(problems).toEqual([expect.objectContaining({ code: 'missing-layout', line: 3 })])
+    expect(blocking).toHaveLength(1)
+    const invoice = await analyze('---\nlayout: invoice\nrecipient:\n  name: Alex\n---\nBody\n', 'a.md')
+    expect(invoice.analysis.layout.declaration.fields).toHaveProperty('items')
+    expect(invoice.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'missing-required-field', message: expect.stringContaining('items') }),
+    ]))
   })
 })
