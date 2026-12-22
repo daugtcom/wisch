@@ -18,6 +18,8 @@ export type StorageError =
   | { code: 'not-found'; path: StoragePath }
   | { code: 'conflict'; path: StoragePath; actualVersionTag: VersionTag | null }
   | { code: 'permission-lost' }
+  | { code: 'target-exists'; path: StoragePath }
+  | { code: 'missing-template'; path: string }
 
 export type StorageResult<T> =
   | { ok: true; value: T }
