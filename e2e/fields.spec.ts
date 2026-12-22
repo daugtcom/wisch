@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page } from './test'
 import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
@@ -57,17 +57,29 @@ async function pasteDocument(page: Page, source: string) {
 }
 
 async function seedLayout(page: Page, source: string) {
-  await page.goto('/')
-  await page.evaluate(async layout => {
-    const root = await navigator.storage.getDirectory()
-    const workspaces = await root.getDirectoryHandle('workspaces', { create: true })
-    const workspace = await workspaces.getDirectoryHandle('default', { create: true })
-    const layouts = await workspace.getDirectoryHandle('layouts', { create: true })
-    const file = await layouts.getFileHandle('invoice.typ', { create: true })
-    const writable = await file.createWritable()
-    await writable.write(layout)
-    await writable.close()
-  }, source)
+  // Seed from a blank same-origin page where the app is not running: in WebKit, writing OPFS while
+  // the open workspace is listing files can fail transiently with UnknownError.
+  await page.route('**/__seed', route => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto('/__seed')
+  // Retry in case of a transient WebKit OPFS failure.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.evaluate(async layout => {
+        const root = await navigator.storage.getDirectory()
+        const workspaces = await root.getDirectoryHandle('workspaces', { create: true })
+        const workspace = await workspaces.getDirectoryHandle('default', { create: true })
+        const layouts = await workspace.getDirectoryHandle('layouts', { create: true })
+        const file = await layouts.getFileHandle('invoice.typ', { create: true })
+        const writable = await file.createWritable()
+        await writable.write(layout)
+        await writable.close()
+      }, source)
+      break
+    } catch (error) {
+      if (attempt >= 3) throw error
+      await page.waitForTimeout(200)
+    }
+  }
   await page.reload()
 }
 
