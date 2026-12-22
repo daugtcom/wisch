@@ -1,5 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
+import { Credit } from './Credit'
 import { createDocument, createFromTemplate, ensureExample, readTemplate } from './documents'
 import { FileIcon, FolderIcon } from './icons'
 import { readRecents, remember, type Recent } from './recents'
@@ -130,6 +131,10 @@ export function Start() {
           )}
         </section>
       </main>
+      <footer className="start-footer">
+        <Credit />
+        <span className="start-footer-note">Local. No account.</span>
+      </footer>
     </div>
   )
 }
