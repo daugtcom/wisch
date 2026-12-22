@@ -110,9 +110,14 @@ test('problems block Download while the preview still renders placeholder marker
   await expect(fix).toBeVisible()
   await expect(fix).toHaveAccessibleDescription('Download is blocked until these problems are fixed.')
   await fix.click()
-  const list = page.getByRole('listbox', { name: 'Diagnostics' })
-  await expect(list).toBeVisible()
-  await expect(list.getByRole('option')).toHaveCount(2)
+  const panel = page.getByRole('dialog', { name: 'Problems' })
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('.problem-item')).toHaveCount(2)
+  await expect(panel.getByText('Placeholder "recipient.name" is blank.')).toBeVisible()
+  await expect(panel.getByText('Reference "#missing" does not match any heading label.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(fix).toBeFocused()
 
   // Filling the placeholder and removing the reference re-enables Download.
   const editor = sourceEditor(page)

@@ -204,6 +204,15 @@ for (const width of [1440, 390]) {
       await page.waitForTimeout(200)
       await page.screenshot({ path: name('editor') })
 
+      // The problems list opened from the status bar count.
+      await expect(page.getByRole('button', { name: '2 problems', exact: true })).toBeVisible()
+      await page.getByRole('button', { name: '2 problems', exact: true }).click()
+      await expect(page.getByRole('dialog', { name: 'Problems' })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(200)
+      await page.screenshot({ path: name('problems') })
+      await page.keyboard.press('Escape')
+
       // Fields form with declared fields, pickers, a required hint and a list.
       await page.evaluate(async layout => {
         const root = await navigator.storage.getDirectory()

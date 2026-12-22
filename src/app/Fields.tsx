@@ -95,6 +95,7 @@ export function Fields({
         <div className="pickers" role="group" aria-label="Document settings">
           <Picker
             label="Profile"
+            field="profile"
             value={profileValue}
             options={options.profiles}
             includeNone
@@ -102,12 +103,14 @@ export function Fields({
           />
           <Picker
             label="Theme"
+            field="theme"
             value={themeValue}
             options={options.themes}
             onChange={value => applySetting('theme', value)}
           />
           <Picker
             label="Layout"
+            field="layout"
             value={layoutValue}
             options={options.layouts}
             onChange={value => applySetting('layout', value)}
@@ -191,12 +194,14 @@ export function Fields({
 
 function Picker({
   label,
+  field,
   value,
   options,
   includeNone = false,
   onChange,
 }: {
   label: string
+  field: 'profile' | 'theme' | 'layout'
   value: string
   options: readonly string[]
   includeNone?: boolean
@@ -210,6 +215,7 @@ function Picker({
       <select
         id={id}
         className="picker-select"
+        data-field={field}
         value={value}
         onChange={event => onChange(event.target.value)}
       >
@@ -314,6 +320,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
   const invalid = errors.length > 0
   const described = describedBy(helpId, problemId, spec, errors)
   const shown = value === undefined && spec.hasDefault ? spec.defaultValue : value
+  const field = fieldId(path)
 
   if (spec.type === 'boolean') {
     return (
@@ -323,6 +330,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
             id={id}
             className="field-checkbox"
             type="checkbox"
+            data-field={field}
             checked={shown === true}
             aria-describedby={described}
             aria-invalid={invalid || undefined}
@@ -353,6 +361,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       <textarea
         id={id}
         className="field-input field-textarea"
+        data-field={field}
         rows={3}
         value={valueText}
         aria-describedby={described}
@@ -366,6 +375,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       <input
         id={id}
         className="field-input"
+        data-field={field}
         type="number"
         step="any"
         value={typeof shown === 'number' && Number.isFinite(shown) ? String(shown) : ''}
@@ -385,6 +395,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       <input
         id={id}
         className="field-input"
+        data-field={field}
         type="date"
         value={typeof shown === 'string' ? shown : ''}
         aria-describedby={described}
@@ -398,6 +409,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       <input
         id={id}
         className="field-input"
+        data-field={field}
         type="text"
         value={valueText}
         aria-describedby={described}
@@ -439,6 +451,7 @@ function ObjectField({ spec, path, problems, children }: {
     <fieldset
       className="field-group field-object"
       data-kind="object"
+      data-field={fieldId(path)}
       data-invalid={invalid ? '' : undefined}
     >
       <legend className="field-legend" data-required={spec.required ? '' : undefined}>
@@ -473,6 +486,7 @@ function ListField({ spec, path, value, problems, onChange }: {
     <fieldset
       className="field-group field-list"
       data-kind="list"
+      data-field={fieldId(path)}
       data-invalid={invalid ? '' : undefined}
     >
       <legend className="field-legend" data-required={spec.required ? '' : undefined}>

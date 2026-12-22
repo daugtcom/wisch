@@ -1,4 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
+import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
@@ -12,10 +13,13 @@ import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
 import { changedRange } from './editor/diagnostics'
+import { focusFieldsControl } from './field-focus'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
 import { PreviewPane } from './PreviewPane'
+import { ProblemsPopover } from './ProblemsPopover'
+import { problemTarget, renderFailureProblem, type Problem } from './problems'
 import { forgetDocument, remember } from './recents'
 import { StatusBar } from './StatusBar'
 import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
@@ -207,6 +211,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     [analyzed],
   )
   const [tab, setTab] = useState('edit')
+  const [problemsSource, setProblemsSource] = useState<'status' | 'download' | null>(null)
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
   const [pendingAgentEdit, setPendingAgentEdit] = useState<{ before: string; after: string } | null>(null)
@@ -327,9 +332,28 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (state.status === 'missing') forgetDocument(workspace, path)
   }, [state.status, workspace, path])
 
-  const problems = analyzed && (preview.status === 'failed'
-    ? [...analyzed.problems, { severity: 'error' as const, message: preview.message }]
-    : analyzed.problems)
+  const problems = useMemo(
+    () => analyzed && (preview.status === 'failed'
+      ? [...analyzed.problems, renderFailureProblem(preview.message)]
+      : analyzed.problems),
+    [analyzed, preview],
+  )
+  const blockingCount = (analyzed?.blocking.length ?? 0) + (preview.status === 'failed' ? 1 : 0)
+
+  // Choosing a problem closes the list and moves focus to its source line, a
+  // field in the form or the relevant Fields picker; on phones the matching
+  // tab is shown first.
+  const jumpToProblem = (problem: Problem) => {
+    setProblemsSource(null)
+    const target = problemTarget(problem)
+    const focus = target.kind === 'line'
+      ? () => editorRef.current?.revealLine(target.line)
+      : () => { focusFieldsControl(target.field) }
+    if (target.kind === 'line' && phone) setTab('edit')
+    else if (target.kind !== 'line' && phone) setTab('fields')
+    if (phone) requestAnimationFrame(() => requestAnimationFrame(focus))
+    else focus()
+  }
 
   const actions = (
     <>
@@ -351,8 +375,11 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         // Only a PDF of the current text may be downloaded, never a stale one.
         pdf={preview.status === 'ready' && preview.analysis === analyzed?.analysis ? preview.pdf : undefined}
         label={label ?? 'document'}
-        blocking={analyzed?.blocking.length ?? 0}
-        onFix={() => editorRef.current?.openProblems()}
+        blocking={blockingCount}
+        problems={problems ?? []}
+        problemsOpen={problemsSource === 'download'}
+        onProblemsOpenChange={open => setProblemsSource(open ? 'download' : source => source === 'download' ? null : source)}
+        onSelectProblem={jumpToProblem}
       />
     </>
   )
@@ -439,7 +466,14 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
           <div className="pane pane-preview">{pages}</div>
         </div>
       )}
-      <StatusBar problems={problems} save={state.status === 'ready' ? state.save : undefined} agent={agent} />
+      <StatusBar
+        problems={problems}
+        save={state.status === 'ready' ? state.save : undefined}
+        agent={agent}
+        problemsOpen={problemsSource === 'status'}
+        onProblemsOpenChange={open => setProblemsSource(open ? 'status' : source => source === 'status' ? null : source)}
+        onSelectProblem={jumpToProblem}
+      />
       {state.status === 'ready' && state.conflict && (
         <ConflictDialog conflict={state.conflict} path={path} onResolve={resolveConflict} />
       )}
@@ -469,27 +503,39 @@ function scrollPreviewTo(desk: HTMLElement, pageEl: HTMLElement, yRatio: number)
   desk.scrollTop = Math.max(0, Math.min(target - deskRect.height / 2, max))
 }
 
-function DownloadButton({ pdf, label, blocking, onFix }: {
+function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProblemsOpenChange, onSelectProblem }: {
   pdf: Uint8Array | undefined
   label: string
   /** Number of problems that block export. */
   blocking: number
-  onFix: () => void
+  problems: readonly Problem[]
+  problemsOpen: boolean
+  onProblemsOpenChange: (open: boolean) => void
+  onSelectProblem: (problem: Problem) => void
 }) {
   const explanation = useId()
   if (blocking > 0) {
     return (
-      <button
-        className="button"
-        data-variant="primary"
-        type="button"
-        aria-describedby={explanation}
-        title="Download is blocked until these problems are fixed."
-        onClick={onFix}
-      >
-        <DownloadIcon /><span>{blocking === 1 ? 'Fix 1 problem' : `Fix ${blocking} problems`}</span>
-        <span id={explanation} className="visually-hidden">Download is blocked until these problems are fixed.</span>
-      </button>
+      <Popover.Root open={problemsOpen} onOpenChange={onProblemsOpenChange}>
+        <Popover.Trigger
+          className="button"
+          data-variant="primary"
+          type="button"
+          aria-describedby={explanation}
+          title="Download is blocked until these problems are fixed."
+        >
+          <DownloadIcon />
+          <span>Fix {blocking}<span className="label-wide">{blocking === 1 ? ' problem' : ' problems'}</span></span>
+          <span id={explanation} className="visually-hidden">Download is blocked until these problems are fixed.</span>
+        </Popover.Trigger>
+        <ProblemsPopover
+          open={problemsOpen}
+          problems={problems}
+          onSelect={onSelectProblem}
+          side="bottom"
+          align="end"
+        />
+      </Popover.Root>
     )
   }
   return (
