@@ -62,7 +62,7 @@ test('compiles, previews and downloads a multi-page PDF offline', async ({ conte
   expect(errors).toEqual([])
 })
 
-async function renderThemedPdf(page: Page, theme: Theme) {
+async function renderThemedPdf(page: Page, theme: Theme, fontFixtures: string[] = []) {
   await page.goto('/spike/typst')
   const download = page.getByRole('link', { name: 'Download PDF' })
   await expect(download).toBeVisible({ timeout: 20000 })
@@ -79,6 +79,12 @@ Second paragraph with normal text.
   await page.getByRole('textbox', { name: 'Typst source' }).fill(source)
   await expect(download).toBeVisible({ timeout: 20000 })
   await expect(download).not.toHaveAttribute('href', original!)
+  if (fontFixtures.length > 0) {
+    const rendered = await download.getAttribute('href')
+    await page.getByLabel('Font files').setInputFiles(fontFixtures)
+    await expect(download).toBeVisible({ timeout: 20000 })
+    await expect(download).not.toHaveAttribute('href', rendered!)
+  }
   const saved = page.waitForEvent('download')
   await download.click()
   const path = await (await saved).path()
@@ -106,4 +112,35 @@ test('switching theme changes the rendered PDF without touching the document', a
   expect(first.subarray(0, 5).toString()).toBe('%PDF-')
   expect(second.subarray(0, 5).toString()).toBe('%PDF-')
   expect(Buffer.compare(first, second)).not.toBe(0)
+})
+
+test('loads a theme font file and selects it by family name offline', async ({ context, page, baseURL }) => {
+  const external: string[] = []
+  const errors: string[] = []
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== baseURL) {
+      external.push(url.href)
+      return route.abort()
+    }
+    return route.continue()
+  })
+  page.on('pageerror', error => errors.push(error.message))
+
+  const base = parseTheme({ name: 'Base', logo: 'logo.svg' }).theme
+  const custom = parseTheme({
+    name: 'Custom',
+    logo: 'logo.svg',
+    fonts: { body: 'Barlow', heading: 'Barlow', files: ['fonts/Barlow-Regular.ttf'] },
+  }).theme
+
+  const defaultPdf = await renderThemedPdf(page, base)
+  const customPdf = await renderThemedPdf(page, custom, ['e2e/fixtures/Barlow-Regular.ttf'])
+  expect(defaultPdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(customPdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(Buffer.compare(defaultPdf, customPdf)).not.toBe(0)
+  expect(defaultPdf.toString('latin1')).not.toContain('Barlow')
+  expect(customPdf.toString('latin1')).toContain('Barlow')
+  expect(external).toEqual([])
+  expect(errors).toEqual([])
 })
