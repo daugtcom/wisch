@@ -43,6 +43,9 @@ export async function pickFolder(): Promise<{ id: string; name: string } | undef
   return { id, name: handle.name }
 }
 
+/** In-memory fallback used when browser storage is unavailable (e.g. private windows). */
+let privateWorkspace: MemoryWorkspace | undefined
+
 export async function openWorkspace(id: string): Promise<Opened> {
   if (id === BROWSER_WORKSPACE) {
     try {
@@ -55,8 +58,9 @@ export async function openWorkspace(id: string): Promise<Opened> {
       // Private window or other context where the Origin Private File System
       // is unavailable: fall back to an in-memory workspace. Documents work,
       // but nothing is persisted when the tab closes.
-      const memory = new MemoryWorkspace()
-      return { status: 'private', provider: memory.open(), name: 'This browser' }
+      // One shared in-memory workspace per tab, so documents survive navigating between screens.
+      privateWorkspace ??= new MemoryWorkspace()
+      return { status: 'private', provider: privateWorkspace.open(), name: 'This browser' }
     }
   }
   const handle = await getHandle(id) as PermissionHandle | undefined
