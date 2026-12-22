@@ -82,6 +82,7 @@ const errorSchema: JsonSchema = {
         'blocked',
         'render-failed',
         'not-supported',
+        'target-exists',
         'permission-lost',
         'internal',
       ],
