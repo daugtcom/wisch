@@ -68,8 +68,8 @@ describe('Typst escaping', () => {
   })
 
   it('does not escape line-start markers in the middle of a line', () => {
-    expect(typst('a = b - c + d / e 2. f')).toBe(
-      'a = b - c + d / e 2. f',
+    expect(typst('a = b - c + d \\/ e 2. f')).toBe(
+      'a = b - c + d \\/ e 2. f',
     )
   })
 
@@ -78,3 +78,16 @@ describe('Typst escaping', () => {
     expect(typst('1\\) item')).toBe('1) item')
   })
 })
+
+describe('typst shortcuts and comments', () => {
+  it('escapes slashes so // and /* never start comments', () => {
+    expect(markdownToTypst('a // b').typst).toContain('a \\/\\/ b')
+  })
+
+  it('keeps -- --- and ... literal', () => {
+    const { typst } = markdownToTypst('one -- two --- three ... four')
+    expect(typst).toContain('-\\-')
+    expect(typst).toContain('.\\..')
+  })
+})
+

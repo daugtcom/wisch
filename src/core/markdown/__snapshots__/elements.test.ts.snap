@@ -2,7 +2,7 @@
 
 exports[`Markdown elements > GFM tables with header row and alignment 1`] = `"#table(columns: 3, align: (left, right, center), table.header([Name], [Amount], [Note]), [Widget], [100], [_new_], [Gadget], [250], [])"`;
 
-exports[`Markdown elements > autolinks 1`] = `"#link("https://auto.example")[https://auto.example] and #link("https://bare.example")[https://bare.example] and #link("http://www.example.com")[www.example.com] and #link("mailto:user@example.com")[user\\@example.com] and #link("mailto:user@example.com")[user\\@example.com]"`;
+exports[`Markdown elements > autolinks 1`] = `"#link("https://auto.example")[https:\\/\\/auto.example] and #link("https://bare.example")[https:\\/\\/bare.example] and #link("http://www.example.com")[www.example.com] and #link("mailto:user@example.com")[user\\@example.com] and #link("mailto:user@example.com")[user\\@example.com]"`;
 
 exports[`Markdown elements > blockquotes 1`] = `
 "#quote(block: true)[

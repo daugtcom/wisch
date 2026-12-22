@@ -4,7 +4,7 @@ import { markdownToTypst } from './index'
 describe('raw HTML', () => {
   it('renders block HTML as escaped text with a warning', () => {
     const result = markdownToTypst('<div>hello</div>')
-    expect(result.typst).toBe('\\<div\\>hello\\</div\\>')
+    expect(result.typst).toBe('\\<div\\>hello\\<\\/div\\>')
     expect(result.diagnostics).toEqual([
       {
         severity: 'warning',
@@ -18,7 +18,7 @@ describe('raw HTML', () => {
   it('renders inline HTML as escaped text with a warning per node', () => {
     const result = markdownToTypst('Before <span>middle</span> after.')
     expect(result.typst).toBe(
-      'Before \\<span\\>middle\\</span\\> after.',
+      'Before \\<span\\>middle\\<\\/span\\> after.',
     )
     expect(result.diagnostics).toHaveLength(2)
     expect(result.diagnostics).toMatchObject([
@@ -40,7 +40,7 @@ describe('raw HTML', () => {
       'Intro\n\n<div>block</div>\n\nText with <em>inline</em> here.',
     )
     expect(result.typst).toBe(
-      'Intro\n\n\\<div\\>block\\</div\\>\n\nText with \\<em\\>inline\\</em\\> here.',
+      'Intro\n\n\\<div\\>block\\<\\/div\\>\n\nText with \\<em\\>inline\\<\\/em\\> here.',
     )
     expect(result.diagnostics.map(d => d.line)).toEqual([3, 5, 5])
     expect(result.diagnostics.every(d => d.code === 'raw-html')).toBe(true)
