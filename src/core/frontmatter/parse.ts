@@ -1,0 +1,147 @@
+import { parseDocument as parseYamlDocument, Document } from 'yaml';
+import type { Diagnostic } from './types';
+
+export interface Line {
+  text: string;
+  startOffset: number;
+  endOffset: number;
+}
+
+export function splitLines(source: string): Line[] {
+  const lines: Line[] = [];
+  let start = 0;
+  while (start <= source.length) {
+    const nl = source.indexOf('\n', start);
+    const raw = nl === -1 ? source.slice(start) : source.slice(start, nl + 1);
+    const lineBreakLength = raw.endsWith('\r\n') ? 2 : raw.endsWith('\n') ? 1 : 0;
+    const text = raw.slice(0, raw.length - lineBreakLength);
+    const endOffset = nl === -1 ? source.length : nl + 1;
+    lines.push({ text, startOffset: start, endOffset });
+    start = endOffset;
+    if (nl === -1) break;
+  }
+  return lines;
+}
+
+export interface FrontmatterRegion {
+  hasFrontmatter: boolean;
+  frontmatterText: string;
+  bodyText: string;
+  bodyStartLine: number;
+}
+
+export function locateFrontmatter(source: string, diagnostics: Diagnostic[], filename: string): FrontmatterRegion {
+  const lines = splitLines(source);
+  const hasOpening = lines.length > 0 && lines[0].text.trim() === '---';
+
+  if (!hasOpening) {
+    return { hasFrontmatter: false, frontmatterText: '', bodyText: source, bodyStartLine: 1 };
+  }
+
+  let closingIdx = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].text.trim() === '---') {
+      closingIdx = i;
+      break;
+    }
+  }
+
+  if (closingIdx === -1) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'missing-closing-frontmatter',
+      message: 'Frontmatter opened with "---" but no closing "---" found.',
+      line: 1,
+      path: filename,
+    });
+    return { hasFrontmatter: false, frontmatterText: '', bodyText: source, bodyStartLine: 1 };
+  }
+
+  const frontmatterStart = lines.length > 1 ? lines[1].startOffset : source.length;
+  const frontmatterEnd = lines[closingIdx].startOffset;
+  const frontmatterText = source.slice(frontmatterStart, frontmatterEnd);
+  const bodyText = source.slice(lines[closingIdx].endOffset);
+  const bodyStartLine = closingIdx + 2; // 1-based line number of first body line
+
+  return {
+    hasFrontmatter: true,
+    frontmatterText,
+    bodyText,
+    bodyStartLine,
+  };
+}
+
+export interface YamlParseResult {
+  data: Record<string, any>;
+  yamlDocument: Document | null;
+}
+
+export function parseFrontmatterYaml(frontmatterText: string, diagnostics: Diagnostic[], filename: string): YamlParseResult {
+  const trimmed = frontmatterText.trim();
+  if (!trimmed) {
+    diagnostics.push({
+      severity: 'warning',
+      code: 'empty-frontmatter',
+      message: 'Frontmatter block is empty.',
+      line: 1,
+      path: filename,
+    });
+    return { data: {}, yamlDocument: null };
+  }
+
+  try {
+    const doc = parseYamlDocument(frontmatterText);
+    if (!doc) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'empty-frontmatter',
+        message: 'Frontmatter could not be parsed.',
+        line: 1,
+        path: filename,
+      });
+      return { data: {}, yamlDocument: null };
+    }
+    const contents = doc.toJS() as Record<string, any> | null;
+    return {
+      data: contents ?? {},
+      yamlDocument: doc,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // yaml errors carry pos: [line, column] (1-based line within the frontmatter text)
+    const pos = (err as { pos?: [number, number] }).pos;
+    const line = pos ? pos[0] + 1 : 1; // opening "---" occupies line 1, so frontmatter line N => file line N+1
+    diagnostics.push({
+      severity: 'error',
+      code: 'malformed-yaml',
+      message,
+      line,
+      path: filename,
+    });
+    return { data: {}, yamlDocument: null };
+  }
+}
+
+export function firstHeading(body: string): string | null {
+  const lines = body.split(/\r?\n/);
+  let inCodeBlock = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inCodeBlock = !inCodeBlock;
+      continue;
+    }
+    if (inCodeBlock) {
+      continue;
+    }
+    const match = trimmed.match(/^#{1,6}\s(.*)/);
+    if (match) {
+      return match[1].trim();
+    }
+  }
+  return null;
+}
+
+export function labelFromFilename(filename: string): string {
+  return filename.replace(/\.md$/i, '');
+}
