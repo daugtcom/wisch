@@ -723,13 +723,14 @@
 }
 
 /* Placeholders: daugt green chips; blank or unknown ones turn error red. */
-.cm-placeholder {
+/* CodeMirror's base theme defines .cm-placeholder with #888; scope to .code-editor to win. */
+.code-editor .cm-placeholder {
   border-radius: 3px;
   background: var(--field-soft);
   color: var(--field);
 }
 
-.cm-placeholder-problem {
+.code-editor .cm-placeholder-problem {
   background: var(--error-soft);
   color: var(--error);
   text-decoration: underline;
@@ -812,6 +813,10 @@
   min-height: 0;
   padding: 28px 32px 48px;
   overflow-y: auto;
+}
+
+.preview-desk:focus-visible {
+  outline-offset: -3px;
 }
 
 .pages {

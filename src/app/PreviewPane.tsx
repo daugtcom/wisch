@@ -31,7 +31,9 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick }
           <span className="preview-meta">{state.pages === 1 ? '1 page' : `${state.pages} pages`}</span>
         )}
       </div>
-      <div className="preview-desk">
+      {/* Scrollable desk, focusable so keyboard users can scroll the pages. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="preview-desk" tabIndex={0} role="region" aria-label="Preview pages">
         {state.status === 'starting' && (
           <div className="preview-starting">
             <div className="sheet-skeleton" aria-hidden="true">
