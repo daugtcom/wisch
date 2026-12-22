@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T00:45:22.868392+00:00",
+  "title": "Design System: Wisch",
+  "extensions": {
+    "colorMeta": {
+      "stamp-blue": {
+        "role": "primary",
+        "displayName": "Amtsstempel Blue",
+        "canonical": "#1f3d8c",
+        "tonalRamp": [
+          "oklch(15% 0.047 265)",
+          "oklch(25% 0.07 265)",
+          "oklch(35% 0.093 265)",
+          "oklch(45% 0.117 265)",
+          "oklch(58% 0.133 265)",
+          "oklch(72% 0.1 265)",
+          "oklch(85% 0.07 265)",
+          "oklch(95% 0.047 265)"
+        ]
+      },
+      "field-green": {
+        "role": "secondary",
+        "displayName": "daugt Field Green",
+        "canonical": "#3e6b45",
+        "tonalRamp": [
+          "oklch(15% 0.023 148)",
+          "oklch(25% 0.035 148)",
+          "oklch(35% 0.047 148)",
+          "oklch(45% 0.058 148)",
+          "oklch(58% 0.067 148)",
+          "oklch(72% 0.05 148)",
+          "oklch(85% 0.035 148)",
+          "oklch(95% 0.023 148)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "daugt Ink",
+        "canonical": "#263a2b",
+        "tonalRamp": [
+          "oklch(15% 0.01 150)",
+          "oklch(25% 0.015 150)",
+          "oklch(35% 0.02 150)",
+          "oklch(45% 0.025 150)",
+          "oklch(58% 0.028 150)",
+          "oklch(72% 0.021 150)",
+          "oklch(85% 0.015 150)",
+          "oklch(95% 0.01 150)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Morning Ground",
+        "canonical": "#f8f9f5",
+        "tonalRamp": [
+          "oklch(15% 0.003 120)",
+          "oklch(25% 0.005 120)",
+          "oklch(35% 0.007 120)",
+          "oklch(45% 0.008 120)",
+          "oklch(58% 0.009 120)",
+          "oklch(72% 0.007 120)",
+          "oklch(85% 0.005 120)",
+          "oklch(95% 0.003 120)"
+        ]
+      },
+      "pane": {
+        "role": "neutral",
+        "displayName": "Pane Wash",
+        "canonical": "#f1f4ed"
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Desk",
+        "canonical": "#e4e9df"
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Error Red",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "oklch(15% 0.053 27)",
+          "oklch(25% 0.08 27)",
+          "oklch(35% 0.107 27)",
+          "oklch(45% 0.133 27)",
+          "oklch(58% 0.152 27)",
+          "oklch(72% 0.115 27)",
+          "oklch(85% 0.08 27)",
+          "oklch(95% 0.053 27)"
+        ]
+      },
+      "warning": {
+        "role": "warning",
+        "displayName": "Warning Amber",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "oklch(15% 0.04 70)",
+          "oklch(25% 0.06 70)",
+          "oklch(35% 0.08 70)",
+          "oklch(45% 0.1 70)",
+          "oklch(58% 0.114 70)",
+          "oklch(72% 0.086 70)",
+          "oklch(85% 0.06 70)",
+          "oklch(95% 0.04 70)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Start screen headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles and notices."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Document title in the top bar; pane titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Controls, lists and running UI text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, tabs, field keys, file tree."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Status bar."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Editor, paste box and inline code only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "paper",
+        "value": "0 1px 2px rgb(38 58 43 / 0.12), 0 4px 14px rgb(38 58 43 / 0.08)",
+        "purpose": "PDF pages on the desk."
+      },
+      {
+        "name": "popup",
+        "value": "0 2px 4px rgb(38 58 43 / 0.08), 0 10px 28px rgb(38 58 43 / 0.14)",
+        "purpose": "Menus and the phone files sheet."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All state transitions (150-220ms)."
+      },
+      {
+        "name": "stamp-press",
+        "value": "280ms ease-out, scale 1.7 to 1, opacity 0 to 0.92, rotate -4deg",
+        "purpose": "The stamp appearing; skipped under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "One per view: Create document, Download PDF.",
+      "html": "<button class=\"ds-btn-primary\">Create document</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid #263a2b;border-radius:6px;background:#263a2b;color:#f8f9f5;font:600 13px/1 Manrope,system-ui,sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1)}.ds-btn-primary:hover{background:#3a4c3e}.ds-btn-primary:focus-visible{outline:2px solid #1f3d8c;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Other starts and utilities.",
+      "html": "<button class=\"ds-btn\">Try an example</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid #b9c4b3;border-radius:6px;background:#fff;color:#263a2b;font:600 13px/1 Manrope,system-ui,sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1)}.ds-btn:hover{background:#e8ede3}.ds-btn:focus-visible{outline:2px solid #1f3d8c;outline-offset:2px}"
+    },
+    {
+      "name": "Paste Box",
+      "kind": "input",
+      "description": "The start screen's primary input.",
+      "html": "<div class=\"ds-paste\"><label class=\"ds-paste-label\">Paste text</label><textarea class=\"ds-paste-input\" rows=\"4\" placeholder=\"# Offer for Orchard &amp; Co.\"></textarea><div class=\"ds-paste-foot\">Markdown works.</div></div>",
+      "css": ".ds-paste{border:1px solid #b9c4b3;border-radius:8px;background:#fff;color:#263a2b;font:14px Manrope,system-ui,sans-serif}.ds-paste:focus-within{border-color:#1f3d8c;box-shadow:0 0 0 3px #e3e8f5}.ds-paste-label{display:block;padding:14px 18px 0;font-weight:600}.ds-paste-input{display:block;width:100%;box-sizing:border-box;padding:8px 18px 14px;border:0;background:transparent;font:13.5px/1.65 ui-monospace,Menlo,monospace;outline:none;resize:vertical}.ds-paste-foot{padding:10px 18px;border-top:1px solid #d6ddd1;border-radius:0 0 7px 7px;background:#f1f4ed;color:#526253;font-size:13px}"
+    },
+    {
+      "name": "File Tree Row",
+      "kind": "nav",
+      "refersTo": "tree-row-current",
+      "description": "Files pane rows; the open document is selected.",
+      "html": "<a class=\"ds-tree-row\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"><path d=\"M4 1.75h5.25L12.5 5v9.25h-8.5z\"/><path d=\"M9 1.75V5.25h3.5\"/></svg>Offer.md</a><a class=\"ds-tree-row\" aria-current=\"page\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"><path d=\"M4 1.75h5.25L12.5 5v9.25h-8.5z\"/><path d=\"M9 1.75V5.25h3.5\"/></svg>Example letter.md</a>",
+      "css": ".ds-tree-row{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px 8px;border-radius:5px;color:#263a2b;font:13px Manrope,system-ui,sans-serif;text-decoration:none;background:#f1f4ed}.ds-tree-row svg{color:#627062}.ds-tree-row:hover{background:#e8ede3}.ds-tree-row[aria-current=page]{background:#dde6d7;font-weight:650}.ds-tree-row:focus-visible{outline:2px solid #1f3d8c;outline-offset:2px}"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "custom",
+      "refersTo": "statusbar",
+      "description": "Problems, save state, agent state.",
+      "html": "<div class=\"ds-status\"><span class=\"ds-count\"><i></i>2 problems</span><span>Saved</span><span class=\"ds-agent\">No agent connected</span></div>",
+      "css": ".ds-status{display:flex;align-items:center;gap:20px;height:32px;padding:0 14px;border-top:1px solid #d6ddd1;background:#f1f4ed;color:#526253;font:500 12px Manrope,system-ui,sans-serif}.ds-count{display:inline-flex;align-items:center;gap:6px;color:#b3261e;font-weight:650}.ds-count i{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-agent{margin-left:auto;color:#627062}"
+    },
+    {
+      "name": "Stamp",
+      "kind": "custom",
+      "refersTo": "stamp",
+      "description": "The passt mark: no problems.",
+      "html": "<span class=\"ds-stamp\">passt</span>",
+      "css": ".ds-stamp{display:inline-flex;padding:2px 7px 3px;border:1.5px solid currentColor;border-radius:3px;outline:1px solid currentColor;outline-offset:1.5px;color:#1f3d8c;font:800 13px/1 Manrope,system-ui,sans-serif;letter-spacing:.06em;transform:rotate(-4deg);opacity:.92;animation:ds-press 280ms cubic-bezier(0.16,1,0.3,1) both}@keyframes ds-press{from{opacity:0;transform:rotate(-4deg) scale(1.7)}55%{opacity:1}to{opacity:.92;transform:rotate(-4deg) scale(1)}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Desk",
+    "overview": "Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, hairline rules and a serif voice for anything with a title. The interface is quiet so the paper can be the brightest thing on screen. In both light and dark mode the PDF preview is real white paper on a tinted desk; nothing else in the app is pure white except raised controls in light mode.\n\nThe system is restrained: neutrals tinted from the world plus one accent, Amtsstempel blue, which belongs to the stamp, focus and agent edits. Colour beyond that carries meaning only: daugt green marks fields and placeholders, red marks errors, amber marks warnings. It must not feel like an IDE, a Word clone, a generic AI app, or a toy; clear text labels win over mystery icons.\n\nThe one signature is the \"passt\" stamp: a double-ruled, slightly rotated blue mark that is pressed once into the status bar when a document has no problems, and onto the page on export.",
+    "keyCharacteristics": [
+      "Literata for titles and empty states, Manrope for every control, system mono only in code.",
+      "Flat, tonal layering; shadows only on paper and popups.",
+      "One accent (stamp blue), used for focus, agent edits and the stamp, never decoration.",
+      "Light and dark follow the system setting; paper stays white.",
+      "Motion only for state changes, plus the stamp press."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Stamp blue means focus, agent edits or \"passt\". It never decorates, never fills a button and never marks a link.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paper Stays White Rule",
+        "body": "The preview paper is #ffffff in both modes; dark mode darkens the desk, never the page.",
+        "section": "colors"
+      },
+      {
+        "name": "The Meaning-Only Colour Rule",
+        "body": "Red appears only for errors, amber only for warnings, green only for fields and placeholders.",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Names, Sans Operates Rule",
+        "body": "Literata for headlines, document and pane titles, and empty-state sentences; Manrope for anything you click, type into or scan.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is Code Rule",
+        "body": "Monospace appears only where the user reads or writes source text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only Paper Floats Rule",
+        "body": "Panels, buttons and lists never cast shadows; pages and popups do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep stamp blue for focus, agent edits and the stamp.",
+      "Do set titles and empty states in Literata and every control in Manrope.",
+      "Do keep the PDF paper white on the tinted desk in both modes.",
+      "Do use text labels on actions (\"Download PDF\", \"New from template\"); icons accompany labels.",
+      "Do keep transitions at 150–220ms on the shared ease-out, for state changes only."
+    ],
+    "donts": [
+      "Don't add dark IDE chrome, tab strips or panels everywhere.",
+      "Don't add ribbons or formatting toolbars.",
+      "Don't use purple gradients, sparkles or glowing chat bubbles.",
+      "Don't use mascots, emoji or bouncy motion.",
+      "Don't load fonts or anything else from a remote host; fonts ship with the app."
+    ]
+  }
+}
