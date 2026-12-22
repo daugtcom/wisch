@@ -132,13 +132,13 @@ function WorkspaceMenu({ workspace, name }: { workspace: string; name: string })
   const navigate = useNavigate()
   const folders = readRecents().filter(item => item.kind === 'folder')
   if (workspace !== BROWSER_WORKSPACE && !folders.some(item => item.workspace === workspace)) {
-    folders.unshift({ kind: 'folder', workspace, workspaceName: name, openedAt: Date.now() })
+    folders.unshift({ kind: 'folder', workspace, workspaceName: name, openedAt: 0 })
   }
 
   async function openFolder() {
     const picked = await pickFolder()
     if (!picked) return
-    remember({ kind: 'folder', workspace: picked.id, workspaceName: picked.name, openedAt: Date.now() })
+    remember({ kind: 'folder', workspace: picked.id, workspaceName: picked.name, openedAt: 0 })
     await navigate({ to: '/edit', search: { ws: picked.id } })
   }
 
