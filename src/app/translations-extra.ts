@@ -1670,3 +1670,15 @@ Object.assign(translationsIt, {
   "Updated AGENTS.md to the current Wisch format guide.": "AGENTS.md è stato aggiornato con la guida attuale al formato Wisch.",
   "This is the best setup for coding agents: the plain Markdown files live on disk, so the assistant can read the whole workspace directly and has the full context. Set up for agents writes an AGENTS.md with the Wisch format guide and tells the assistant to inspect profiles, templates, layouts, themes and wisch.json directly, so the file stays valid as the workspace changes. Opening local folders uses the File System Access API, which currently works only in Chromium browsers such as Chrome and Edge.": "È la configurazione migliore per gli agenti di programmazione: i file Markdown sono sul disco, quindi l’assistente può leggere direttamente l’intera area di lavoro con il contesto completo. Configura per gli agenti scrive un AGENTS.md con la guida al formato Wisch e chiede all’assistente di ispezionare direttamente profili, modelli, impaginazioni, temi e wisch.json, così il file resta valido quando l’area di lavoro cambia. L’apertura delle cartelle locali usa la File System Access API, disponibile attualmente solo nei browser Chromium come Chrome ed Edge.",
 })
+
+Object.assign(translationsFr, {
+  "Show system files": "Afficher les fichiers système",
+})
+
+Object.assign(translationsEs, {
+  "Show system files": "Mostrar archivos del sistema",
+})
+
+Object.assign(translationsIt, {
+  "Show system files": "Mostra i file di sistema",
+})

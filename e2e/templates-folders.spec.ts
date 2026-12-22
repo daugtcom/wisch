@@ -82,7 +82,7 @@ test('folders can be created, renamed, filled by moving a document, and deleted'
   await expect(page.getByText('No files yet. Start a new document with the + button.')).toBeVisible()
 })
 
-test('documents can be dragged into folders and back, and brand files stay out of the Files tree', async ({ page }) => {
+test('documents can be dragged into folders and back, and system files stay out of the Files tree', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
@@ -92,6 +92,8 @@ test('documents can be dragged into folders and back, and brand files stay out o
       'themes/wood/theme.json': '{\n  "name": "Wood"\n}\n',
       'layouts/house.typ': '#include "body.typ"\n',
       'templates/letter.md': '---\ntitle: Letter\n---\nHello\n',
+      'wisch.json': '{\n  "layout": "letter"\n}\n',
+      'AGENTS.md': '# Wisch format guide\n',
     })) {
       const parts = path.split('/')
       let folder = workspace
@@ -104,29 +106,35 @@ test('documents can be dragged into folders and back, and brand files stay out o
   })
   await createDocument(page)
   await expect(page.getByRole('link', { name: 'letter.md' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'acme.json' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'house.typ' })).toHaveCount(0)
+  for (const name of ['acme.json', 'house.typ', 'AGENTS.md']) {
+    await expect(page.getByRole('link', { name })).toHaveCount(0)
+  }
+  await expect(page.getByText('wisch.json', { exact: true })).toHaveCount(0)
   await page.locator('.workspace-trigger').click()
   await expect(page.getByRole('menuitem', { name: 'Settings…', exact: true })).toBeVisible()
-  const showBrand = page.getByRole('menuitemcheckbox', { name: 'Show profiles, themes and layouts' })
-  await expect(showBrand).not.toBeChecked()
+  const showSystem = page.getByRole('menuitemcheckbox', { name: 'Show system files' })
+  await expect(showSystem).not.toBeChecked()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem', { name: 'Settings…', exact: true })).toBeHidden()
   await expect(page.locator('.files-settings').getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
 
-  // The workspace menu can reveal brand files when someone wants to inspect them as plain files.
+  // The workspace menu can reveal system files when someone wants to inspect them as plain files.
   await page.locator('.workspace-trigger').click()
-  await showBrand.click()
+  await showSystem.click()
   await expect(page.getByRole('link', { name: 'acme.json' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'wood', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'house.typ' })).toBeVisible()
+  await expect(page.getByText('wisch.json', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'AGENTS.md' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Show profiles, themes and layouts' })).toBeHidden()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Show system files' })).toBeHidden()
   await page.locator('.workspace-trigger').click()
-  await page.getByRole('menuitemcheckbox', { name: 'Show profiles, themes and layouts' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Show system files' }).click()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('link', { name: 'acme.json' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'house.typ' })).toHaveCount(0)
+  for (const name of ['acme.json', 'house.typ', 'AGENTS.md']) {
+    await expect(page.getByRole('link', { name })).toHaveCount(0)
+  }
+  await expect(page.getByText('wisch.json', { exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: 'New folder…', exact: true }).click()

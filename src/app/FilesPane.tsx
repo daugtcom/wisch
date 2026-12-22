@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Menu } from '@base-ui/react/menu'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { agentsMdContent, writeAgentsMd } from '../core/agents'
+import { AGENTS_MD_PATH, agentsMdContent, writeAgentsMd } from '../core/agents'
 import { renameDocumentHistory } from '../core/history'
 import { moveDocument } from '../core/move'
 import type { StorageProvider } from '../core/storage'
@@ -30,10 +30,14 @@ import { useT } from './preferences'
 import { BROWSER_WORKSPACE, canOpenFolders, pickFolder } from './workspaces'
 
 const RESERVED_FOLDERS = new Set(['profiles', 'themes', 'layouts', 'templates'])
-const SHOW_BRAND_KEY = 'wisch:show-brand-files-v2'
+const SHOW_SYSTEM_KEY = 'wisch:show-system-files'
 
-function readShowBrand() {
-  try { return window.localStorage.getItem(SHOW_BRAND_KEY) === 'true' } catch { return false }
+function readShowSystem() {
+  try { return window.localStorage.getItem(SHOW_SYSTEM_KEY) === 'true' } catch { return false }
+}
+
+function isSystemFile(file: WorkspaceFile) {
+  return file.kind === 'profile' || file.kind === 'theme' || file.kind === 'layout' || file.kind === 'workspace-settings' || file.path === AGENTS_MD_PATH
 }
 interface FileDrag {
   dragging?: string
@@ -105,13 +109,13 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
   const [dragPath, setDragPath] = useState<string>()
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [dragError, setDragError] = useState<string>()
-  const [showBrandFiles, setShowBrandFiles] = useState(readShowBrand)
-  const visibleFiles = useMemo(() => showBrandFiles ? files : files.filter(file => file.kind !== 'profile' && file.kind !== 'theme' && file.kind !== 'layout'), [files, showBrandFiles])
-  const visibleDirectories = useMemo(() => showBrandFiles ? directories : directories.filter(directory => !['profiles', 'themes', 'layouts'].includes(directory.split('/')[0])), [directories, showBrandFiles])
+  const [showSystemFiles, setShowSystemFiles] = useState(readShowSystem)
+  const visibleFiles = useMemo(() => showSystemFiles ? files : files.filter(file => !isSystemFile(file)), [files, showSystemFiles])
+  const visibleDirectories = useMemo(() => showSystemFiles ? directories : directories.filter(directory => !['profiles', 'themes', 'layouts'].includes(directory.split('/')[0])), [directories, showSystemFiles])
 
   useEffect(() => {
-    try { window.localStorage.setItem(SHOW_BRAND_KEY, String(showBrandFiles)) } catch { /* per-tab setting */ }
-  }, [showBrandFiles])
+    try { window.localStorage.setItem(SHOW_SYSTEM_KEY, String(showSystemFiles)) } catch { /* per-tab setting */ }
+  }, [showSystemFiles])
   const tree = useMemo(() => buildTree(visibleFiles, visibleDirectories), [visibleFiles, visibleDirectories])
   const empty = !visibleFiles.some(file => file.kind !== 'ignored') && visibleDirectories.length === 0
   const [agentsOpen, setAgentsOpen] = useState(false)
@@ -258,8 +262,8 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
           <WorkspaceMenu
             workspace={workspace}
             name={workspaceName}
-            showBrandFiles={showBrandFiles}
-            onShowBrandFilesChange={setShowBrandFiles}
+            showSystemFiles={showSystemFiles}
+            onShowSystemFilesChange={setShowSystemFiles}
             onSetUpForAgents={() => void setUpForAgents()}
           />
           <Menu.Root>
@@ -476,11 +480,11 @@ function kindLabel(file: WorkspaceFile, t: ReturnType<typeof useT>) {
 }
 
 /** Switches between this browser's workspace and folders opened before. */
-function WorkspaceMenu({ workspace, name, showBrandFiles, onShowBrandFilesChange, onSetUpForAgents }: {
+function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChange, onSetUpForAgents }: {
   workspace: string
   name: string
-  showBrandFiles: boolean
-  onShowBrandFilesChange: (show: boolean) => void
+  showSystemFiles: boolean
+  onShowSystemFilesChange: (show: boolean) => void
   onSetUpForAgents: () => void
 }) {
   const t = useT()
@@ -539,11 +543,11 @@ function WorkspaceMenu({ workspace, name, showBrandFiles, onShowBrandFilesChange
             <Menu.Separator className="menu-separator" />
             <Menu.CheckboxItem
               className="menu-item menu-check-item"
-              checked={showBrandFiles}
-              onCheckedChange={checked => onShowBrandFilesChange(checked)}
+              checked={showSystemFiles}
+              onCheckedChange={checked => onShowSystemFilesChange(checked)}
             >
               <Menu.CheckboxItemIndicator className="menu-check" keepMounted><CheckIcon /></Menu.CheckboxItemIndicator>
-              {t('Show profiles, themes and layouts', 'Profile, Designs und Layouts anzeigen')}
+              {t('Show system files', 'Systemdateien anzeigen')}
             </Menu.CheckboxItem>
           </Menu.Popup>
         </Menu.Positioner>
