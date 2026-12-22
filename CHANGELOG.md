@@ -19,7 +19,7 @@ All notable changes to Wisch are documented here. The format follows Keep a Chan
 - Browser workspace in private storage, local folder workspaces in Chrome and Edge, and an in-memory fallback for private windows.
 - Resizable editor and settings panes with remembered sizes.
 - Keyboard shortcuts with a live searchable reference (open with `?` or `Mod+/`); `Mod+,` opens Settings and `Mod+Alt+,` opens Preferences.
-- Documents can be dragged between folders and back to the workspace root in the Files sidebar; templates stay visible there while profiles, themes and layouts live only in Settings.
+- Documents can be dragged between folders and back to the workspace root in the Files sidebar. Templates stay visible there; profiles, themes and layouts are hidden by default and can be shown from the workspace menu, with their real editing in Settings.
 - Fullscreen preview, zoom controls and opening the rendered PDF in a new tab.
 - Interface languages: English, German, French, Spanish and Italian.
 - Separate document language with built-in locales and user-added BCP 47 tags.

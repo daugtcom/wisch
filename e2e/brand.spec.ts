@@ -375,7 +375,7 @@ test('old /brand links open the same section of Settings', async ({ page }) => {
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Brand')
 })
 
-test('profile, theme and layout files stay out of the Files tree and live in Settings', async ({ page }) => {
+test('profile, theme and layout files are hidden from Files by default and managed in Settings', async ({ page }) => {
   await seedWorkspace(page, { 'profiles/acme.json': '{"name":"Acme"}', 'themes/wood/theme.json': '{"name":"Wood"}', 'layouts/house.typ': '#include "body.typ"\n' })
   await page.goto('/edit?ws=browser')
   await expect(page.getByRole('link', { name: 'acme.json' })).toHaveCount(0)

@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Menu } from '@base-ui/react/menu'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { agentsMdContent, writeAgentsMd } from '../core/agents'
 import { renameDocumentHistory } from '../core/history'
 import { moveDocument } from '../core/move'
@@ -30,6 +30,11 @@ import { useT } from './preferences'
 import { BROWSER_WORKSPACE, canOpenFolders, pickFolder } from './workspaces'
 
 const RESERVED_FOLDERS = new Set(['profiles', 'themes', 'layouts', 'templates'])
+const SHOW_BRAND_KEY = 'wisch:show-brand-files-v2'
+
+function readShowBrand() {
+  try { return window.localStorage.getItem(SHOW_BRAND_KEY) === 'true' } catch { return false }
+}
 interface FileDrag {
   dragging?: string
   target: string | null
@@ -100,9 +105,13 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
   const [dragPath, setDragPath] = useState<string>()
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [dragError, setDragError] = useState<string>()
-  // Profiles, themes and layouts are managed in Settings; Files keeps documents, templates and other files.
-  const visibleFiles = useMemo(() => files.filter(file => file.kind !== 'profile' && file.kind !== 'theme' && file.kind !== 'layout'), [files])
-  const visibleDirectories = useMemo(() => directories.filter(directory => !['profiles', 'themes', 'layouts'].includes(directory.split('/')[0])), [directories])
+  const [showBrandFiles, setShowBrandFiles] = useState(readShowBrand)
+  const visibleFiles = useMemo(() => showBrandFiles ? files : files.filter(file => file.kind !== 'profile' && file.kind !== 'theme' && file.kind !== 'layout'), [files, showBrandFiles])
+  const visibleDirectories = useMemo(() => showBrandFiles ? directories : directories.filter(directory => !['profiles', 'themes', 'layouts'].includes(directory.split('/')[0])), [directories, showBrandFiles])
+
+  useEffect(() => {
+    try { window.localStorage.setItem(SHOW_BRAND_KEY, String(showBrandFiles)) } catch { /* per-tab setting */ }
+  }, [showBrandFiles])
   const tree = useMemo(() => buildTree(visibleFiles, visibleDirectories), [visibleFiles, visibleDirectories])
   const empty = !visibleFiles.some(file => file.kind !== 'ignored') && visibleDirectories.length === 0
   const [agentsOpen, setAgentsOpen] = useState(false)
@@ -246,6 +255,8 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
           <WorkspaceMenu
             workspace={workspace}
             name={workspaceName}
+            showBrandFiles={showBrandFiles}
+            onShowBrandFilesChange={setShowBrandFiles}
             onSetUpForAgents={() => void setUpForAgents()}
           />
           <Menu.Root>
@@ -462,9 +473,11 @@ function kindLabel(file: WorkspaceFile, t: ReturnType<typeof useT>) {
 }
 
 /** Switches between this browser's workspace and folders opened before. */
-function WorkspaceMenu({ workspace, name, onSetUpForAgents }: {
+function WorkspaceMenu({ workspace, name, showBrandFiles, onShowBrandFilesChange, onSetUpForAgents }: {
   workspace: string
   name: string
+  showBrandFiles: boolean
+  onShowBrandFilesChange: (show: boolean) => void
   onSetUpForAgents: () => void
 }) {
   const t = useT()
@@ -519,6 +532,15 @@ function WorkspaceMenu({ workspace, name, onSetUpForAgents }: {
             {workspace !== BROWSER_WORKSPACE && (
               <Menu.Item className="menu-item" data-inset="" onClick={onSetUpForAgents}>{t('Set up for agents', 'Für Agenten einrichten')}</Menu.Item>
             )}
+            <Menu.Separator className="menu-separator" />
+            <Menu.CheckboxItem
+              className="menu-item menu-check-item"
+              checked={showBrandFiles}
+              onCheckedChange={checked => onShowBrandFilesChange(checked)}
+            >
+              <Menu.CheckboxItemIndicator className="menu-check" keepMounted><CheckIcon /></Menu.CheckboxItemIndicator>
+              {t('Show profiles, themes and layouts', 'Profile, Designs und Layouts anzeigen')}
+            </Menu.CheckboxItem>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
