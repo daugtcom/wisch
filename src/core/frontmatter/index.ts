@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
-import type { ParsedDocument, Settings, Diagnostic } from './types';
-import { parseDocument as parseYamlDocument, Document } from 'yaml';
+import type { ParsedDocument, Diagnostic } from './types';
+import { Document } from 'yaml';
 import { locateFrontmatter } from './parse';
 import { parseFrontmatterYaml } from './parse';
 import { firstHeading } from './parse';

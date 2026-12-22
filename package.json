@@ -2,7 +2,7 @@
   "name": "wisch",
   "private": true,
   "version": "0.1.0",
-  "description": "Plain text. Proper paperwork. — Wisch document editor foundation.",
+  "description": "Plain text. Proper paperwork. \u2014 Wisch document editor foundation.",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -11,11 +11,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browsers": "ALL_BROWSERS=1 vitest run --project browser",
     "pretest:e2e": "npm run build",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:all": "ALL_BROWSERS=1 playwright test",
+    "pretest:e2e:all": "npm run build",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
     "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
@@ -43,6 +48,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/browser-playwright": "^5.1.2",
+    "oxlint": "^1.98.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

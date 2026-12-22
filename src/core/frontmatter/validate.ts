@@ -58,7 +58,7 @@ export function validateReservedFields(
         } else {
           settings.locale = data.locale;
         }
-      } catch (e) {
+      } catch {
         addDiag(diagnostics, 'invalid-locale', `locale "${data.locale}" is not a valid BCP 47 tag`, filename);
       }
     }

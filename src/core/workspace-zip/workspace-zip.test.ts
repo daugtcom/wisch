@@ -35,11 +35,6 @@ function assertSuccess(result: WorkspaceZipImportResult): Extract<WorkspaceZipIm
   return result
 }
 
-/** Assert a storage result is ok, or throw. */
-function assertOk<T>(result: import('../storage/provider').StorageResult<T>): T {
-  if (!result.ok) throw new Error(`storage error: ${result.error.code}`)
-  return result.value
-}
 
 describe('exportWorkspaceZip / importWorkspaceZip round-trip', () => {
   it('round-trips a workspace with nested folders, binary files and .wisch/ files', async () => {
