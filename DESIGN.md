@@ -66,12 +66,31 @@ typography:
     fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 500
+  wordmark:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "1.25rem"
+    fontWeight: 560
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+  display-phone:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "2rem"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  pane-title:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "0.9375rem"
+    fontWeight: 560
+    letterSpacing: "-0.01em"
   code:
     fontFamily: "ui-monospace, SF Mono, Menlo, Consolas, monospace"
     fontSize: "0.84375rem"
     lineHeight: 1.7
 rounded:
+  xs: "3px"
   sm: "4px"
+  row: "5px"
   md: "6px"
   lg: "8px"
 spacing:
@@ -100,7 +119,7 @@ components:
   tree-row-current:
     backgroundColor: "{colors.selected}"
     textColor: "{colors.ink}"
-    rounded: "5px"
+    rounded: "{rounded.row}"
     padding: "4px 8px"
   menu:
     backgroundColor: "{colors.raised}"
@@ -113,7 +132,7 @@ components:
     height: "32px"
   stamp:
     textColor: "{colors.stamp-blue}"
-    rounded: "3px"
+    rounded: "{rounded.xs}"
     padding: "2px 7px 3px"
 ---
 
@@ -175,7 +194,8 @@ Green-tinted neutrals from daugt.com, one office-stamp blue, and semantic red an
 ### Hierarchy
 - **Display** (500, 2.75rem; 2rem on phones; 1.1): the start screen headline only.
 - **Headline** (500, 1.5rem, 1.2): section titles such as "Recent", and notices.
-- **Title** (500, 1.0625rem): the document title in the top bar; pane titles such as "Fields" at 0.9375rem.
+- **Title** (500, 1.0625rem): the document title in the top bar; pane titles such as "Fields" at 0.9375rem (560).
+- **Wordmark** (560, 1.25rem; 1.5rem on the start screen): "Wisch" in Literata, top left on every screen.
 - **Body** (400, 0.875rem, 1.5): controls and lists; the start screen lead runs at 1rem/1.7 with a 34rem measure.
 - **Label** (600, 0.8125rem): buttons, tabs, field keys, file tree.
 - **Status** (500, 0.75rem): the status bar.
@@ -206,7 +226,7 @@ Flat by default, with tonal layering (ground, pane, raised). Shadows exist only 
 
 ## Shapes
 
-Gently rounded: 6px for buttons and list rows, 8px for the paste box and menus, 4px for menu items, 3px for the stamp. Borders are 1px hairlines; the only heavier line is the stamp's 1.5px rule with a 1px outer rule.
+Gently rounded: 6px for buttons and recent rows, 5px for file tree rows, 8px for the paste box and menus, 4px for menu items, 3px for the stamp and inline code chips. Borders are 1px hairlines; the only heavier line is the stamp's 1.5px rule with a 1px outer rule.
 
 ## Components
 
