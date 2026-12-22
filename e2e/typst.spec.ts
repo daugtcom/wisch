@@ -9,6 +9,10 @@ import {
   type Theme,
 } from '../src/core/theme'
 
+// These tests count and block requests with routes, which cannot see requests a
+// service worker answers from its cache in every browser.
+test.use({ serviceWorkers: 'block' })
+
 async function pageTexts(path: string) {
   const task = getDocument({ data: new Uint8Array(await readFile(path)) })
   const pdf = await task.promise
