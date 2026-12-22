@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
+import { readText } from '../storage/provider'
 import { listEntries, recordEntry } from './index'
+import { compareEntries } from './compare'
 import { restoreEntry, restoreField, restoreTextChanges } from './restore'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'
@@ -12,15 +14,23 @@ async function record(workspace: MemoryWorkspace, source: string): Promise<any> 
   return result.value
 }
 
+async function current(workspace: MemoryWorkspace): Promise<string> {
+  const result = await readText(workspace.open(), DOC)
+  if (!result.ok) throw new Error('readText failed')
+  return result.value.text
+}
+
 describe('restoreEntry', () => {
   it('restores whole document and creates a new named entry', async () => {
     const workspace = new MemoryWorkspace()
     const source = '# Title\nHello world\nHello again'
     const entry = await record(workspace, source)
+    await workspace.open().write(DOC, new TextEncoder().encode('# Title\nChanged'))
     const result = await restoreEntry(workspace.open(), DOC, entry.id, {})
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.value.source).toBe(source)
+    expect(await current(workspace)).toBe(source)
 
     const list = await listEntries(workspace.open(), DOC)
     if (!list.ok) throw new Error('listEntries failed')
@@ -47,56 +57,110 @@ describe('restoreEntry', () => {
 })
 
 describe('restoreField', () => {
-  it('restores scalar field value', async () => {
+  it('restores scalar field value and keeps comments and body bytes', async () => {
     const workspace = new MemoryWorkspace()
-    const source = '---\\ntitle: T\\nterm_months: 12\\n---\\n# Title\\n'
+    const source = '---\n# a comment\ntitle: T\nterm_months: 12\n---\n# Title\n'
     const entry = await record(workspace, source)
-    await workspace.open().write(DOC, new TextEncoder().encode('---\\ntitle: T\\nterm_months: 24\\n---\\n# Title\\n'))
+    await workspace.open().write(DOC, new TextEncoder().encode('---\n# a comment\ntitle: T\nterm_months: 24\n---\n# Title\n'))
     const result = await restoreField(workspace.open(), DOC, entry.id, 'term_months', {})
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.value.source).toContain('term_months: 24')
+    expect(result.value.source).toBe(source)
+    expect(await current(workspace)).toBe(source)
+    const list = await listEntries(workspace.open(), DOC)
+    if (!list.ok) throw new Error('listEntries failed')
+    expect(list.value[0]).toMatchObject({ kind: 'named' })
+    expect(list.value[0].name).toMatch(/^Restored from /)
+  })
+
+  it('restores nested field value', async () => {
+    const workspace = new MemoryWorkspace()
+    const source = '---\nrecipient:\n  name: Stadt Wien\n---\nBody\n'
+    const entry = await record(workspace, source)
+    await workspace.open().write(DOC, new TextEncoder().encode('---\nrecipient:\n  name: Someone Else\n---\nBody\n'))
+    const result = await restoreField(workspace.open(), DOC, entry.id, 'recipient.name', {})
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toContain('name: Stadt Wien')
+    expect(result.value.source).toContain('Body')
+  })
+
+  it('restores an array item field', async () => {
+    const workspace = new MemoryWorkspace()
+    const source = '---\nitems:\n  - description: Design\n    quantity: 1\n  - description: Build\n    quantity: 2\n---\nBody\n'
+    const entry = await record(workspace, source)
+    await workspace.open().write(DOC, new TextEncoder().encode('---\nitems:\n  - description: Design\n    quantity: 5\n  - description: Build\n    quantity: 2\n---\nBody\n'))
+    const result = await restoreField(workspace.open(), DOC, entry.id, 'items.0.quantity', {})
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toContain('quantity: 1')
+    expect(result.value.source).toContain('quantity: 2')
+    expect(result.value.source).toContain('Body')
   })
 
   it('removes field when absent in entry', async () => {
     const workspace = new MemoryWorkspace()
-    const source = '---\\ntitle: T\\nfoo: 12\\n---\\n# Title\\n'
+    const source = '---\ntitle: T\n---\n# Title\n'
     const entry = await record(workspace, source)
-    await workspace.open().write(DOC, new TextEncoder().encode('---\\ntitle: T\\nterm_months: 24\\n---\\n# Title\\n'))
+    await workspace.open().write(DOC, new TextEncoder().encode('---\ntitle: T\nfoo: 12\n---\n# Title\n'))
     const result = await restoreField(workspace.open(), DOC, entry.id, 'foo', {})
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.value.source).not.toContain('foo: 12')
-  })
-
-  it('preserves comments and other bytes unchanged', async () => {
-    const workspace = new MemoryWorkspace()
-    const source = '---\\n# a comment\\ntitle: T\\nterm_months: 12\\n---\\n# Title\\n'
-    const entry = await record(workspace, source)
-    await workspace.open().write(DOC, new TextEncoder().encode('---\\n# a comment\\ntitle: T\\nterm_months: 24\\n---\\n# Title\\n'))
-    const result = await restoreField(workspace.open(), DOC, entry.id, 'term_months', {})
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.value.source).toContain('# a comment')
-    expect(result.value.source).toContain('term_months: 24')
+    expect(result.value.source).toContain('title: T')
   })
 })
 
 describe('restoreTextChanges', () => {
-  it('restores one selected change', async () => {
+  const SOURCE = '---\ntitle: T\n---\n# Title\n\nHello world\n'
+
+  it('restores only the selected change and keeps unselected ones', async () => {
     const workspace = new MemoryWorkspace()
-    const source = '---\\ntitle: T\\n---\\n# Title\\n\\nHello world\\n'
-    const entry = await record(workspace, source)
-    await workspace.open().write(DOC, new TextEncoder().encode('---\\ntitle: T\\n---\\n# Title\\n\\nHello there world\\n'))
-    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [1], {})
+    const entry = await record(workspace, SOURCE)
+    const changed = '---\ntitle: T\n---\n# Title\n\nHello there world\n'
+    await workspace.open().write(DOC, new TextEncoder().encode(changed))
+
+    const diff = await compareEntries(workspace.open(), DOC, entry.id, 'current', changed)
+    const added = diff.text.findIndex(change => change.kind === 'added')
+    expect(added).toBeGreaterThanOrEqual(0)
+
+    // Restoring the added word removes it, back to the entry's sentence.
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [added], {})
     expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toBe(SOURCE)
+    expect(await current(workspace)).toBe(SOURCE)
   })
 
-  it('restores no-op (no changes selected)', async () => {
+  it('keeps changes that were not selected', async () => {
     const workspace = new MemoryWorkspace()
-    const source = '---\\ntitle: T\\n---\\n# Title\\n\\nHello world\\n'
-    const entry = await record(workspace, source)
+    const entry = await record(workspace, SOURCE)
+    const changed = '---\ntitle: T\n---\n# Title\n\nHello there world\n'
+    await workspace.open().write(DOC, new TextEncoder().encode(changed))
     const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [], {})
     expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toBe(changed)
+  })
+
+  it('brings back a removed word when selected', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, '---\ntitle: T\n---\n\nHello big world\n')
+    await workspace.open().write(DOC, new TextEncoder().encode('---\ntitle: T\n---\n\nHello world\n'))
+    const diff = await compareEntries(workspace.open(), DOC, entry.id, 'current', '---\ntitle: T\n---\n\nHello world\n')
+    const removed = diff.text.findIndex(change => change.kind === 'removed')
+    expect(removed).toBeGreaterThanOrEqual(0)
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [removed], {})
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toBe('---\ntitle: T\n---\n\nHello big world\n')
+  })
+
+  it('rejects a stale version tag', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, SOURCE)
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [], { currentVersionTag: 'old-version' })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.code).toBe('stale')
   })
 })
