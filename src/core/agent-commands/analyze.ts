@@ -29,6 +29,10 @@ export function storageError(error: StorageError): AgentError {
       return { code: 'not-found', message: `File '${error.path}' was not found.`, path: error.path }
     case 'permission-lost':
       return { code: 'permission-lost', message: 'Workspace access was lost.' }
+    case 'target-exists':
+      return { code: 'target-exists', message: `A file already exists at '${error.path}'.`, path: error.path }
+    case 'missing-template':
+      return { code: 'not-found', message: `Template '${error.path}' was not found.`, path: error.path }
   }
 }
 
