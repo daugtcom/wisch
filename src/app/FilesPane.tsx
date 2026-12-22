@@ -519,6 +519,7 @@ function WorkspaceMenu({ workspace, name, showBrandFiles, onShowBrandFilesChange
                 </Menu.RadioItem>
               ))}
             </Menu.RadioGroup>
+            <Menu.Separator className="menu-separator" />
             <Menu.Item
               className="menu-item"
               data-inset=""
