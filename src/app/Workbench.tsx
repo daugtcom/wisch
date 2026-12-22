@@ -2,8 +2,9 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import type { StorageProvider } from '../core/storage'
-import type { WorkspaceFile } from '../core/workspace'
+import { parseLayoutFields, type LayoutField } from '../core/layouts'
+import { readText, type StorageProvider } from '../core/storage'
+import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
 import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
@@ -52,7 +53,7 @@ function useDebouncedValue<T>(value: T | undefined, delay: number): T | undefine
 export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   const workspace = useWorkspace(ws)
   if (workspace.status === 'ready') {
-    return <Ready workspace={ws} name={workspace.name} provider={workspace.provider} files={workspace.files} doc={doc} />
+    return <Ready workspace={ws} name={workspace.name} provider={workspace.provider} files={workspace.files} index={workspace.index} doc={doc} />
   }
   return (
     <Frame>
@@ -97,11 +98,12 @@ function Frame({ title, actions, children }: { title?: string; actions?: ReactNo
   )
 }
 
-function Ready({ workspace, name, provider, files, doc }: {
+function Ready({ workspace, name, provider, files, index, doc }: {
   workspace: string
   name: string
   provider: StorageProvider
   files: readonly WorkspaceFile[]
+  index: WorkspaceIndex
   doc?: string
 }) {
   const navigate = useNavigate()
@@ -162,6 +164,7 @@ function Ready({ workspace, name, provider, files, doc }: {
       workspaceName={name}
       provider={provider}
       files={files}
+      index={index}
       path={doc}
       phone={phone}
       filesPane={filesPane}
@@ -170,11 +173,12 @@ function Ready({ workspace, name, provider, files, doc }: {
   )
 }
 
-function Document({ workspace, workspaceName, provider, files, path, phone, filesPane, filesButton }: {
+function Document({ workspace, workspaceName, provider, files, index, path, phone, filesPane, filesButton }: {
   workspace: string
   workspaceName: string
   provider: StorageProvider
   files: readonly WorkspaceFile[]
+  index: WorkspaceIndex
   path: string
   phone: boolean
   filesPane: ReactNode
@@ -192,6 +196,42 @@ function Document({ workspace, workspaceName, provider, files, path, phone, file
     [analysisText, path],
   )
   const { container, state: preview } = usePreview(analyzed?.typst)
+
+  // The form comes from the layout's field declaration when that layout is a
+  // file in the workspace. Built-in layouts have no declaration yet.
+  const layoutId = typeof analyzed?.fields.layout === 'string'
+    ? analyzed.fields.layout
+    : index.settings?.layout ?? 'plain'
+  const resolvedLayout = index.resolve('layout', layoutId)
+  const layoutPath = 'severity' in resolvedLayout ? undefined : resolvedLayout.path
+  const [layoutFields, setLayoutFields] = useState<Record<string, LayoutField>>({})
+  const [layoutErrors, setLayoutErrors] = useState<readonly string[]>([])
+  useEffect(() => {
+    if (!layoutPath) {
+      setLayoutFields({})
+      setLayoutErrors([])
+      return
+    }
+    let cancelled = false
+    const load = async () => {
+      const result = await readText(provider, layoutPath)
+      if (cancelled) return
+      if (!result.ok) {
+        setLayoutFields({})
+        setLayoutErrors([])
+        return
+      }
+      const parsed = parseLayoutFields(result.value.text)
+      setLayoutFields(parsed.declaration.fields)
+      setLayoutErrors(parsed.diagnostics.map(diagnostic => diagnostic.message))
+    }
+    void load()
+    const stop = index.onChange(() => { void load() })
+    return () => {
+      cancelled = true
+      stop()
+    }
+  }, [index, provider, layoutPath])
   const [tab, setTab] = useState('edit')
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
@@ -258,7 +298,16 @@ function Document({ workspace, workspaceName, provider, files, path, phone, file
       onChange={edit}
     />
   )
-  const fields = <Fields fields={analyzed?.fields ?? {}} />
+  const fields = (
+    <Fields
+      source={text ?? ''}
+      filename={path}
+      declared={layoutFields}
+      layoutErrors={layoutErrors}
+      files={files}
+      onChange={edit}
+    />
+  )
   const pages = <Preview container={container} state={preview} />
 
   return (

@@ -6,6 +6,56 @@ test.skip(!process.env.SCREENSHOTS, 'Set SCREENSHOTS=1 to capture review screens
 
 const out = '.impeccable/review'
 
+const fieldsLayout = `// ---
+// fields:
+//   title: { type: string, required: true, label: Title, help: Used in files and the top bar. }
+//   recipient.name: { type: string, required: true, label: Name }
+//   due: { type: date, required: true, label: Due date }
+//   express: { type: boolean, default: false, label: Express }
+//   items:
+//     type: list
+//     required: true
+//     of:
+//       description: { type: string, required: true }
+//       quantity: { type: number, required: true }
+//   intro: { type: text, label: Intro, help: Shown below the heading. }
+// ---
+#set page(margin: 20mm)
+`
+
+const fieldsSample = `---
+title: Offer for Orchard & Co.
+layout: invoice
+theme: modern
+recipient:
+  name: ""
+due: ""
+items:
+  - description: Website relaunch
+    quantity: 1
+express: false
+priority: 3
+---
+
+# Offer for Orchard & Co.
+
+Dear Ms Berger,
+
+thank you for the conversation last week. Here is our offer for relaunching the Orchard & Co. website.
+
+## Price
+
+| Item | Amount |
+|---|--:|
+| Design | EUR 4,000 |
+| Build | EUR 6,400 |
+| **Total** | **EUR 10,400** |
+
+Kind regards,
+
+Sam Novak
+`
+
 const editorSample = `---
 title: Offer for Orchard & Co.
 recipient:
@@ -97,6 +147,27 @@ for (const width of [1440, 390]) {
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(200)
       await page.screenshot({ path: name('editor') })
+
+      // Fields form with declared fields, pickers, a required hint and a list.
+      await page.evaluate(async layout => {
+        const root = await navigator.storage.getDirectory()
+        const workspaces = await root.getDirectoryHandle('workspaces', { create: true })
+        const workspace = await workspaces.getDirectoryHandle('default', { create: true })
+        const layouts = await workspace.getDirectoryHandle('layouts', { create: true })
+        const file = await layouts.getFileHandle('invoice.typ', { create: true })
+        const writable = await file.createWritable()
+        await writable.write(layout)
+        await writable.close()
+      }, fieldsLayout)
+      await page.goto('/start')
+      await page.getByLabel('Paste text').fill(fieldsSample)
+      await page.getByRole('button', { name: 'Create document' }).click()
+      await expect(page).toHaveURL(/\/edit\?/)
+      if (phone) await page.getByRole('tab', { name: 'Fields' }).click()
+      await expect(page.getByText('Shown below the heading.')).toBeAttached()
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: name('fields') })
     })
   }
 }
