@@ -21,7 +21,7 @@ All notable changes to Wisch are documented here. The format follows Keep a Chan
 - Keyboard shortcuts with a live searchable reference (open with `?` or `Mod+/`); `Mod+,` opens Settings and `Mod+Alt+,` opens Preferences.
 - Documents can be dragged between folders and back to the workspace root in the Files sidebar. Templates stay visible there; profiles, themes and layouts are hidden by default and can be shown from the workspace menu, with their real editing in Settings.
 - Fullscreen preview, floating Document Picture-in-Picture preview where the browser supports it with full-bleed pages and a bottom control bar that reveals while the cursor is in the PiP window or when focused, zoom controls, fit-to-width and fit-to-height toggle, and opening the rendered PDF in a new tab.
-- Optional dark PDF preview in Preferences; exports stay unchanged.
+- Optional dark PDF preview in Preferences with neutral dark gray paper and light ink; exports stay unchanged.
 - Interface languages: English, German, French, Spanish and Italian.
 - Separate document language with built-in locales and user-added BCP 47 tags.
 - Preferences for appearance, language and local storage, including a request for persistent browser storage.
