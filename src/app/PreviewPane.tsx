@@ -139,8 +139,8 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
             {pipAvailable && (
               <button type="button" title={pipLabel} aria-label={pipLabel} aria-pressed={pipWindow !== null} onClick={() => void togglePip()}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5v7A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5z" />
-                  <path d="M7.5 7.5h4a.75.75 0 0 1 .75.75v2.5a.75.75 0 0 1-.75.75h-4a.75.75 0 0 1-.75-.75v-2.5a.75.75 0 0 1 .75-.75z" />
+                  <rect x="2" y="3" width="12" height="10" rx="1.5" />
+                  <rect x="7" y="7.5" width="5" height="3.5" rx="0.75" fill="currentColor" stroke="none" />
                 </svg>
               </button>
             )}
