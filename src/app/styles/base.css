@@ -5,6 +5,8 @@
 }
 
 html {
+  /* Wide top-bar rows are clipped instead of widening the phone's layout viewport. */
+  overflow-x: clip;
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font-ui);
@@ -19,6 +21,7 @@ html {
 
 body {
   margin: 0;
+  overflow-x: clip;
   font-size: var(--text-md);
   line-height: 1.5;
   caret-color: var(--focus);

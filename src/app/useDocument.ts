@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { recordEntry } from '../core/history'
+import { listEntries, recordEntry } from '../core/history'
 import { readText, type StorageProvider } from '../core/storage'
 import {
   clearRecoveryDraft,
@@ -41,6 +41,10 @@ interface Session {
   browserLocale: string
   index: () => Pick<WorkspaceIndex, 'resolve' | 'settings'> | undefined
   tracker?: DocumentTracker
+  /** The source the document opened with, kept for the `created` history entry. */
+  initialText: string
+  /** Whether the first save already checked for or recorded a `created` history entry. */
+  historyStarted: boolean
   text: string
   dirty: boolean
   closed: boolean
@@ -88,6 +92,31 @@ function dropDraft(session: Session): void {
 function clearNoticeTimer(session: Session): void {
   clearTimeout(session.noticeTimer)
   session.noticeTimer = undefined
+}
+
+/**
+ * On the first save of a document, records a `created` entry with its initial
+ * source unless history already has entries (for example from an agent's
+ * create_document). Failures stay silent: history never blocks saving.
+ */
+async function ensureCreatedHistory(session: Session): Promise<void> {
+  if (session.historyStarted) return
+  session.historyStarted = true
+  try {
+    const listed = await listEntries(session.provider, session.path)
+    if (!listed.ok) {
+      session.historyStarted = false
+      return
+    }
+    if (listed.value.length > 0) return
+    const recorded = await recordEntry(session.provider, session.path, session.initialText, {
+      kind: 'created',
+      now: new Date(),
+    })
+    if (!recorded.ok) session.historyStarted = false
+  } catch {
+    session.historyStarted = false
+  }
 }
 
 /** Autosaves the current source ~1s after typing stops, through the tracker. */
@@ -153,6 +182,7 @@ async function saveSession(session: Session): Promise<void> {
       session.saveState = 'saved'
       dropDraft(session)
       session.publish()
+      if (!session.closed && !session.gone) await ensureCreatedHistory(session)
       return
     }
 
@@ -168,6 +198,7 @@ async function saveSession(session: Session): Promise<void> {
       dropDraft(session)
     }
     session.publish()
+    if (!session.closed && !session.gone) await ensureCreatedHistory(session)
   })()
 
   session.saving = operation
@@ -252,6 +283,8 @@ export function useDocument(
       store,
       browserLocale,
       index: () => indexRef.current,
+      initialText: '',
+      historyStarted: false,
       text: '',
       dirty: false,
       closed: false,
@@ -310,6 +343,7 @@ export function useDocument(
       session.tracker = tracker
       const saved = tracker.savedSource ?? initial.value.text
       session.text = saved
+      session.initialText = saved
       session.dirty = false
       unsubscribe = tracker.onExternalChange(event => onExternalChange(session, event))
 
@@ -375,6 +409,9 @@ export function useDocument(
     if (session.closed || session.gone) return { ok: false, message: 'The document is not open.' }
     if (session.conflict) return { ok: false, message: 'The file changed outside Wisch.' }
     if (session.saveState === 'failed' || session.dirty) return { ok: false, message: 'The document could not be saved.' }
+    // An untouched document opened in Wisch still gets its `created` entry on its first save.
+    await ensureCreatedHistory(session)
+    if (session.closed || session.gone) return { ok: false, message: 'The document is not open.' }
     return { ok: true, source: session.text }
   }, [])
 

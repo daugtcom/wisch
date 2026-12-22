@@ -3,6 +3,7 @@ import type { HistoryEntry } from '../core/history'
 import { AgentActivityList } from './agent/AgentControls'
 import type { AgentActivityEntry } from './agent/bridge'
 import { Credit } from './Credit'
+import { HistoryIcon } from './icons'
 import { ProblemsPopover } from './ProblemsPopover'
 import type { Problem } from './problems'
 import { sentStatusLabel } from './sent'
@@ -44,7 +45,7 @@ function AgentStatusView({ agent }: { agent?: AgentStatus }) {
   )
 }
 
-export function StatusBar({ problems, save, sent, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem }: {
+export function StatusBar({ problems, save, sent, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem, onOpenHistory }: {
   problems?: readonly Problem[]
   save?: SaveState
   /** Latest `sent` history entry, shown as "Sent <date>". */
@@ -53,6 +54,8 @@ export function StatusBar({ problems, save, sent, agent, problemsOpen = false, o
   problemsOpen?: boolean
   onProblemsOpenChange?: (open: boolean) => void
   onSelectProblem?: (problem: Problem) => void
+  /** Opens the History panel; omitted on screens without an open document. */
+  onOpenHistory?: () => void
 }) {
   const errors = problems?.filter(problem => problem.severity === 'error').length ?? 0
   const count = problems?.length ?? 0
@@ -85,6 +88,17 @@ export function StatusBar({ problems, save, sent, agent, problemsOpen = false, o
           <span className="status-sent" title={sent.note ?? sent.name}>
             {sentStatusLabel(sent)}
           </span>
+        )}
+        {onOpenHistory && (
+          <button
+            className="status-history"
+            type="button"
+            title="History"
+            onClick={onOpenHistory}
+          >
+            <HistoryIcon />
+            History
+          </button>
         )}
       </div>
       <div className="status-right">

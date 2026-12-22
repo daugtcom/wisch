@@ -1,5 +1,5 @@
 import { expect, test } from './test'
-import { sourceEditor } from './editor'
+import { expectEditorText, sourceEditor } from './editor'
 
 // Design review captures, not assertions: SCREENSHOTS=1 npm run test:e2e -- screenshots
 test.skip(!process.env.SCREENSHOTS, 'Set SCREENSHOTS=1 to capture review screenshots.')
@@ -233,6 +233,66 @@ for (const width of [1440, 390]) {
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
       await page.screenshot({ path: name('fields') })
+    })
+  }
+}
+
+for (const width of [1440, 390]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`capture history ${width} ${colorScheme}`, async ({ page }) => {
+      const phone = width < 700
+      await page.setViewportSize({ width, height: phone ? 844 : 900 })
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const source = [
+        '---',
+        'title: Offer for Orchard & Co.',
+        'recipient:',
+        '  name: Ms Berger',
+        'term_months: 12',
+        '---',
+        '',
+        '# Offer for Orchard & Co.',
+        '',
+        'Dear Ms Berger,',
+        '',
+        'thank you for the conversation last week. Here is our offer for relaunching the website.',
+        '',
+      ].join('\n')
+
+      await page.goto('/')
+      await page.getByLabel('Paste text').fill(source)
+      await page.getByRole('button', { name: 'Create document' }).click()
+      await expect(page).toHaveURL(/\/edit\?/)
+      if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
+      const editor = sourceEditor(page)
+      await expectEditorText(editor, source)
+
+      await page.getByRole('button', { name: 'History' }).click()
+      const panel = page.getByRole('dialog', { name: 'History' })
+      await expect(panel).toBeVisible()
+      await panel.getByRole('button', { name: 'Save version' }).click()
+      await panel.getByLabel('Version name').fill('v1 — Before sending')
+      await panel.getByRole('button', { name: 'Save version' }).click()
+      await expect(panel.getByRole('list', { name: 'Versions' })).toContainText('v1 — Before sending')
+      await page.keyboard.press('Escape')
+      await expect(panel).toBeHidden()
+
+      const edited = source
+        .replace('term_months: 12', 'term_months: 24')
+        .replace('Here is our offer for relaunching the website.', 'Here is our revised offer for rebuilding the website.')
+      await editor.click()
+      await editor.press('ControlOrMeta+A')
+      await page.keyboard.type(edited)
+      await expectEditorText(editor, edited)
+
+      await page.getByRole('button', { name: 'History' }).click()
+      await expect(panel).toBeVisible()
+      await panel.getByRole('button', { name: 'Compare with current: v1 — Before sending' }).click()
+      await expect(panel.locator('.history-compare-title')).toHaveText('v1 — Before sending → Current')
+      await expect(panel.locator('.history-diff')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: `${out}/history-${width}-${colorScheme}.png` })
     })
   }
 }

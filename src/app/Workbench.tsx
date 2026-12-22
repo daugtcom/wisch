@@ -4,7 +4,7 @@ import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DocumentAnalysis } from '../core/agent-commands'
-import type { HistoryEntry } from '../core/history'
+import { recordEntry, type HistoryEntry } from '../core/history'
 import { latestSentEntry } from '../core/history/compare'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
@@ -19,6 +19,7 @@ import { changedRange } from './editor/diagnostics'
 import { focusFieldsControl } from './field-focus'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
+import { HistoryPanel } from './HistoryPanel'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
 import { MarkSentDialog, type MarkSentDialogInput, type MarkSentDialogOutcome } from './MarkSentDialog'
 import { PreviewPane } from './PreviewPane'
@@ -240,6 +241,8 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
   const [pendingAgentEdit, setPendingAgentEdit] = useState<{ before: string; after: string } | null>(null)
   const [latestSent, setLatestSent] = useState<HistoryEntry | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyRevision, setHistoryRevision] = useState(0)
   const [sentOpen, setSentOpen] = useState(false)
   const [sentNotice, setSentNotice] = useState<string>()
   const sentNoticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -466,6 +469,17 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         problemsOpen={problemsSource === 'download'}
         onProblemsOpenChange={open => setProblemsSource(open ? 'download' : source => source === 'download' ? null : source)}
         onSelectProblem={jumpToProblem}
+        onDownload={() => {
+          // Save pending edits, then record the exact source rendered; history never stores the PDF.
+          const current = previewRef.current
+          if (current.status !== 'ready') return
+          void (async () => {
+            const flushed = await flush()
+            if (!flushed.ok) return
+            const recorded = await recordEntry(provider, path, flushed.source, { kind: 'export', now: new Date() })
+            if (recorded.ok) setHistoryRevision(revision => revision + 1)
+          })().catch(() => {})
+        }}
       />
     </>
   )
@@ -560,6 +574,16 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         problemsOpen={problemsSource === 'status'}
         onProblemsOpenChange={open => setProblemsSource(open ? 'status' : source => source === 'status' ? null : source)}
         onSelectProblem={jumpToProblem}
+        onOpenHistory={() => setHistoryOpen(true)}
+      />
+      <HistoryPanel
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        provider={provider}
+        path={path}
+        flush={flush}
+        onMarkSent={() => setSentOpen(true)}
+        revision={historyRevision}
       />
       <MarkSentDialog
         open={sentOpen}
@@ -598,7 +622,7 @@ function scrollPreviewTo(desk: HTMLElement, pageEl: HTMLElement, yRatio: number)
   desk.scrollTop = Math.max(0, Math.min(target - deskRect.height / 2, max))
 }
 
-function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProblemsOpenChange, onSelectProblem }: {
+function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProblemsOpenChange, onSelectProblem, onDownload }: {
   pdf: Uint8Array | undefined
   label: string
   /** Number of problems that block export. */
@@ -607,6 +631,7 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
   problemsOpen: boolean
   onProblemsOpenChange: (open: boolean) => void
   onSelectProblem: (problem: Problem) => void
+  onDownload?: () => void
 }) {
   const explanation = useId()
   if (blocking > 0) {
@@ -645,6 +670,7 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
         const link = Object.assign(document.createElement('a'), { href: url, download: `${label.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'}.pdf` })
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
+        onDownload?.()
       }}
     >
       <DownloadIcon /><span>Download<span className="label-wide"> PDF</span></span>
