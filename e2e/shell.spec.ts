@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect } from './test'
 import { expectEditorText, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
@@ -43,8 +43,10 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible()
         await expect(page.getByText('Documents and folders you open appear here.')).toBeVisible()
-        // Playwright's Chromium has the File System Access API, so Open folder shows.
-        await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
+        // Open folder shows wherever the File System Access API does: Chromium, not Firefox or WebKit.
+        const folders = await page.evaluate(() => 'showDirectoryPicker' in window)
+        await expect(page.getByRole('button', { name: 'Open folder' })).toHaveCount(folders ? 1 : 0)
+        if (folders) await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
 
         await page.getByLabel('Paste text').fill(pasted)
         await page.getByRole('button', { name: 'Create document' }).click()
