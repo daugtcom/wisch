@@ -317,6 +317,10 @@ function renderLink(
         `Reference "#${id}" does not match any heading label.`,
         node,
       )
+      // Typst refuses unknown labels; a marker keeps the preview rendering
+      // while the diagnostic blocks export.
+      const text = renderInline(children, ctx, false)
+      return text === '' ? escapeText(`⟨#${id}⟩`, false) : text
     }
     const text = renderInline(children, ctx, false)
     if (text === '') return `@${id}`

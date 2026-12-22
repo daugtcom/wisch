@@ -32,7 +32,7 @@ describe('references', () => {
 
   it('reports a broken reference with its source line', () => {
     const result = markdownToTypst('Intro\n\nSee [](#missing).')
-    expect(result.typst).toBe('Intro\n\nSee @missing.')
+    expect(result.typst).toBe('Intro\n\nSee ⟨\\#missing⟩.')
     expect(result.diagnostics).toEqual([
       {
         severity: 'error',
@@ -43,12 +43,16 @@ describe('references', () => {
     ])
   })
 
+  it('keeps the link text of a broken reference', () => {
+    expect(markdownToTypst('See [the clause](#nope).').typst).toBe('See the clause.')
+  })
+
   it('handles a reference to text written with link text', () => {
     const result = markdownToTypst(
       '## Target {#target}\n\nSee [the target](#target) and [](#nope).',
     )
     expect(result.typst).toBe(
-      '== Target <target>\n\nSee #link(<target>)[the target] and @nope.',
+      '== Target <target>\n\nSee #link(<target>)[the target] and ⟨\\#nope⟩.',
     )
     expect(result.diagnostics).toMatchObject([
       { severity: 'error', code: 'broken-reference', line: 3 },
