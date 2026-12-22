@@ -23,6 +23,7 @@ createServer((req, res) => {
   if (!file.startsWith(root + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
     file = resolve(root, '_shell.html')
   }
-  res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
+  const contentType = /\.wasm(\.part\d+)?$/.test(file) ? types['.wasm'] : types[extname(file)]
+  res.setHeader('Content-Type', contentType ?? 'application/octet-stream')
   createReadStream(file).on('error', () => res.destroy()).pipe(res)
 }).listen(Number(process.env.E2E_PORT ?? 9999), '127.0.0.1')
