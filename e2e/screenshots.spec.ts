@@ -81,6 +81,62 @@ We are pleased to offer the following:
 See [](#terms) for details.
 `
 
+const brandProfile = JSON.stringify({
+  name: 'Daugt GmbH',
+  address: 'Hauptstraße 1\n1010 Wien',
+  email: 'hello@daugt.com',
+  phone: '+43 1 555 0100',
+  website: 'daugt.com',
+  registration: 'FN 123456a',
+  vat_id: 'ATU12345678',
+  signatories: [{ name: 'Sam Novak', role: 'Managing Director' }],
+})
+
+const brandTheme = JSON.stringify({
+  name: 'Daugt',
+  logo: 'logo.svg',
+  colors: { text: '#1f2937', accent: '#165949', muted: '#6b7280' },
+  fonts: { body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' },
+  sizes: { body: 11, small: 9, h1: 24, h2: 16, h3: 13 },
+  spacing: { paragraph: 3, margin: { top: 22, right: 22, bottom: 22, left: 22 } },
+})
+
+const brandLogo = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="32" viewBox="0 0 120 32"><rect x="0" y="6" width="20" height="20" rx="3" fill="#263a2b"/><rect x="28" y="11" width="64" height="10" rx="2" fill="#263a2b"/></svg>'
+
+for (const width of [1440, 390]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`capture brand ${width} ${colorScheme}`, async ({ page }) => {
+      const phone = width < 700
+      await page.setViewportSize({ width, height: phone ? 844 : 900 })
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await page.goto('/')
+      await page.evaluate(async ({ profile, theme, logo }) => {
+        const root = await navigator.storage.getDirectory()
+        const workspaces = await root.getDirectoryHandle('workspaces', { create: true })
+        const workspace = await workspaces.getDirectoryHandle('default', { create: true })
+        const write = async (path: string, content: string) => {
+          const parts = path.split('/')
+          let folder = workspace
+          for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part, { create: true })
+          const file = await folder.getFileHandle(parts.at(-1)!, { create: true })
+          const writable = await file.createWritable()
+          await writable.write(content)
+          await writable.close()
+        }
+        await write('profiles/daugt.json', profile)
+        await write('themes/brand/theme.json', theme)
+        await write('themes/brand/logo.svg', logo)
+      }, { profile: brandProfile, theme: brandTheme, logo: brandLogo })
+      await page.goto('/brand?ws=browser&tab=themes&id=brand')
+      if (phone) await page.getByRole('tab', { name: 'Preview' }).click()
+      await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: `${out}/brand-${width}-${colorScheme}.png` })
+    })
+  }
+}
+
 for (const width of [1440, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`capture ${width} ${colorScheme}`, async ({ page }) => {
