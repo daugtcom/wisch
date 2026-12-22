@@ -340,8 +340,14 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
 }
 
 function Preview({ container, state }: { container: RefObject<HTMLDivElement | null>; state: PreviewState }) {
+  const dark = useMediaQuery('(prefers-color-scheme: dark)')
   return (
-    <section className="preview" aria-label="PDF preview" aria-busy={state.status === 'starting' || state.status === 'rendering'}>
+    <section
+      className="preview"
+      aria-label="PDF preview"
+      aria-busy={state.status === 'starting' || state.status === 'rendering'}
+      data-paper={dark ? 'dim' : 'paper'}
+    >
       {state.status === 'starting' && (
         <div className="preview-starting">
           <div className="sheet-skeleton" aria-hidden="true" />

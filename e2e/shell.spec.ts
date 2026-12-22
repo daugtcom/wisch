@@ -57,6 +57,16 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
         await expect(page.locator('.stamp')).toHaveCount(0)
         await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+        // The PDF preview follows the mode: white paper by day, dimmed paper at night.
+        const preview = page.getByRole('region', { name: 'PDF preview' })
+        await expect(preview).toHaveAttribute('data-paper', colorScheme === 'dark' ? 'dim' : 'paper')
+        const paper = await page.getByRole('img', { name: 'Page 1' }).evaluate(node => {
+          const style = getComputedStyle(node)
+          return { filter: style.filter, background: style.backgroundColor }
+        })
+        expect(paper.background).toBe('rgb(255, 255, 255)')
+        if (colorScheme === 'dark') expect(paper.filter).toContain('brightness(0.84)')
+        else expect(paper.filter).toBe('none')
 
         // A returning user lands in the last document.
         await page.goto('/')
