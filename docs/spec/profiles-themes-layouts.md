@@ -28,6 +28,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomm
 - Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing.
 - Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes.
 - The invoice layout ships to prove the format. There are no invoicing features beyond it.
+- Declaration syntax and validation rules: [Layout fields](layout-fields.md).
 
 ## Selection and changes
 
