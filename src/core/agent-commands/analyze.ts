@@ -9,10 +9,10 @@ import {
 } from '../diagnostics'
 import { computeFormulas } from '../formulas'
 import { parseDocument } from '../frontmatter'
-import { parseLayoutFields, validateAgainstLayout, type LayoutDeclaration } from '../layouts'
+import { BUILTIN_LAYOUTS, parseLayoutFields, validateAgainstLayout, type BuiltinLayoutId, type LayoutDeclaration } from '../layouts'
 import { markdownToTypst } from '../markdown'
 import { fillPlaceholders } from '../placeholders'
-import { BUILTIN_LAYOUTS, BUILTIN_THEMES, resolveSettings } from '../settings/resolve'
+import { BUILTIN_THEMES, resolveSettings } from '../settings/resolve'
 import { normalizePath, readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
 import { parseTheme } from '../theme'
 import { classifyFile, type WorkspaceEntry, type WorkspaceFile, type WorkspaceIndex, type WorkspaceKind, type WorkspaceSettings } from '../workspace'
@@ -242,8 +242,25 @@ export async function analyzeDocument(
 
   const read = await readText(provider, path)
   if (!read.ok) return { ok: false, error: storageError(read.error) }
-  const source = read.value.text
-  const versionTag = read.value.versionTag
+  return analyzeSource(provider, index, path, read.value.text, read.value.versionTag, browserLocale)
+}
+
+/**
+ * Runs the same validation pipeline as `analyzeDocument` on `source` as given,
+ * such as unsaved editor text. Settings, profiles, themes, layouts and media
+ * still come from the workspace.
+ */
+export async function analyzeSource(
+  provider: StorageProvider,
+  index: WorkspaceIndex | undefined,
+  documentPath: string,
+  source: string,
+  versionTag: VersionTag | null,
+  browserLocale = 'en',
+): Promise<AgentResult<DocumentAnalysis>> {
+  const pathResult = normalizeDocumentPath(documentPath)
+  if (!pathResult.ok) return pathResult
+  const path = pathResult.value
 
   const parsed = parseDocument(source, path)
   const frontmatterDiagnostics = fromFrontmatter(parsed.diagnostics)
@@ -334,23 +351,26 @@ export async function analyzeDocument(
     }
   }
 
-  // Layout declaration from a workspace layout (built-in layouts have none here).
+  // A workspace layout file wins over the built-in layout with the same id.
   let layoutSource: string | null = null
+  const layoutEntry = findLiveEntry(files, 'layout', settings.layout)
+  if (layoutEntry) {
+    const layoutRead = await readText(provider, layoutEntry.path)
+    if (!layoutRead.ok) {
+      if (layoutRead.error.code !== 'not-found') return { ok: false, error: storageError(layoutRead.error) }
+    } else {
+      layoutSource = layoutRead.value.text
+    }
+  }
+  if (layoutSource === null && Object.hasOwn(BUILTIN_LAYOUTS, settings.layout)) {
+    layoutSource = BUILTIN_LAYOUTS[settings.layout as BuiltinLayoutId].source
+  }
   let layoutDeclaration: LayoutDeclaration = { fields: {}, profile: {} }
   let layoutParseDiagnostics: Diagnostic[] = []
-  if (!BUILTIN_LAYOUTS.includes(settings.layout)) {
-    const entry = findLiveEntry(files, 'layout', settings.layout)
-    if (entry) {
-      const layoutRead = await readText(provider, entry.path)
-      if (!layoutRead.ok) {
-        if (layoutRead.error.code !== 'not-found') return { ok: false, error: storageError(layoutRead.error) }
-      } else {
-        layoutSource = layoutRead.value.text
-        const parsedLayout = parseLayoutFields(layoutSource)
-        layoutDeclaration = parsedLayout.declaration
-        layoutParseDiagnostics = parsedLayout.diagnostics
-      }
-    }
+  if (layoutSource !== null) {
+    const parsedLayout = parseLayoutFields(layoutSource)
+    layoutDeclaration = parsedLayout.declaration
+    layoutParseDiagnostics = parsedLayout.diagnostics
   }
 
   // Theme for rendering assets and theme diagnostics.
