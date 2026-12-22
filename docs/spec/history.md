@@ -27,6 +27,8 @@ Retention: keep all automatic entries for a week, then one per day for a month, 
 
 History lives in `.wisch/history/` inside the workspace, as source text. It travels with the folder, the ZIP and any future sync. Git users may commit it or ignore it. Renaming or moving a document in Wisch keeps its history.
 
+On-disk layout: [History format](history-format.md).
+
 ## Mark as sent
 
 Adds a kept entry with the date and a note, for example "Sent to Stadt Wien". In a folder workspace, the user can choose to also save the PDF next to the document, for example `response.2026-12-19.pdf`.
