@@ -1,0 +1,59 @@
+# Diagnostics
+
+One shared diagnostic model for every check in `docs/spec/`. Each diagnostic
+has a severity, a stable code, a message, its source and a source position or
+field path. Warnings never block PDF export; errors do. Unknown codes are
+treated as blocking when their severity is `error`.
+
+`collect(...lists)` merges, deduplicates and sorts diagnostics (errors first,
+then by location). `canExport(diagnostics)` is the single answer that gates PDF
+export and lists every blocking error.
+
+## Codes
+
+| Code | Source | Severity | Blocks export | Meaning |
+|---|---|---|---|---|
+| `missing-closing-frontmatter` | frontmatter | error | yes | Frontmatter opened with `---` but has no closing `---`. |
+| `empty-frontmatter` | frontmatter | warning | no | The frontmatter block is empty. |
+| `malformed-yaml` | frontmatter | error | yes | Frontmatter is not valid YAML. |
+| `frontmatter-not-mapping` | frontmatter | error | yes | Frontmatter must be a mapping of fields. |
+| `invalid-profile` | frontmatter | error | yes | The profile setting must be a string or null. |
+| `invalid-layout` | frontmatter | error | yes | The layout setting must be a string. |
+| `invalid-locale-type` | frontmatter | error | yes | The locale setting must be a string. |
+| `invalid-title` | frontmatter | error | yes | The title setting must be a string. |
+| `invalid-date` | frontmatter | error | yes | The date setting must be a valid ISO date (YYYY-MM-DD). |
+| `invalid-template` | frontmatter | error | yes | The template setting must be a string. |
+| `missing-profile` | settings | error | yes | The selected profile does not exist in the workspace. |
+| `missing-theme` | settings | error | yes | The selected theme does not exist in the workspace. |
+| `missing-layout` | settings | error | yes | The selected layout does not exist in the workspace. |
+| `invalid-locale` | settings | error | yes | The locale is not a valid BCP 47 language tag. |
+| `invalid-theme` | theme | error | yes | The theme JSON is not a valid theme object, or the theme setting is not a string. |
+| `missing-name` | theme | error | yes | A theme requires a non-empty name. |
+| `invalid-name` | theme | error | yes | The theme name must be a non-empty string. |
+| `invalid-logo` | theme | error | yes | The theme logo must be a relative path inside the theme folder. |
+| `invalid-color` | theme | error | yes | A theme color must be a `#rrggbb` hex value. |
+| `invalid-font` | theme | error | yes | A theme font family name must be a non-empty string. |
+| `invalid-font-file` | theme | error | yes | A theme font file must be a relative `.ttf` or `.otf` path inside the theme folder. |
+| `invalid-size` | theme | error | yes | A theme font size must be a positive number. |
+| `invalid-spacing` | theme | error | yes | A theme spacing value must be a number of zero or more. |
+| `invalid-type` | theme | error | yes | A theme section must be an object. |
+| `raw-html` | markdown | warning | no | Raw HTML is shown as plain text and is never rendered. |
+| `unknown-directive` | markdown | warning | no | An unknown directive is kept as plain text. |
+| `broken-reference` | markdown | error | yes | A reference points to a heading label that does not exist. |
+| `duplicate-label` | markdown | error | yes | More than one heading uses the same label. |
+| `blank-placeholder` | placeholder | error | yes | A placeholder resolves to a blank value. |
+| `unknown-placeholder` | placeholder | error | yes | A placeholder references a field that does not exist. |
+| `formula-syntax` | formula | error | yes | A formula has invalid syntax. |
+| `formula-unknown-field` | formula | error | yes | A formula references a field that does not exist. |
+| `formula-not-a-number` | formula | error | yes | A formula references or produces a value that is not a number. |
+| `formula-cycle` | formula | error | yes | Formulas reference each other in a cycle. |
+| `formula-division-by-zero` | formula | error | yes | A formula divides by zero. |
+| `formula-unknown-function` | formula | error | yes | A formula calls a function Wisch does not support. |
+| `formula-bad-arguments` | formula | error | yes | A formula calls a function with the wrong arguments. |
+| `missing-required-field` | layout | error | yes | A field the layout declares as required is missing. |
+| `wrong-field-type` | layout | error | yes | A field value does not match the type declared by the layout. |
+| `missing-media` | media | error | yes | A referenced image or media file does not exist. |
+| `missing-font` | media | error | yes | A theme font family is neither built in nor provided by a loaded font file. |
+| `remote-media` | media | error | yes | Media must be local; nothing is fetched from the internet. |
+| `invalid-workspace-settings` | workspace | error | yes | `wisch.json` is not valid JSON or is not a JSON object. |
+| `missing-template` | workspace | error | yes | A referenced template does not exist in the workspace. |
