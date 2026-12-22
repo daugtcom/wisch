@@ -439,4 +439,13 @@ describe('rewriteTypstImagePaths', () => {
       '#image("media/docs/images/site-plan.png", width: 100%)',
     )
   })
+
+  it('finds media whose names contain spaces', async () => {
+    const workspace = new MemoryWorkspace({ 'bids/site plan.png': new Uint8Array([1, 2]) })
+    const media = collectMediaReferences('![Plan](<site plan.png>)')
+    const result = await resolveRenderAssets(workspace.open(), { documentPath: 'bids/response.md', media, theme: null })
+    expect(result.diagnostics).toEqual([])
+    expect(Object.keys(result.files)).toEqual(['media/bids/site plan.png'])
+    expect(result.pathMap[media[0]!.path]).toBe('media/bids/site plan.png')
+  })
 })
