@@ -22,6 +22,11 @@ describe('documentSettingsFromData', () => {
 })
 
 describe('applyFirstSaveSettings', () => {
+  it('leaves workspace defaults unpinned when editing a template', () => {
+    const source = '---\nlayout: letter\n---\nDear {{ recipient.name }},\n'
+    expect(applyFirstSaveSettings(source, 'templates/client/letter.md', active)).toEqual({ source, recorded: true })
+  })
+
   it('adds missing settings on the first valid save', () => {
     const result = applyFirstSaveSettings('# Hello\n\nBody\n', 'x.md', active)
     expect(result.recorded).toBe(true)

@@ -1,26 +1,31 @@
-import { BUILTIN_THEME_FONT_FILES, isBuiltinTheme } from '../core/theme/builtin'
+import { BUNDLED_FONT_FILES } from '../core/theme/builtin'
 
-const cache = new Map<string, Promise<Uint8Array>>()
+let bundled: Promise<Uint8Array[]> | undefined
 
-function fetchFont(url: string) {
-  let bytes = cache.get(url)
-  if (!bytes) {
-    bytes = (async () => {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`Failed to fetch bundled font ${url}: ${response.status}`)
-      return new Uint8Array(await response.arrayBuffer())
-    })()
-    cache.set(url, bytes)
-    bytes.catch(() => cache.delete(url))
-  }
-  return bytes
+async function fetchFont(url: string) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Failed to fetch bundled font ${url}: ${response.status}`)
+  return new Uint8Array(await response.arrayBuffer())
 }
 
 /**
- * Loads the bundled font files for a built-in theme as bytes, from same-origin
- * assets only. Unknown ids (workspace themes) load no built-in fonts.
+ * Loads every bundled base family (Inter, Literata, Manrope) as bytes, once,
+ * from same-origin assets only. The Typst worker loads these for every
+ * compile, so built-in and workspace themes can all use them.
  */
-export async function loadBuiltinThemeFonts(theme: string): Promise<Uint8Array[]> {
-  if (!isBuiltinTheme(theme)) return []
-  return Promise.all(BUILTIN_THEME_FONT_FILES[theme].map(fetchFont))
+export function loadBundledFonts(): Promise<Uint8Array[]> {
+  bundled ??= Promise.all(BUNDLED_FONT_FILES.map(fetchFont)).catch(error => {
+    bundled = undefined
+    throw error
+  })
+  return bundled
+}
+
+/**
+ * The pipeline's per-theme font hook. The Typst worker already loads all
+ * bundled families for every theme, so built-in themes need no extra bytes;
+ * returning them again would only duplicate fonts in the compiler.
+ */
+export async function loadBuiltinThemeFonts(_theme: string): Promise<Uint8Array[]> {
+  return []
 }

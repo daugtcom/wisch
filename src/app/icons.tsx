@@ -23,6 +23,51 @@ export const FileIcon = () => (
   <Icon><path d="M4 1.75h5.25L12.5 5v9.25h-8.5z" /><path d="M9 1.75V5.25h3.5" /></Icon>
 )
 
+/** A written page, for documents. */
+export const DocumentIcon = () => (
+  <Icon><path d="M4 1.75h5.25L12.5 5v9.25h-8.5z" /><path d="M9 1.75V5.25h3.5" /><path d="M6.25 8.5h4M6.25 11h4" /></Icon>
+)
+
+/** A page laid over another, for templates that are copied into new documents. */
+export const TemplateIcon = () => (
+  <Icon><path d="M3 11.5V1.75h6.5" /><path d="M5.75 4.25h7v10h-7z" /><path d="M8 7.75h2.5M8 10.25h2.5" /></Icon>
+)
+
+/** A person, for sender profiles. */
+export const ProfileIcon = () => (
+  <Icon><circle cx="8" cy="5.25" r="2.75" /><path d="M2.75 14.25c.4-2.6 2.6-4.25 5.25-4.25s4.85 1.65 5.25 4.25" /></Icon>
+)
+
+/** A painter's palette, for themes. */
+export const ThemeIcon = () => (
+  <Icon>
+    <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5c.9 0 1.4-.55 1.4-1.25 0-.85-.7-1.1-.7-1.95 0-.75.6-1.2 1.35-1.2h1.45c1.6 0 2.75-1.15 2.75-2.85 0-2.9-2.8-5.25-6.25-5.25z" />
+    <path d="M4.9 7.6v.2M6.6 4.9v.2M9.6 4.6v.2" />
+  </Icon>
+)
+
+/** A page split into a header and two columns, for layouts. */
+export const LayoutIcon = () => (
+  <Icon><path d="M2.25 2.25h11.5v11.5H2.25z" /><path d="M2.25 6h11.5M6.5 6v7.75" /></Icon>
+)
+
+/** A gear, for the workspace defaults. */
+export const DefaultsIcon = () => (
+  <Icon>
+    <path d="M2.5 4.25h11M2.5 8h11M2.5 11.75h5.5" />
+    <path d="m10.25 11.75 1.4 1.4 2.35-3.15" />
+  </Icon>
+)
+
+/** Settings is a cog; Preferences keeps the sliders icon. */
+export const SettingsIcon = () => (
+  <Icon>
+    <circle cx="8" cy="8" r="5.25" />
+    <circle cx="8" cy="8" r="2" />
+    <path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.23 3.23l1.06 1.06M11.71 11.71l1.06 1.06M12.77 3.23l-1.06 1.06M4.29 11.71l-1.06 1.06" />
+  </Icon>
+)
+
 export const FolderIcon = () => (
   <Icon><path d="M1.75 3.25h4.5l1.5 1.5h6.5v8.5H1.75z" /></Icon>
 )

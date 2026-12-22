@@ -127,12 +127,18 @@ for (const width of [1440, 390]) {
         await write('themes/brand/theme.json', theme)
         await write('themes/brand/logo.svg', logo)
       }, { profile: brandProfile, theme: brandTheme, logo: brandLogo })
-      await page.goto('/brand?ws=browser&tab=themes&id=brand')
+      await page.goto('/settings?ws=browser&tab=themes&id=brand')
       if (phone) await page.getByRole('tab', { name: 'Preview' }).click()
       await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(500)
       await page.screenshot({ path: `${out}/brand-${width}-${colorScheme}.png` })
+
+      await page.goto('/settings?ws=browser')
+      await expect(page.getByRole('heading', { name: 'Workspace defaults' })).toBeVisible()
+      if (!phone) await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: `${out}/settings-${width}-${colorScheme}.png` })
     })
   }
 }

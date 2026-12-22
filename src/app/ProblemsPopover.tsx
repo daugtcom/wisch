@@ -1,11 +1,11 @@
 import { Popover } from '@base-ui/react/popover'
 import { useEffect, useId, useRef } from 'react'
 import { ErrorIcon, WarningIcon } from './icons'
+import { useT } from './preferences'
 import {
   groupProblems,
   problemLocation,
   problemSourceLabel,
-  problemSummary,
   type Problem,
 } from './problems'
 
@@ -21,9 +21,16 @@ export function ProblemsPopover({ open, problems, onSelect, side, align }: {
   side: 'top' | 'bottom'
   align: 'start' | 'end'
 }) {
+  const t = useT()
   const id = useId()
   const selecting = useRef(false)
   const groups = groupProblems(problems)
+  const errors = problems.filter(problem => problem.severity === 'error').length
+  const warnings = problems.length - errors
+  const summary = [
+    errors > 0 && (errors === 1 ? t('1 error', '1 Fehler') : t(`${errors} errors`, `${errors} Fehler`)),
+    warnings > 0 && (warnings === 1 ? t('1 warning', '1 Warnung') : t(`${warnings} warnings`, `${warnings} Warnungen`)),
+  ].filter(Boolean).join(', ')
 
   // Each opening starts fresh, so Escape returns focus even after an earlier jump.
   useEffect(() => {
@@ -35,13 +42,13 @@ export function ProblemsPopover({ open, problems, onSelect, side, align }: {
       <Popover.Positioner className="positioner" side={side} align={align} sideOffset={8}>
         <Popover.Popup
           className="problems-popover"
-          aria-label="Problems"
+          aria-label={t('Problems', 'Probleme')}
           // Choosing a problem moves focus to its source or field; Escape returns it to the trigger.
           finalFocus={() => !selecting.current}
         >
           <div className="problems-head">
-            <Popover.Title className="pane-title problems-title">Problems</Popover.Title>
-            <span className="problems-summary">{problemSummary(problems)}</span>
+            <Popover.Title className="pane-title problems-title">{t('Problems', 'Probleme')}</Popover.Title>
+            <span className="problems-summary">{summary}</span>
           </div>
           <div className="problems-body">
             {groups.map(group => {
@@ -53,7 +60,7 @@ export function ProblemsPopover({ open, problems, onSelect, side, align }: {
                   data-severity={group.severity}
                   aria-labelledby={headingId}
                 >
-                  <h3 className="problems-group-label" id={headingId}>{group.label}</h3>
+                  <h3 className="problems-group-label" id={headingId}>{group.severity === 'error' ? t('Errors', 'Fehler') : t('Warnings', 'Warnungen')}</h3>
                   <ul className="problems-list">
                     {group.problems.map((problem, index) => (
                       <li key={`${problem.code ?? 'problem'}-${problem.line ?? ''}-${problem.field ?? ''}-${problem.file ?? ''}-${index}`}>
@@ -75,7 +82,7 @@ export function ProblemsPopover({ open, problems, onSelect, side, align }: {
                             <span className="problem-message">{problem.message}</span>
                             <span className="problem-meta">
                               <span className="problem-source">{problemSourceLabel(problem)}</span>
-                              <span className="problem-sep" aria-hidden="true">·</span>
+                              <span className="problem-sep" aria-hidden="true">, </span>
                               <span className="problem-location">{problemLocation(problem)}</span>
                             </span>
                           </span>

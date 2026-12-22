@@ -12,9 +12,9 @@ Status: implementation of [Profiles, themes and layouts](profiles-themes-layouts
     "muted": "#6b7280"
   },
   "fonts": {
-    "body": "Atkinson Hyperlegible",
-    "heading": "Inter",
-    "files": ["fonts/Inter-Regular.otf", "fonts/Inter-Bold.otf"]
+    "body": "Barlow",
+    "heading": "Literata",
+    "files": ["fonts/Barlow-Regular.otf", "fonts/Barlow-Bold.otf"]
   },
   "sizes": {
     "body": 11,
@@ -35,7 +35,7 @@ Status: implementation of [Profiles, themes and layouts](profiles-themes-layouts
 | `name` | string | required | Non-empty label. |
 | `logo` | string | none | Path relative to the theme folder. |
 | `colors.text`, `colors.accent`, `colors.muted` | `#rrggbb` | `#1a1a1a`, `#165949`, `#6b7280` | |
-| `fonts.body`, `fonts.heading` | string | `Atkinson Hyperlegible` | Font family names selected by Typst. The built-in family is `Atkinson Hyperlegible`. |
+| `fonts.body`, `fonts.heading` | string | `Inter` | Font family names selected by Typst. The bundled base families are `Inter`, `Literata` and `Manrope`; any other name needs font files. |
 | `fonts.files` | string[] | none | Optional `.ttf` or `.otf` font files relative to the theme folder. Typst cannot load `.woff` or `.woff2`. |
 | `sizes.body`, `sizes.small`, `sizes.h1`, `sizes.h2`, `sizes.h3` | number (pt) | `11`, `9`, `24`, `16`, `13` | Positive. |
 | `spacing.paragraph` | number (mm) | `3` | Zero or more. |
@@ -45,8 +45,8 @@ All fields except `name` are optional and missing ones use their defaults. Paths
 
 Parsing never throws. Every invalid field produces an error diagnostic with `severity`, `code`, `message` and `path` (such as `colors.accent`, `fonts.files[0]` or `spacing.margin.left`), and that field falls back to its default. A missing or invalid `name` falls back to `Untitled`. Missing media or fonts still block export as described in [Workspace](workspace.md).
 
-Family names in `fonts.body` and `fonts.heading` are not validated against the built-in families when parsing: whether a family is available can only be checked after the theme's font files are loaded. The render pipeline checks that each family is built-in or provided by a loaded font file.
+Family names in `fonts.body` and `fonts.heading` are not validated against the built-in families when parsing: whether a family is available can only be checked after the theme's font files are loaded. The render pipeline checks that each family is built-in or provided by a loaded font file. Names of families Wisch no longer bundles, such as `Atkinson Hyperlegible` in older themes, stay valid and render with the `Inter` fallback until the theme provides their font files.
 
 ## Rendering
 
-`themeToTypst(theme)` turns a parsed theme into a Typst preamble that sets the page margins, body text font, size and colour, paragraph spacing, heading font and sizes, and defines `wisch-theme` with `accent`, `muted` and `logo` (a path or `none`) for layouts. `font:` always receives the theme's family names, never file paths. All values are string-escaped. Theme font files are passed to the renderer as bytes and loaded for the compile, offline; the bundled `Atkinson Hyperlegible` stays available as the default.
+`themeToTypst(theme)` turns a parsed theme into a Typst preamble that sets the page margins, body text font, size and colour, paragraph spacing, heading font and sizes, and defines `wisch-theme` with `accent`, `muted` and `logo` (a path or `none`) for layouts. `font:` always receives the theme's family names, never file paths. All values are string-escaped. The Typst worker always loads the bundled base families (`BUNDLED_FONT_FILES` in `src/core/theme/builtin.ts`) from same-origin assets, so built-in and workspace themes can use `Inter`, `Literata` and `Manrope` in preview and export, offline. `Inter` is loaded first and is the fallback family. Theme font files are passed to the renderer as bytes and loaded next to them for the compile.

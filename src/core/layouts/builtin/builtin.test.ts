@@ -15,7 +15,8 @@ const wasm = readFileSync(
   require.resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm'),
 )
 const fontFiles = [
-  'AtkinsonHyperlegible-Regular.ttf',
+  'Inter-Regular.ttf',
+  'Inter-Bold.ttf',
   'Literata-Regular.ttf',
   'Literata-Bold.ttf',
   'Manrope-Regular.ttf',
@@ -342,15 +343,30 @@ describe('built-in layouts through the Typst compiler', () => {
     expect(text).toContain('Sample heading')
   })
 
-  it('proposal renders the title block, recipient and signature', async () => {
+  it('proposal renders the title block, recipient and a signature line for the profile', async () => {
     const text = await compileDocument('proposal', 'modern', proposalDoc, profile)
     expect(text).toContain('Website redesign proposal')
     expect(text).toContain('PREPARED FOR')
     expect(text).toContain('Alex Carter')
     expect(text).toContain('2026-12-21')
     expect(text).toContain('Sample heading')
-    expect(text).toContain('Signature')
-    expect(text).toContain('Daugt')
+    expect(text).toMatch(/Second point Daugt$/)
+    expect(text).not.toContain('Hauptstraße 1')
+  })
+
+  it('leaves signing to the body when it has its own :::signatures block', async () => {
+    const body = [
+      '#let wisch-signatures(signers) = grid(columns: signers.len(), ..signers.map(s => s.name))',
+      'Body text.',
+      '',
+      '#wisch-signatures(((name: "Sam Novak"), (name: "Alex Carter")))',
+    ].join('\n')
+    const proposal = await compileDocument('proposal', 'classic', proposalDoc, profile, body)
+    expect(proposal).toMatch(/Sam Novak Alex Carter$/)
+    expect(proposal.match(/Daugt/g)).toBeNull()
+    const agreement = await compileDocument('agreement', 'classic', agreementDoc, profile, body)
+    expect(agreement).toMatch(/Sam Novak Alex Carter$/)
+    expect(agreement.match(/Daugt/g)).toHaveLength(1)
   })
 
   it('agreement centers the title, numbers headings and prints signatures', async () => {
@@ -362,34 +378,33 @@ describe('built-in layouts through the Typst compiler', () => {
     expect(text).toContain('Term: 24 months')
     expect(text).toMatch(/1\.\s*Sample heading/)
     expect(text).toMatch(/1\.1\.\s*Details/)
-    expect(text.match(/SIGNATURE/g)).toHaveLength(2)
-    expect(text).toContain('Hauptstraße 1')
+    expect(text).toMatch(/Second point Daugt Alex Carter$/)
+    expect(text.match(/Hauptstraße 1/g)).toHaveLength(1)
   })
 
   it('invoice renders sender, recipient, items, formula totals and payment terms', async () => {
     const text = await compileDocument('invoice', 'classic', invoiceDoc, profile)
     expect(text).toContain('Invoice 2026-041')
+    expect(text).toContain('Datum 2026-12-21')
     expect(text).toContain('Stadt Wien')
     expect(text).toContain('Rathaus, 1010 Wien')
-    expect(text).toContain('BILL TO')
-    expect(text).toContain('Description')
-    expect(text).toContain('Quantity')
-    expect(text).toContain('Unit price')
-    expect(text).not.toContain('Amount')
+    expect(text).toContain('RECHNUNG AN')
+    expect(text).toContain('Beschreibung')
+    expect(text).toContain('Menge')
+    expect(text).toContain('Einzelpreis')
+    expect(text).toContain('Beschreibung Menge Einzelpreis Betrag')
+    expect(text).toContain('Site plan 2 350,00 EUR 700,00 EUR')
     expect(text).toContain('Tender response')
     expect(text).toContain('Site plan')
     expect(text).toContain('2.400,00 EUR')
-    expect(text).toContain('Subtotal')
-    expect(text).toContain('3.100,00 EUR')
-    expect(text).toContain('Tax (20%)')
-    expect(text).toContain('620,00 EUR')
-    expect(text).toContain('Total')
-    expect(text).toContain('3.720,00 EUR')
-    expect(text).toContain('PAYMENT TERMS')
+    expect(text).toContain('Zwischensumme 3.100,00 EUR')
+    expect(text).toContain('USt. (20 %) 620,00 EUR')
+    expect(text).toContain('Gesamtbetrag 3.720,00 EUR')
+    expect(text).toContain('ZAHLUNGSBEDINGUNGEN')
     expect(text).toContain('Payable within 30 days.')
   })
 
-  it('invoice shows the number, an Amount column when items carry amounts, and English money format', async () => {
+  it('invoice shows the number, item amounts and English money format', async () => {
     const doc = computed({
       number: '2026-042',
       number_style: 'ignored',
@@ -399,6 +414,8 @@ describe('built-in layouts through the Typst compiler', () => {
       recipient: { name: 'Alex Carter' },
       items: [
         { description: 'Design', quantity: 24, unit_price: 150, amount: 3600 },
+        { description: 'Hosting', quantity: 1.5, unit_price: 99.99 },
+        { description: 'Discount', quantity: 1, unit_price: -1250.5 },
       ],
       subtotal: '=sum(items, quantity * unit_price)',
       tax: 0,
@@ -407,11 +424,85 @@ describe('built-in layouts through the Typst compiler', () => {
     const text = await compileDocument('invoice', 'modern', doc, profile)
     expect(text).toContain('Invoice')
     expect(text).toContain('No. 2026-042')
-    expect(text).toContain('Amount')
-    expect(text).toContain('3,600.00 EUR')
-    expect(text).toContain('Tax')
-    expect(text).toContain('Subtotal')
-    expect(text).toContain('Total')
+    expect(text).toContain('Date 2026-12-21')
+    expect(text).toContain('BILL TO')
+    expect(text).toContain('Description Quantity Unit price Amount')
+    expect(text).toContain('Design 24 150.00 EUR 3,600.00 EUR')
+    expect(text).toContain('Hosting 1.5 99.99 EUR 149.99 EUR')
+    expect(text).toContain('Discount 1 -1,250.50 EUR -1,250.50 EUR')
+    expect(text).toContain('Subtotal 2,499.49 EUR')
+    expect(text).toContain('Tax 0.00 EUR')
+    expect(text).toContain('Total 2,499.49 EUR')
+  })
+
+  it('localizes the invoice labels and fallback title for de, fr, es and it', async () => {
+    const base = {
+      number: '7',
+      currency: 'EUR',
+      recipient: { name: 'Alex Carter' },
+      items: [{ description: 'Design', quantity: 1.5, unit_price: 100, amount: 150 }],
+      tax_rate: 7.5,
+      subtotal: 150,
+      tax: 11.25,
+      total: 161.25,
+      payment_terms: '30',
+    }
+    const expected = {
+      'DE-ch': ['Rechnung', 'Nr. 7', 'RECHNUNG AN', 'Beschreibung Menge Einzelpreis Betrag', 'Design 1,5 100,00 EUR 150,00 EUR', 'Zwischensumme', 'USt. (7,5 %)', 'Gesamtbetrag 161,25 EUR', 'ZAHLUNGSBEDINGUNGEN'],
+      'fr-FR': ['Facture', 'N° 7', 'FACTURER À', 'Description Quantité Prix unitaire Montant', 'Sous-total', 'TVA (7,5 %)', 'Total 161,25 EUR', 'CONDITIONS DE PAIEMENT'],
+      'es': ['Factura', 'N.º 7', 'FACTURAR A', 'Descripción Cantidad Precio unitario Importe', 'Subtotal', 'IVA (7,5 %)', 'Total 161,25 EUR', 'CONDICIONES DE PAGO'],
+      'it_IT': ['Fattura', 'N. 7', 'DESTINATARIO', 'Descrizione Quantità Prezzo unitario Importo', 'Subtotale', 'IVA (7,5%)', 'Totale 161,25 EUR', 'CONDIZIONI DI PAGAMENTO'],
+      'nl-NL': ['Invoice', 'No. 7', 'BILL TO', 'Description Quantity Unit price Amount', 'Tax (7,5%)', 'Total 161,25 EUR'],
+    }
+    for (const [locale, labels] of Object.entries(expected)) {
+      const text = await compileDocument('invoice', 'classic', { ...base, locale }, profile, '')
+      for (const label of labels) expect(text, locale).toContain(label)
+    }
+  })
+
+  it('localizes the letter, proposal and agreement labels', async () => {
+    const letter = await compileDocument('letter', 'classic', { ...letterDoc, locale: 'de-AT' }, profile)
+    expect(letter).toContain('AN Alex Carter')
+
+    const proposal = await compileDocument('proposal', 'classic', { ...proposalDoc, locale: 'fr-FR' }, profile)
+    expect(proposal).toContain('PRÉPARÉ POUR Alex Carter')
+    expect(proposal).toContain('DATE 2026-12-21')
+    expect(proposal).toMatch(/Second point Daugt$/)
+
+    const agreement = await compileDocument('agreement', 'classic', { ...agreementDoc, locale: 'de-DE' }, profile)
+    expect(agreement).toContain('ZWISCHEN Daugt')
+    expect(agreement).toContain('UND Alex Carter')
+    expect(agreement).toContain('Laufzeit: 24 Monate')
+    expect(agreement).toMatch(/Second point Daugt Alex Carter$/)
+
+    const spanish = await compileDocument('agreement', 'classic', { ...agreementDoc, locale: 'es', term_months: 1 }, profile)
+    expect(spanish).toContain('ENTRE Daugt')
+    expect(spanish).toContain('Duración: 1 mes')
+
+    const italian = await compileDocument('proposal', 'classic', { ...proposalDoc, locale: 'it-IT' }, profile)
+    expect(italian).toContain('PREPARATO PER Alex Carter')
+    expect(italian).toContain('DATA 2026-12-21')
+  })
+
+  it('uses the singular term for one month', async () => {
+    const text = await compileDocument('agreement', 'classic', { ...agreementDoc, term_months: 1 }, profile)
+    expect(text).toContain('Term: 1 month')
+    expect(text).not.toContain('1 months')
+  })
+
+  it('prints page numbers in the footer when a layout spans pages', async () => {
+    const items = Array.from({ length: 60 }, (_, index) => ({
+      description: `Line ${index + 1}`,
+      quantity: 1,
+      unit_price: 10,
+    }))
+    const doc = { number: '9', recipient: { name: 'Alex Carter' }, items, subtotal: 600, total: 600 }
+    const text = await compileDocument('invoice', 'classic', doc, profile, '')
+    expect(text).toContain('Invoice · No. 9 1 / 2')
+    expect(text).toContain('Invoice · No. 9 2 / 2')
+    expect(text.match(/Description Quantity Unit price Amount/g)).toHaveLength(2)
+    const short = await compileDocument('proposal', 'classic', proposalDoc, profile)
+    expect(short).not.toContain('1 / 1')
   })
 
   it('renders every layout with every built-in theme', async () => {

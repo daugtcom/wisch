@@ -53,6 +53,8 @@ export interface RenameValue {
 }
 
 export interface MoveDocumentOptions {
+  /** Refuse a move if the document has changed since the user confirmed it. */
+  expectedVersionTag?: VersionTag
   /** Move media used only by this document to the document's new folder layout. */
   moveOwnMedia?: boolean
   /** Rewrite Markdown links in other documents that point to the moved document. */
@@ -438,10 +440,14 @@ export async function moveDocument(
       return fail({ code: 'target-exists', path: to })
     }
 
-    const sourceRead = await readText(provider, from)
+    const sourceRead = await provider.read(from)
     if (!sourceRead.ok) return failFromStorage(sourceRead.error)
-    const sourceText = sourceRead.value.text
     const sourceTag = sourceRead.value.versionTag
+    if (options.expectedVersionTag !== undefined && options.expectedVersionTag !== sourceTag) {
+      return fail({ code: 'conflict', path: from })
+    }
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+    const sourceText = decoder.decode(sourceRead.value.bytes)
 
     const parsedSource = parseDocument(sourceText, from)
     const body = parsedSource.body
@@ -456,12 +462,12 @@ export async function moveDocument(
       if (entry.path === from) continue
       const classification = classifyFile(entry.path)
       if (classification.kind !== 'document' && classification.kind !== 'template') continue
-      const read = await readText(provider, entry.path)
+      const read = await provider.read(entry.path)
       if (!read.ok) {
         if (read.error.code === 'not-found') continue
         return failFromStorage(read.error)
       }
-      const text = read.value.text
+      const text = decoder.decode(read.value.bytes)
       const parsed = parseDocument(text, entry.path)
       const docBody = parsed.body
       otherDocs.push({
@@ -571,7 +577,9 @@ export async function moveDocument(
     changed.add(from)
     changed.add(to)
 
-    const writtenDoc = await writeText(provider, to, newSource, null)
+    const writtenDoc = dirname(from) === dirname(to) && !moveOwnMedia
+      ? await provider.write(to, sourceRead.value.bytes, null)
+      : await writeText(provider, to, newSource, null)
     if (!writtenDoc.ok) {
       if (writtenDoc.error.code === 'conflict') {
         return fail({ code: 'target-exists', path: to })

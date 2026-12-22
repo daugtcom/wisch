@@ -94,7 +94,7 @@ export function problemLocation(problem: Problem): string {
   if (problem.line !== undefined) return `Line ${problem.line}`
   if (problem.field && problem.file) {
     const where = problem.fileLine === undefined ? problem.file : `${problem.file}:${problem.fileLine}`
-    return `${where} · ${problem.field}`
+    return `${where}, ${problem.field}`
   }
   if (problem.field) return `Field ${problem.field}`
   if (problem.file) return problem.fileLine === undefined ? problem.file : `${problem.file}:${problem.fileLine}`

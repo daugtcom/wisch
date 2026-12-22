@@ -141,7 +141,9 @@ test('Paste from AI shows validation diagnostics before replacing', async ({ pag
 test('Set up for agents is hidden in the browser workspace', async ({ page, errors }) => {
   await openExample(page)
   await page.getByRole('button', { name: 'This browser' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Start screen' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Settings…' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Start screen' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'About Wisch' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Set up for agents' })).toHaveCount(0)
   expect(errors).toEqual([])
 })

@@ -24,10 +24,11 @@
 //   name: { type: string, required: true, label: Name }
 //   address: { type: text, label: Address }
 // ---
-// Invoice layout: sender and recipient blocks, invoice title/number/date, the
-// document body, an items table from the frontmatter `items`, subtotal, tax
-// and total rows (values come from frontmatter formulas, this layout only
-// formats them), and optional payment terms.
+// Invoice layout: sender on the left and title, number and date on the
+// right over a fine accent rule, the billing address, the document body, an
+// items table from the frontmatter `items` with a line amount per item,
+// subtotal, tax and total rows (values come from frontmatter formulas, this
+// layout only formats them), and optional payment terms.
 // Input convention: the pipeline defines `doc` and `profile` dictionaries and
 // maps the converted document body to /body.typ. See README.md in this folder.
 
@@ -47,7 +48,14 @@
 #let _tax = doc.at("tax", default: none)
 #let _total = doc.at("total", default: none)
 #let _payment-terms = doc.at("payment_terms", default: "")
-#let _locale = doc.at("locale", default: "en")
+
+// Layout labels follow the document language; English is the fallback.
+#let _locale = lower(str(doc.at("locale", default: "en")))
+#let _lang = _locale.split(regex("[-_]")).first()
+#let _t(en, de, fr, es, it) = (de: de, fr: fr, es: es, it: it).at(_lang, default: en)
+#set text(lang: _lang) if _lang in ("en", "de", "fr", "es", "it")
+// Locales that write 1.234,56 rather than 1,234.56.
+#let _decimal-comma = _lang in ("de", "fr", "es", "it", "nl")
 
 #let _lines(value) = {
   if value == none { () }
@@ -65,159 +73,187 @@
   }
 }
 
+#let _label(body) = text(size: 0.75em, weight: "bold", tracking: 0.06em, fill: wisch-theme.muted, upper(body))
+#let _hairline = 0.4pt + wisch-theme.muted.lighten(55%)
+
+// Whole numbers print without a fraction; decimals use the locale's comma.
+#let _plain-number(value) = {
+  if value == none { return "" }
+  let shown = if type(value) == float and calc.fract(value) == 0 { str(int(value)) } else { str(value) }
+  if _decimal-comma { shown.replace(".", ",") } else { shown }
+}
+
+// Rounds to whole cents, ties away from zero like the formula `round`. The
+// tiny nudge makes binary near-ties such as 1.5 × 99.99 = 149.98499… count
+// as the tie they are in decimal.
+#let _cents(value) = {
+  let scaled = float(value) * 100
+  int(calc.round(scaled + if scaled < 0 { -1e-6 } else { 1e-6 }))
+}
+
 // Formats a number in a money style using `currency`, with a comma or point
 // thousands separator according to the document locale. Numbers arrive
 // already computed by frontmatter formulas; this helper only displays them.
 #let _money(value) = {
   if value == none { return "" }
-  let amount = float(value)
-  let negative = amount < 0
-  let amount = calc.abs(amount)
-  let fixed = str(calc.round(amount, digits: 2))
-  let parts = fixed.split(".")
-  let whole = parts.at(0, default: "0")
-  let fraction = parts.at(1, default: "")
-  while fraction.len() < 2 { fraction = fraction + "0" }
-  if fraction.len() > 2 { fraction = fraction.slice(0, 2) }
-  let de = _locale.starts-with("de") or _locale.starts-with("fr") or _locale.starts-with("es") or _locale.starts-with("it") or _locale.starts-with("nl")
-  let group-sep = if de { "." } else { "," }
-  let decimal-sep = if de { "," } else { "." }
+  let cents = _cents(value)
+  let whole = str(calc.quo(calc.abs(cents), 100))
+  let fraction = str(calc.rem(calc.abs(cents), 100))
+  if fraction.len() < 2 { fraction = "0" + fraction }
+  let group-sep = if _decimal-comma { "." } else { "," }
+  let decimal-sep = if _decimal-comma { "," } else { "." }
   let grouped = ""
-  let length = whole.len()
-  for index in range(length) {
-    if index > 0 and calc.rem(length - index, 3) == 0 {
-      grouped = grouped + group-sep
-    }
-    grouped = grouped + whole.at(index)
+  for index in range(whole.len()) {
+    if index > 0 and calc.rem(whole.len() - index, 3) == 0 { grouped += group-sep }
+    grouped += whole.at(index)
   }
-  let formatted = grouped + decimal-sep + fraction
-  if negative { formatted = "-" + formatted }
-  if _currency != "" {
-    return formatted + " " + _currency
-  }
-  return formatted
+  let formatted = (if cents < 0 { "-" } else { "" }) + grouped + decimal-sep + fraction
+  if _currency != "" { formatted + " " + _currency } else { formatted }
 }
 
-#block(below: 6mm)[
-  #grid(
-    columns: (1fr, auto),
-    align: (left + top, right + top),
-    column-gutter: 8mm,
-    {
-      if wisch-theme.logo != none {
-        image(wisch-theme.logo, height: 14mm)
-        v(2mm)
-      }
-      if _name != "" {
-        strong(text(size: 1.15em, _name))
-      }
-      if _address != "" {
-        if _name != "" { linebreak() }
-        text(size: 0.88em, fill: wisch-theme.muted, _multiline(_address))
-      }
-    },
-    {
-      align(right)[
-        #{ text(fill: wisch-theme.accent, heading(level: 1, numbering: none, outlined: false, if _title != "" { _title } else { "Invoice" })) }
-        #v(1mm)
-        #if _number != "" [
-          #text(size: 0.88em, fill: wisch-theme.muted)[No. #_number] \
-        ]
-        #if _date != "" [
-          #text(size: 0.88em, fill: wisch-theme.muted, _date)
-        ]
-      ]
-    },
-  )
-]
+#let _heading-title = if _title != "" { _title } else { _t("Invoice", "Rechnung", "Facture", "Factura", "Fattura") }
+#let _number-label = _t("No.", "Nr.", "N°", "N.º", "N.")
 
-#line(length: 100%, stroke: 0.8pt + wisch-theme.accent)
+#set page(footer: context {
+  let total = counter(page).final().first()
+  if total > 1 {
+    set text(size: 0.75em, fill: wisch-theme.muted)
+    let left = if _number != "" { [#_heading-title · #_number-label #_number] } else { [#_heading-title] }
+    grid(columns: (1fr, auto), left, [#counter(page).display() / #total])
+  }
+})
+
+// Header: sender on the left; title, number and date on the right.
+#grid(
+  columns: (1fr, auto),
+  column-gutter: 10mm,
+  align: (left + bottom, right + bottom),
+  {
+    if wisch-theme.logo != none {
+      image(wisch-theme.logo, height: 12mm)
+      if _name != "" or _address != "" { v(4mm) }
+    }
+    if _name != "" { text(size: 1.1em, weight: "bold", _name) }
+    if _address != "" {
+      if _name != "" { linebreak() }
+      text(size: 0.85em, fill: wisch-theme.muted, _multiline(_address))
+    }
+  },
+  {
+    show heading: set block(above: 0pt, below: 0pt)
+    text(fill: wisch-theme.accent, heading(level: 1, numbering: none, outlined: false, _heading-title))
+    let meta = ()
+    if _number != "" { meta += (text(fill: wisch-theme.muted, _number-label), [#_number]) }
+    if _date != "" { meta += (text(fill: wisch-theme.muted, _t("Date", "Datum", "Date", "Fecha", "Data")), [#_date]) }
+    if meta.len() > 0 {
+      v(3mm)
+      set text(size: 0.88em)
+      grid(columns: 2, column-gutter: 4mm, row-gutter: 1.6mm, align: (right, right), ..meta)
+    }
+  },
+)
 #v(5mm)
+#line(length: 100%, stroke: 0.6pt + wisch-theme.accent)
+#v(8mm)
 
 #if _recipient-name != "" or _recipient-address != "" {
-  grid(
-    columns: (1fr, 1fr),
+  stack(
+    spacing: 2mm,
+    _label(_t("Bill to", "Rechnung an", "Facturer à", "Facturar a", "Destinatario")),
     {
-      text(size: 0.72em, weight: "bold", fill: wisch-theme.muted)[BILL TO]
-      v(1mm)
       if _recipient-name != "" { strong(_recipient-name) }
       if _recipient-address != "" {
         if _recipient-name != "" { linebreak() }
         _multiline(_recipient-address)
       }
     },
-    [],
   )
-  v(6mm)
+  v(10mm, weak: true)
 }
 
 #include "body.typ"
 
-#let _has-amount = _items.any(item => item.at("amount", default: none) != none)
-#let _columns = if _has-amount { (1fr, auto, auto, auto) } else { (1fr, auto, auto) }
-#let _row-align = if _has-amount { (left, right, right, right) } else { (left, right, right) }
-#let _headers = if _has-amount {
-  ("Description", "Quantity", "Unit price", "Amount")
-} else {
-  ("Description", "Quantity", "Unit price")
-}
-#let _header-cells = _headers.map(header => text(size: 0.78em, weight: "bold", fill: wisch-theme.muted, header))
-#let _cells = ()
-#for item in _items {
-  _cells.push(item.at("description", default: ""))
-  _cells.push(str(item.at("quantity", default: "")))
-  _cells.push(_money(item.at("unit_price", default: none)))
-  if _has-amount {
-    _cells.push(_money(item.at("amount", default: none)))
-  }
+// The item's own `amount`, or quantity × unit price when it has none, so
+// every row shows what it adds to the subtotal.
+#let _line-amount(item) = {
+  let amount = item.at("amount", default: none)
+  if amount != none { return amount }
+  let quantity = item.at("quantity", default: none)
+  let price = item.at("unit_price", default: none)
+  if type(quantity) in (int, float) and type(price) in (int, float) { _cents(quantity * price) / 100 } else { none }
 }
 
-#v(6mm)
+// Items: description left, numeric columns right-aligned and flush with the
+// text edges; the header repeats when the table breaks across pages.
+#let _headers = (
+  _t("Description", "Beschreibung", "Description", "Descripción", "Descrizione"),
+  _t("Quantity", "Menge", "Quantité", "Cantidad", "Quantità"),
+  _t("Unit price", "Einzelpreis", "Prix unitaire", "Precio unitario", "Prezzo unitario"),
+  _t("Amount", "Betrag", "Montant", "Importe", "Importo"),
+)
+#let _last = _headers.len() - 1
+#let _cells = ()
+#for item in _items {
+  _cells.push([#item.at("description", default: "")])
+  _cells.push(_plain-number(item.at("quantity", default: none)))
+  _cells.push(_money(item.at("unit_price", default: none)))
+  _cells.push(_money(_line-amount(item)))
+}
+
+// Figures in the table and totals share one width so amounts line up.
+#show table: set text(number-width: "tabular")
+#show grid: set text(number-width: "tabular")
+
 #if _items.len() > 0 {
+  v(6mm, weak: true)
   table(
-    columns: _columns,
-    inset: (x: 4pt, y: 6pt),
-    align: _row-align,
-    stroke: (x: none, y: 0.4pt + luma(225)),
-    table.header(.._header-cells),
-    table.hline(stroke: 0.6pt + wisch-theme.accent),
+    columns: (1fr,) + (auto,) * _last,
+    align: (x, y) => if x == 0 { left + top } else { right + top },
+    inset: (x, y) => (
+      left: if x == 0 { 0pt } else { 8pt },
+      right: if x == _last { 0pt } else { 8pt },
+      y: 6pt,
+    ),
+    stroke: (x, y) => (bottom: if y == 0 { 0.6pt + wisch-theme.accent } else { _hairline }),
+    table.header(.._headers.map(header => text(size: 0.85em, weight: "bold", fill: wisch-theme.muted, header))),
     .._cells,
   )
 }
 
-#v(4mm)
-#let _total-cells = ()
+// Totals: a right-hand block with a rule above the total.
+#let _sums = ()
 #if _subtotal != none {
-  _total-cells.push([Subtotal])
-  _total-cells.push(align(right)[#_money(_subtotal)])
+  _sums += (_t("Subtotal", "Zwischensumme", "Sous-total", "Subtotal", "Subtotale"), _money(_subtotal))
 }
 #if _tax != none {
-  let label = if _tax-rate != none { [Tax (#_tax-rate%)] } else { [Tax] }
-  _total-cells.push(label)
-  _total-cells.push(align(right)[#_money(_tax)])
+  let name = _t("Tax", "USt.", "TVA", "IVA", "IVA")
+  let rate-gap = if _lang in ("de", "fr", "es") { "\u{00A0}" } else { "" }
+  let label = if _tax-rate != none { name + " (" + _plain-number(_tax-rate) + rate-gap + "%)" } else { name }
+  _sums += (label, _money(_tax))
 }
 #if _total != none {
-  _total-cells.push([*Total*])
-  _total-cells.push(align(right)[*#_money(_total)*])
+  if _sums.len() > 0 { _sums.push(grid.hline(stroke: 0.6pt + wisch-theme.accent)) }
+  _sums += (
+    text(weight: "bold", _t("Total", "Gesamtbetrag", "Total", "Total", "Totale")),
+    text(weight: "bold", _money(_total)),
+  )
 }
-#if _total-cells.len() > 0 {
-  align(right)[
-    #table(
-      columns: (auto, auto),
-      inset: (x: 0pt, y: 2.5pt),
-      stroke: none,
-      column-gutter: 10pt,
-      align: (right, right),
-      .._total-cells,
-    )
-  ]
+#if _sums.len() > 0 {
+  v(4mm, weak: true)
+  align(right, block(breakable: false, width: 50%, grid(
+    columns: (1fr, auto),
+    column-gutter: 8mm,
+    inset: (y: 5pt),
+    align: (left, right),
+    .._sums,
+  )))
 }
 
 #if _payment-terms != "" {
-  v(9mm)
-  block(width: 100%, inset: (x: 4mm, y: 3mm), fill: luma(246))[
-    #text(size: 0.72em, weight: "bold", fill: wisch-theme.muted)[PAYMENT TERMS] \
-    #v(1mm)
-    #_multiline(_payment-terms)
-  ]
+  v(12mm, weak: true)
+  block(breakable: false, stack(
+    spacing: 2mm,
+    _label(_t("Payment terms", "Zahlungsbedingungen", "Conditions de paiement", "Condiciones de pago", "Condizioni di pagamento")),
+    _multiline(_payment-terms),
+  ))
 }

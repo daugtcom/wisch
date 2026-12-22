@@ -2,7 +2,7 @@ import { parseDocument } from '../core/frontmatter'
 import { recordSettings, type ActiveSettings } from '../core/frontmatter/record'
 import { resolveSettings } from '../core/settings/resolve'
 import { readText, type StorageProvider } from '../core/storage'
-import type { WorkspaceIndex } from '../core/workspace'
+import { classifyFile, type WorkspaceIndex } from '../core/workspace'
 
 /** The document's own settings fields, ignoring values of the wrong type. */
 export function documentSettingsFromData(data: Record<string, unknown>): {
@@ -34,6 +34,8 @@ export function applyFirstSaveSettings(
   path: string,
   active: ActiveSettings,
 ): { source: string; recorded: boolean } {
+  // Only documents freeze inherited defaults. Templates inherit them anew on each use.
+  if (classifyFile(path).kind === 'template') return { source, recorded: true }
   const parsed = parseDocument(source, path)
   if (parsed.diagnostics.some(diagnostic => diagnostic.severity === 'error')) {
     return { source, recorded: false }

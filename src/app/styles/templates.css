@@ -1,0 +1,5 @@
+.template-menu {
+  max-width: min(360px, var(--available-width));
+  overflow-wrap: anywhere;
+}
+

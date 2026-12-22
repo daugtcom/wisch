@@ -122,7 +122,7 @@ describe('analyzeEditorSource diagnostic sources', () => {
       'themes/acme/theme.json': JSON.stringify({
         name: 'Acme',
         colors: { accent: 'red' },
-        fonts: { body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' },
+        fonts: { body: 'Inter', heading: 'Inter' },
         sizes: { body: 11, small: 9, h1: 24, h2: 16, h3: 13 },
         spacing: { paragraph: 3, margin: { top: 22, right: 22, bottom: 22, left: 22 } },
       }),
@@ -147,7 +147,7 @@ describe('analyzeEditorSource diagnostic sources', () => {
         name: 'Acme',
         logo: 'logo.svg',
         colors: { text: '#111111', accent: '#222222', muted: '#333333' },
-        fonts: { body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' },
+        fonts: { body: 'Inter', heading: 'Inter' },
         sizes: { body: 11, small: 9, h1: 24, h2: 16, h3: 13 },
         spacing: { paragraph: 3, margin: { top: 22, right: 22, bottom: 22, left: 22 } },
       }),

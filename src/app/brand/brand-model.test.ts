@@ -186,9 +186,9 @@ describe('theme form model ↔ theme JSON', () => {
   it('suggests built-in families and families from provided font files', () => {
     expect(fontFamilyFromFile('fonts/Barlow-Regular.ttf')).toBe('Barlow')
     expect(fontFamilyFromFile('Barlow_SemiBold.otf')).toBe('Barlow')
-    expect(fontFamilyFromFile('fonts/AtkinsonHyperlegible-Regular.ttf')).toBe('AtkinsonHyperlegible')
-    const suggestions = fontFamilySuggestions(['themes/brand/fonts/Barlow-Regular.ttf', 'fonts/Inter-Bold.otf'])
-    expect(suggestions).toEqual(expect.arrayContaining(['Atkinson Hyperlegible', 'Literata', 'Manrope', 'Barlow', 'Inter']))
+    expect(fontFamilyFromFile('fonts/SourceSerif4-Regular.ttf')).toBe('SourceSerif4')
+    const suggestions = fontFamilySuggestions(['themes/brand/fonts/Barlow-Regular.ttf', 'fonts/Work_Sans-Bold.otf'])
+    expect(suggestions).toEqual(['Inter', 'Literata', 'Manrope', 'Barlow', 'Work Sans'])
     expect(new Set(suggestions).size).toBe(suggestions.length)
   })
 })

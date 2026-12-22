@@ -90,7 +90,7 @@ describe('problemTarget and location', () => {
   it('opens file-based theme, layout and workspace problems in the fields area', () => {
     const theme = problem({ source: 'theme', file: 'themes/acme/theme.json', field: 'colors.accent' })
     expect(problemTarget(theme)).toEqual({ kind: 'area', field: 'theme' })
-    expect(problemLocation(theme)).toBe('themes/acme/theme.json · colors.accent')
+    expect(problemLocation(theme)).toBe('themes/acme/theme.json, colors.accent')
 
     const layout = problem({ source: 'layout', code: 'invalid-layout-fields', file: 'layouts/broken.typ', fileLine: 4 })
     expect(problemTarget(layout)).toEqual({ kind: 'area', field: 'layout' })

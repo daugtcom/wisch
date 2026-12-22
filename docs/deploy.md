@@ -78,6 +78,54 @@ the page's `load` event; `npm run dev` never does.
 
 `public/_redirects` serves `/sw.js` before the shell catch-all.
 
+## Search and AI discovery
+
+Page metadata lives in `src/app/seo.ts`. The root route's `head()` picks the
+entry for the deepest matched route and renders the title, description,
+canonical link, Open Graph and Twitter tags, and a schema.org JSON-LD graph
+(`Organization` daugt, `WebSite`, `SoftwareApplication` Wisch, free, EUR 0).
+
+| Route | Indexed | Canonical |
+| --- | --- | --- |
+| `/` | yes | `https://wisch.daugt.com/` |
+| `/start` | yes | `https://wisch.daugt.com/start` |
+| `/about` | yes | `https://wisch.daugt.com/about` |
+| `/edit`, `/settings`, `/brand` (redirects to `/settings`) | no (`noindex, nofollow`, no canonical, no share tags) | none |
+
+Only `/` is prerendered, into `_shell.html`, and every path is served that
+shell. Without JavaScript, every URL therefore shows the home page metadata;
+the router replaces it per route once the app boots, which is what Google and
+other rendering crawlers index. Unknown route ids, including the bare root of
+the shell, fall back to the home page entry, so the shell is never `noindex`.
+Both `theme-color` tags are rendered directly in `__root.tsx`, because
+`HeadContent` keeps only one meta tag per name.
+
+The share image `public/og/wisch.png` (1200×630) is referenced as
+`https://wisch.daugt.com/og/wisch.png`.
+
+Static files in `public/`:
+
+- `robots.txt` allows every crawler, welcomes the main AI search and training
+  crawlers by name, keeps `/edit`, `/settings` and `/brand` out, and points to the sitemap.
+- `sitemap.xml` lists the indexed pages. `src/app/seo.test.ts` fails if it
+  drifts from the canonical paths in `seo.ts`.
+- `llms.txt` ([llmstxt.org](https://llmstxt.org)) summarises Wisch for AI
+  assistants: facts, how it works, features, pages and docs links.
+- `site.webmanifest` and `favicon.svg` (a copy of `src/app/favicon.svg`, served
+  at a stable URL so search engines can fetch the icon).
+
+Each of these, and `/og/*`, has a rule in `_redirects` before the shell
+catch-all; the same test checks that. A new public file needs a rule too, or
+it is served as the shell. `_headers` gives them a text, XML or manifest
+content type and short cache lifetimes, and sets `X-Content-Type-Options`,
+`Referrer-Policy` and `Permissions-Policy` for every path. There is
+deliberately no Content Security Policy: the Typst worker, WASM and blob PDF
+previews would need careful allowances.
+
+The service worker answers every navigation with the cached shell, so opening
+`/llms.txt` or `/robots.txt` as a page in a browser that already has Wisch
+installed shows the app. Crawlers and `fetch` requests are unaffected.
+
 ## Steps the owner must do manually
 
 These happen in the Cloudflare dashboard and GitHub, not in this repository.
@@ -109,7 +157,12 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
    (for example `/start`), create a document and check that the PDF renders. Optionally
    check response headers on an asset: `Cache-Control: public,
    max-age=31536000, immutable` and `Content-Type: application/wasm` for the
-   split parts.
+   split parts. Check that `/robots.txt`, `/sitemap.xml`, `/llms.txt` and
+   `/og/wisch.png` return the files, not the HTML shell.
+7. **Search consoles.** Optionally add `wisch.daugt.com` to Google Search
+   Console and Bing Webmaster Tools, submit
+   `https://wisch.daugt.com/sitemap.xml`, and check the share card with a
+   preview tool such as the LinkedIn Post Inspector.
 6. **Ongoing deploys.** Pushes to `main` deploy to production automatically.
    Pull requests create preview deployments under `*.wisch.pages.dev` unless
    preview deployments are disabled in the project settings.

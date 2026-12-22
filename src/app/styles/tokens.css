@@ -36,7 +36,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --font-title: 'Literata', Georgia, serif;
   --font-ui: 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -56,14 +56,20 @@
   --selected: #dde6d7;
   --selection: #cbdcc4;
 
-  /* Draft blue: focus and agent edits. */
+  /* The folded-strip mark: front faces in ink, back faces a quieter green. */
+  --mark-front: var(--ink);
+  --mark-back: #7e957f;
+
+  /* Draft blue stays for agent edits. */
   --accent: #1f3d8c;
   --accent-soft: #e3e8f5;
-  --focus: var(--accent);
 
-  /* daugt green: placeholders and fields. */
+  /* daugt green: focus rings, placeholders and fields. */
   --field: #3e6b45;
   --field-soft: #e4ece0;
+  --focus: var(--field);
+  --focus-soft: var(--field-soft);
+  --stamp-soft: var(--focus-soft);
 
   --error: #b3261e;
   --error-soft: #f9e5e2;
@@ -91,8 +97,8 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='dark'] {
+    color-scheme: dark;
     --ground: #141a16;
     --pane: #19201b;
     --raised: #212a23;
@@ -106,12 +112,16 @@
     --selected: #2b392e;
     --selection: #34503b;
 
+    --mark-back: #6e8470;
+
     --accent: #93abef;
     --accent-soft: #1f2840;
-    --focus: var(--accent);
 
     --field: #9cc69f;
     --field-soft: #1f2e22;
+    --focus: var(--field);
+    --focus-soft: var(--field-soft);
+    --stamp-soft: var(--focus-soft);
 
     --error: #f2948a;
     --error-soft: #3a1f1c;
@@ -125,5 +135,4 @@
     --sheet-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.5);
 
     --popup-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
-  }
 }

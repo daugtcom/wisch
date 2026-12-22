@@ -18,6 +18,9 @@ import {
   type FieldSpec,
 } from './fields-model'
 import { PlusIcon } from './icons'
+import { allDocumentLanguages, addDocumentLanguage, useCustomDocumentLanguages } from './document-languages'
+import { PickerSelect } from './PickerSelect'
+import { useT } from './preferences'
 
 const NO_PROFILE = '__none__'
 
@@ -43,7 +46,15 @@ export function Fields({
   files,
   onChange,
 }: FieldsProps) {
+  const t = useT()
   const [yamlMode, setYamlMode] = useState(false)
+  const [addingLanguage, setAddingLanguage] = useState(false)
+  const [languageDraft, setLanguageDraft] = useState('')
+  const [languageError, setLanguageError] = useState<string>()
+  const customLanguages = useCustomDocumentLanguages()
+  const documentLanguages = useMemo(() => allDocumentLanguages(customLanguages), [customLanguages])
+  const languageId = useId()
+  const languageInputId = useId()
   const parsed = useMemo(() => parseDocument(source, filename), [source, filename])
   const data = parsed.data as Record<string, unknown>
   const parseErrors = parsed.diagnostics.filter(diagnostic => diagnostic.severity === 'error')
@@ -64,7 +75,7 @@ export function Fields({
     if (result.changed) onChange(result.source)
   }
 
-  const applySetting = (key: 'profile' | 'theme' | 'layout', raw: string) => {
+  const applySetting = (key: 'profile' | 'theme' | 'layout' | 'locale', raw: string) => {
     const value = raw === '' ? undefined : raw === NO_PROFILE ? null : raw
     updateField([key], value)
   }
@@ -73,6 +84,20 @@ export function Fields({
     data.profile === undefined ? '' : data.profile === null ? NO_PROFILE : String(data.profile)
   const themeValue = typeof data.theme === 'string' ? data.theme : ''
   const layoutValue = typeof data.layout === 'string' ? data.layout : ''
+  const localeValue = typeof data.locale === 'string' ? data.locale : ''
+  const missingLanguage = localeValue !== '' && !documentLanguages.some(entry => entry.tag.toLowerCase() === localeValue.toLowerCase())
+
+  function addLanguage() {
+    const tag = addDocumentLanguage(languageDraft)
+    if (!tag) {
+      setLanguageError(t('Enter a language tag like sl-SI or pt-BR.', 'Gib einen Sprachcode wie sl-SI oder pt-BR ein.'))
+      return
+    }
+    applySetting('locale', tag)
+    setAddingLanguage(false)
+    setLanguageDraft('')
+    setLanguageError(undefined)
+  }
 
   const declaredFields = model.filter(field => field.declared)
   const extraFields = model.filter(field => !field.declared)
@@ -80,21 +105,21 @@ export function Fields({
   return (
     <section className="fields" aria-labelledby="fields-title">
       <div className="fields-head">
-        <h2 className="pane-title" id="fields-title">Fields</h2>
+        <h2 className="pane-title" id="fields-title">{t('Fields', 'Felder')}</h2>
         <button
           className="button fields-toggle"
           type="button"
           aria-pressed={yamlMode}
           onClick={() => setYamlMode(mode => !mode)}
         >
-          {yamlMode ? 'Edit as form' : 'Edit as YAML'}
+          {yamlMode ? t('Edit as form', 'Als Formular bearbeiten') : t('Edit as YAML', 'Als YAML bearbeiten')}
         </button>
       </div>
 
       {!malformed && (
-        <div className="pickers" role="group" aria-label="Document settings">
+        <div className="pickers" role="group" aria-label={t('Document settings', 'Dokumenteinstellungen')}>
           <Picker
-            label="Profile"
+            label={t('Profile', 'Profil')}
             field="profile"
             value={profileValue}
             options={options.profiles}
@@ -102,19 +127,85 @@ export function Fields({
             onChange={value => applySetting('profile', value)}
           />
           <Picker
-            label="Theme"
+            label={t('Theme', 'Design')}
             field="theme"
             value={themeValue}
             options={options.themes}
             onChange={value => applySetting('theme', value)}
           />
           <Picker
-            label="Layout"
+            label={t('Layout', 'Layout')}
             field="layout"
             value={layoutValue}
             options={options.layouts}
             onChange={value => applySetting('layout', value)}
           />
+          <div className="picker">
+            <label className="picker-label" htmlFor={languageId}>{t('Document language', 'Dokumentsprache')}</label>
+            <PickerSelect
+              id={languageId}
+              data-field="locale"
+              value={localeValue}
+              onChange={value => {
+                if (value === '__custom_language__') {
+                  setAddingLanguage(true)
+                  setLanguageError(undefined)
+                } else {
+                  setAddingLanguage(false)
+                  applySetting('locale', value)
+                }
+              }}
+              items={[
+                { value: '', label: t('Default', 'Standard'), optionLabel: t('Follow workspace or browser', 'Wie Arbeitsbereich oder Browser') },
+                ...documentLanguages.map(language => ({ value: language.tag, label: language.label })),
+                ...(missingLanguage ? [{ value: localeValue, label: t(`${localeValue} (missing)`, `${localeValue} (fehlt)`) }] : []),
+                { value: '__custom_language__', label: t('Add language…', 'Sprache hinzufügen…') },
+              ]}
+            />
+          </div>
+          {addingLanguage && (
+            <form
+              className="locale-add"
+              onSubmit={event => {
+                event.preventDefault()
+                addLanguage()
+              }}
+            >
+              <label className="picker-label" htmlFor={languageInputId}>{t('Add a document language', 'Dokumentsprache hinzufügen')}</label>
+              <div className="locale-add-row">
+                <input
+                  id={languageInputId}
+                  className="field-input"
+                  placeholder="sl-SI"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={languageDraft}
+                  aria-invalid={languageError ? true : undefined}
+                  onChange={event => {
+                    setLanguageDraft(event.target.value)
+                    setLanguageError(undefined)
+                  }}
+                />
+                <button className="button" data-size="small" type="submit" disabled={!languageDraft.trim()}>
+                  {t('Add', 'Hinzufügen')}
+                </button>
+                <button
+                  className="button"
+                  data-size="small"
+                  type="button"
+                  onClick={() => {
+                    setAddingLanguage(false)
+                    setLanguageDraft('')
+                    setLanguageError(undefined)
+                  }}
+                >
+                  {t('Cancel', 'Abbrechen')}
+                </button>
+              </div>
+              <p className="field-help">{t('Use a BCP 47 language tag, for example sl-SI, pt-BR or zh-Hans.', 'Verwende einen BCP-47-Sprachcode, zum Beispiel sl-SI, pt-BR oder zh-Hans.')}</p>
+              {languageError && <p className="field-error" role="alert">{languageError}</p>}
+            </form>
+          )}
         </div>
       )}
 
@@ -128,16 +219,14 @@ export function Fields({
             }}
           />
           <p className="fields-yaml-hint">
-            The YAML block between the <code>---</code> lines. Edits write to the same file as the
-            editor below.
+            {t('The YAML block between the', 'Der YAML-Block zwischen den')} <code>---</code> {t('lines. Edits write to the same file as the editor below.', 'Zeilen. Änderungen landen in derselben Datei wie im Editor unten.')}
           </p>
         </div>
       ) : (
         <>
           {malformed && (
             <div className="fields-notice" role="alert">
-              Frontmatter has a problem: {parseErrors[0]?.message} Fix it in the editor or switch to
-              “Edit as YAML”.
+              {t('Frontmatter has a problem:', 'Problem im Frontmatter:')} {parseErrors[0]?.message} {t('Fix it in the editor or switch to “Edit as YAML”.', 'Behebe es im Editor oder wechsle zu „Als YAML bearbeiten“.')}
             </div>
           )}
           {layoutErrors && layoutErrors.length > 0 && (
@@ -145,8 +234,7 @@ export function Fields({
           )}
           {!malformed && model.length === 0 && (
             <p className="fields-empty">
-              No fields yet. Fields come from the layout and the YAML block between <code>---</code>{' '}
-              lines at the top of the document.
+              {t('No fields yet. Fields come from the layout and the YAML block between', 'Noch keine Felder. Felder kommen aus dem Layout und dem YAML-Block zwischen')} <code>---</code>{' '}{t('lines at the top of the document.', 'Zeilen am Anfang des Dokuments.')}
             </p>
           )}
           {!malformed && model.length > 0 && (
@@ -168,7 +256,7 @@ export function Fields({
               {extraFields.length > 0 && (
                 <div className="fields-extra">
                   {declaredFields.length > 0 && (
-                    <h3 className="fields-section-title">More fields</h3>
+                    <h3 className="fields-section-title">{t('More fields', 'Weitere Felder')}</h3>
                   )}
                   <div className="fields-grid">
                     {extraFields.map(field => (
@@ -207,25 +295,24 @@ function Picker({
   includeNone?: boolean
   onChange: (value: string) => void
 }) {
+  const t = useT()
   const id = useId()
   const missing = value !== '' && value !== NO_PROFILE && !options.includes(value)
   return (
     <div className="picker">
       <label className="picker-label" htmlFor={id}>{label}</label>
-      <select
+      <PickerSelect
         id={id}
-        className="picker-select"
         data-field={field}
         value={value}
-        onChange={event => onChange(event.target.value)}
-      >
-        <option value="">Workspace default</option>
-        {includeNone && <option value={NO_PROFILE}>No letterhead</option>}
-        {options.map(option => (
-          <option key={option} value={option}>{option}</option>
-        ))}
-        {missing && <option value={value}>{value} (missing)</option>}
-      </select>
+        onChange={onChange}
+        items={[
+          { value: '', label: t('Default', 'Standard'), optionLabel: t('Workspace default', 'Standard des Arbeitsbereichs') },
+          ...(includeNone ? [{ value: NO_PROFILE, label: 'No letterhead' }] : []),
+          ...options.map(option => ({ value: option, label: option })),
+          ...(missing ? [{ value, label: t(`${value} (missing)`, `${value} (fehlt)`) }] : []),
+        ]}
+      />
     </div>
   )
 }
@@ -363,6 +450,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
         className="field-input field-textarea"
         data-field={field}
         rows={3}
+        autoComplete="off"
         value={valueText}
         aria-describedby={described}
         aria-invalid={invalid || undefined}
@@ -377,6 +465,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
         className="field-input"
         data-field={field}
         type="number"
+        autoComplete="off"
         step="any"
         value={typeof shown === 'number' && Number.isFinite(shown) ? String(shown) : ''}
         aria-describedby={described}
@@ -397,6 +486,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
         className="field-input"
         data-field={field}
         type="date"
+        autoComplete="off"
         value={typeof shown === 'string' ? shown : ''}
         aria-describedby={described}
         aria-invalid={invalid || undefined}
@@ -411,6 +501,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
         className="field-input"
         data-field={field}
         type="text"
+        autoComplete="off"
         value={valueText}
         aria-describedby={described}
         aria-invalid={invalid || undefined}
@@ -442,6 +533,7 @@ function ObjectField({ spec, path, problems, children }: {
   problems: ReadonlyMap<string, FieldProblem[]>
   children: ReactNode
 }) {
+  const t = useT()
   const id = useId()
   const helpId = `${id}-help`
   const problemId = `${id}-problem`
@@ -459,7 +551,7 @@ function ObjectField({ spec, path, problems, children }: {
       </legend>
       <Hints spec={spec} helpId={helpId} problemId={problemId} errors={errors} />
       {(!spec.fields || spec.fields.length === 0) ? (
-        <p className="field-help">No fields yet.</p>
+        <p className="field-help">{t('No fields yet.', 'Noch keine Felder.')}</p>
       ) : (
         <div className="fields-grid">{children}</div>
       )}
@@ -474,6 +566,7 @@ function ListField({ spec, path, value, problems, onChange }: {
   problems: ReadonlyMap<string, FieldProblem[]>
   onChange: (path: FieldPath, value: unknown) => void
 }) {
+  const t = useT()
   const id = useId()
   const helpId = `${id}-help`
   const problemId = `${id}-problem`
@@ -493,24 +586,24 @@ function ListField({ spec, path, value, problems, onChange }: {
         {spec.label}
       </legend>
       <Hints spec={spec} helpId={helpId} problemId={problemId} errors={errors} />
-      {items.length === 0 && <p className="field-help">No items yet.</p>}
+      {items.length === 0 && <p className="field-help">{t('No items yet.', 'Noch keine Einträge.')}</p>}
       {items.length > 0 && (
         <div className="list-items">
           {items.map((item, index) => (
             <div className="list-item" key={index}>
               <div className="list-item-head">
-                <h4 className="list-item-title">Item {index + 1}</h4>
+                <h4 className="list-item-title">{t('Item', 'Eintrag')} {index + 1}</h4>
                 <button
                   className="text-button"
                   type="button"
-                  aria-label={`Remove item ${index + 1}`}
+                  aria-label={t(`Remove item ${index + 1}`, `Eintrag ${index + 1} entfernen`)}
                   onClick={() => onChange([...path, index], undefined)}
                 >
-                  Remove
+                  {t('Remove', 'Entfernen')}
                 </button>
               </div>
               {of.length === 0 ? (
-                <p className="field-help">This item has no fields.</p>
+                <p className="field-help">{t('This item has no fields.', 'Dieser Eintrag hat keine Felder.')}</p>
               ) : (
                 <div className="fields-grid">
                   {of.map(child => (
@@ -534,7 +627,7 @@ function ListField({ spec, path, value, problems, onChange }: {
         type="button"
         onClick={() => onChange([...path, items.length], newListItem(spec))}
       >
-        <PlusIcon /> Add item
+        <PlusIcon /> {t('Add item', 'Eintrag hinzufügen')}
       </button>
     </fieldset>
   )

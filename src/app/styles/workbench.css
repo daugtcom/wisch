@@ -1,5 +1,7 @@
 .workbench {
   display: grid;
+  /* The column never grows past the viewport, whatever the bars contain. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
@@ -17,10 +19,6 @@
 
 .topbar .wordmark {
   flex: none;
-}
-
-.wordmark-dot {
-  margin-left: 1px;
 }
 
 .doc-title {
@@ -63,8 +61,93 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 248px minmax(340px, 1fr) minmax(380px, 1.1fr);
+  grid-template-columns: 248px minmax(340px, 1fr) minmax(380px, 1.3fr);
   min-height: 0;
+}
+
+.layout.pane-layout,
+.brand-layout.pane-layout {
+  display: flex;
+  grid-template-columns: none;
+  min-width: 0;
+}
+
+.pane-layout .pane {
+  border-right: 0;
+}
+
+/*
+ * Pane edges: the separator itself is the 1px hairline, so lines meet the
+ * pane grid exactly and T-junctions close. A wider invisible strip (::after)
+ * takes the pointer; a 3px bar (::before) appears on hover, drag and focus.
+ */
+.pane-handle {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  background: var(--line);
+  outline: none;
+}
+
+.pane-handle[aria-orientation='vertical'] {
+  width: 1px;
+  cursor: col-resize;
+}
+
+.pane-handle[aria-orientation='horizontal'] {
+  height: 1px;
+  cursor: row-resize;
+}
+
+.pane-handle::after {
+  content: '';
+  position: absolute;
+}
+
+.pane-handle[aria-orientation='vertical']::after {
+  inset: 0 -4px;
+}
+
+.pane-handle[aria-orientation='horizontal']::after {
+  inset: -4px 0;
+}
+
+.pane-handle::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  background: var(--faint);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.pane-handle[aria-orientation='vertical']::before {
+  inset: 0 -1px;
+}
+
+.pane-handle[aria-orientation='horizontal']::before {
+  inset: -1px 0;
+}
+
+.pane-handle:is(:hover, [data-separator='hover'])::before {
+  opacity: 1;
+  transition-delay: 60ms;
+}
+
+.pane-handle[data-separator='active']::before {
+  background: var(--ink);
+  opacity: 1;
+  transition-delay: 0ms;
+}
+
+.pane-handle:focus-visible {
+  outline: none;
+}
+
+.pane-handle:focus-visible::before {
+  background: var(--focus);
+  opacity: 1;
 }
 
 .layout:has(> .notice) {
@@ -86,15 +169,20 @@
   background: var(--pane);
 }
 
-.pane-center {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+.pane-center-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
-.pane-center > .pane-fields {
-  max-height: 38vh;
-  overflow-y: auto;
-  border-bottom: 1px solid var(--line);
+.pane-center {
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane-layout .pane-fields {
+  background: var(--ground);
 }
 
 .pane-editor {
@@ -121,7 +209,7 @@
 
 /* Files */
 .files {
-  padding: 10px 8px 8px;
+  padding: 8px 8px 12px;
 }
 
 .files-head {
@@ -191,6 +279,68 @@
   padding-left: 14px;
 }
 
+.document-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  border-radius: var(--radius);
+  transition: background-color 120ms var(--ease-out);
+}
+
+.document-row:is(:hover, :has([data-popup-open])) {
+  background: var(--hover);
+}
+
+.document-row:has([aria-current='page']) {
+  background: var(--selected);
+}
+
+.document-row > .tree-row:is(:hover, [aria-current='page']) {
+  background: transparent;
+}
+
+.document-row > .tree-row {
+  padding-right: 4px;
+}
+
+.document-menu {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Keep the whole end of the row clickable; inset only the visible highlight. */
+.document-menu svg {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: var(--radius-small);
+}
+
+.document-menu:is(:hover, [data-popup-open]) svg {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
+.menu-item[data-action='delete'] {
+  color: var(--error);
+}
+
+.button[data-variant='primary'][data-action='delete'] {
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--ground);
+}
+
+.tree-row.file-row {
+  padding-left: 31px;
+}
+
 .tree-row {
   display: flex;
   align-items: center;
@@ -244,15 +394,18 @@
 
 /* Fields: pickers, form controls and the raw YAML editor. */
 .fields {
-  padding: 14px 20px 16px;
+  container-type: inline-size;
+  padding: 0 20px 18px;
 }
 
+/* The head row matches the Preview head so pane titles share one line. */
 .fields-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  min-height: 45px;
+  margin-bottom: 2px;
 }
 
 .fields-head .pane-title {
@@ -290,6 +443,7 @@
 
 .fields-empty code {
   padding: 1px 4px;
+  white-space: nowrap;
   border-radius: 3px;
   background: var(--sunken);
   font-size: 0.86em;
@@ -309,17 +463,55 @@
 
 .pickers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Bottom-aligned, so selects stay in line when a long label wraps. */
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
+}
+
+/* All four settings in one row once each has room; otherwise a tidy 2×2 block. */
+@container (min-width: 440px) {
+  .pickers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 220px) {
+  .pickers {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .picker {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
+}
+
+.locale-add {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.locale-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.locale-add-row .field-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+
+.locale-add .field-help {
+  margin: 0;
 }
 
 .picker-label {
@@ -351,7 +543,7 @@
 .picker-select:focus-visible {
   border-color: var(--focus);
   outline: none;
-  box-shadow: 0 0 0 2px var(--stamp-soft);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .fields-form {
@@ -375,7 +567,7 @@
 
 .fields-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 10px 12px;
   align-items: start;
 }
@@ -437,7 +629,7 @@
 .field-input:focus-visible {
   border-color: var(--focus);
   outline: none;
-  box-shadow: 0 0 0 2px var(--stamp-soft);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .field-textarea {
@@ -779,6 +971,7 @@
 
 /* Preview: the desk, with white paper on it (dimmed in dark mode). */
 .preview {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -788,10 +981,11 @@
 .preview-head {
   display: flex;
   flex: none;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 20px 11px;
+  min-height: 46px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--desk);
 }
@@ -800,7 +994,57 @@
   margin: 0;
 }
 
+.preview:fullscreen {
+  background: var(--desk);
+}
+
+@container (max-width: 365px) {
+  .preview .preview-meta {
+    display: none;
+  }
+  .preview .preview-head {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+
+.preview-tools {
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-tools button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.preview-tools button:nth-of-type(2) {
+  min-width: 52px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.preview-tools button:enabled:hover {
+  background: var(--hover);
+}
+
+.preview-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .preview-meta {
+  margin-right: 12px;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -811,7 +1055,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 28px 32px 48px;
+  padding: 18px 18px 40px;
   overflow-y: auto;
 }
 
@@ -823,7 +1067,6 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 720px;
   margin: 0 auto;
   transition: opacity 200ms var(--ease-out);
 }
@@ -876,59 +1119,20 @@
 
 .preview-starting {
   display: grid;
-  gap: 18px;
-  max-width: 720px;
-  margin: 0 auto;
+  justify-items: center;
+  align-content: center;
+  min-height: 65%;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
-.sheet-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  aspect-ratio: 210 / 297;
-  padding: 12%;
-  border-radius: 2px;
-  background: var(--paper);
-  box-shadow: var(--paper-shadow);
-  filter: var(--paper-filter);
-  transition: filter 200ms var(--ease-out);
-  animation: skeleton 2.4s ease-in-out infinite alternate;
-}
-
-.sheet-skeleton span {
-  display: block;
-  height: 6px;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--ink) 18%, transparent);
-}
-
-.sheet-skeleton span:first-child {
-  width: 44%;
-  height: 10px;
-  margin-bottom: 4%;
-  background: color-mix(in oklab, var(--ink) 32%, transparent);
-}
-
-.sheet-skeleton span:nth-child(2) {
-  width: 100%;
-}
-
-.sheet-skeleton span:nth-child(3) {
-  width: 94%;
-}
-
-.sheet-skeleton span:nth-child(4) {
-  width: 86%;
-}
-
-.sheet-skeleton span:nth-child(5) {
-  width: 52%;
-}
-
-@keyframes skeleton {
-  to {
-    opacity: 0.62;
-  }
+.preview-starting progress {
+  margin: 12px 0;
+  width: min(260px, 85%);
+  height: 8px;
+  accent-color: var(--field);
 }
 
 .preview-note {
@@ -960,7 +1164,7 @@
   justify-content: space-between;
   gap: 20px;
   height: 32px;
-  padding: 0 14px;
+  padding: 0 8px 0 14px;
   border-top: 1px solid var(--line);
   background: var(--pane);
   color: var(--muted);
@@ -1316,6 +1520,25 @@
   margin-bottom: 8px;
 }
 
+.agent-help {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.agent-help:last-child {
+  margin-bottom: 0;
+}
+
+.agent-help-intro {
+  margin-top: -2px;
+}
+
+.agent-help-panel .pane-title {
+  margin-bottom: 10px;
+}
+
 .agent-activity-empty {
   margin: 0;
   color: var(--muted);
@@ -1466,18 +1689,12 @@
   background: var(--desk);
 }
 
-.tab-panel .preview-head {
-  display: none;
-}
-
 .tab-panel .preview-desk {
   padding: 16px 16px 32px;
 }
 
-.tab-panel .pages,
-.tab-panel .preview-starting {
+.tab-panel .pages {
   gap: 16px;
-  max-width: 560px;
 }
 
 .sheet-backdrop {
@@ -1573,6 +1790,7 @@
 
 .history-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
   align-content: start;
   gap: 14px;
@@ -1963,7 +2181,7 @@
 
   .statusbar {
     gap: 12px;
-    padding: 0 12px;
+    padding: 0 6px 0 12px;
   }
 
   .status-right {
@@ -1982,6 +2200,52 @@
     display: none;
   }
 
+  /* Phone editor: the mark alone stands for Wisch and Files is an icon, so every action fits. */
+  .topbar:has(.topbar-files) {
+    gap: 8px;
+  }
+
+  .topbar:has(.topbar-files) :is(.wordmark-text, .doc-title),
+  .topbar-files-label,
+  .status-history-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .topbar-files.button {
+    width: 34px;
+    padding: 0;
+  }
+
+  .topbar-files svg {
+    margin: 0;
+  }
+
+  .topbar:has(.topbar-files) .wisch-mark {
+    margin-right: 0;
+  }
+
+  /* Long translations may still overflow: scroll the actions rather than clip them. */
+  .topbar-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: -4px -4px -4px auto;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
   .status-left {
     gap: 10px;
   }
@@ -1993,4 +2257,144 @@
   .history-head {
     padding: 10px 8px 10px 16px;
   }
+}
+
+.agent-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.agent-dialog-section {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.agent-dialog-section h3 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--text-base);
+  font-weight: 550;
+}
+
+.agent-dialog-section p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.agent-dialog-activity {
+  max-height: min(42vh, 320px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--pane);
+}
+
+.agent-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.agent-stats > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--pane);
+}
+
+.agent-stats dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.agent-stats dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .agent-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Sidebar settings link, drag-to-move and folder drop highlight. */
+.files {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.files > .tree,
+.files > .files-empty,
+.files > .files-drag-error {
+  flex: 0 1 auto;
+}
+
+.files-settings {
+  margin-top: auto;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+}
+
+.files-settings .rail-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.files-settings .rail-link:hover {
+  background: var(--hover);
+}
+
+.files-settings .rail-link svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.files-drag-error {
+  margin: 0 8px 8px;
+  color: var(--error);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.files[data-drop-target] {
+  background: color-mix(in oklab, var(--hover) 55%, var(--pane));
+}
+
+.files-head[data-drop-target] {
+  border-radius: var(--radius);
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+.folder-item[data-drop-target] > .document-row,
+.folder-item[data-drop-target] > .tree-row {
+  border-radius: var(--radius);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+.tree-row[draggable='true'] {
+  cursor: grab;
 }

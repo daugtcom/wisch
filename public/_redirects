@@ -1,6 +1,12 @@
 # Serve existing static assets before the SPA shell catch-all.
 /assets/* /assets/:splat 200
+/og/* /og/:splat 200
 /sw.js /sw.js 200
+/favicon.svg /favicon.svg 200
+/robots.txt /robots.txt 200
+/sitemap.xml /sitemap.xml 200
+/llms.txt /llms.txt 200
+/site.webmanifest /site.webmanifest 200
 
 # Catch all other routes and rewrite them to the SPA shell.
 /* /_shell.html 200

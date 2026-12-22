@@ -340,6 +340,41 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
       })
     }),
 
+    mkdir: path => guard(() => exclusive(async () => {
+      const normalized = normalizePath(path)
+      if (!normalized.ok) return normalized
+      const key = normalized.value
+      try {
+        // Creating the missing parents of `key/x` creates `key` itself as a directory.
+        await directory(await root(), `${key}/x`, true)
+        return { ok: true, value: undefined } as const
+      } catch (error) {
+        if (isError(error, 'TypeMismatchError')) return invalid(key)
+        throw error
+      }
+    })),
+
+    deleteDirectory: path => guard(() => exclusive(async () => {
+      const located = await locate(root, path)
+      if (!located.ok) return located
+      const { path: normalized, name, parent } = located.value
+      if (!parent) return notFound(normalized)
+      try {
+        const handle = await parent.getDirectoryHandle(name)
+        for await (const child of handle.values()) {
+          if (!isSwapFile(child)) {
+            return { ok: false, error: { code: 'conflict', path: normalized, actualVersionTag: null } } as const
+          }
+        }
+        await parent.removeEntry(name)
+        return { ok: true, value: undefined } as const
+      } catch (error) {
+        if (isError(error, 'TypeMismatchError')) return invalid(normalized)
+        if (isError(error, 'NotFoundError')) return notFound(normalized)
+        throw error
+      }
+    })),
+
     delete: (path, expected) => guard(() =>
       exclusive(async () => {
         const located = await locate(root, path)

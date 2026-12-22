@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useEffect, useRef, useState } from 'react'
+import { useT } from './preferences'
 import { isSentDate, localDateString, sentFileName } from './sent'
 
 export interface MarkSentDialogInput {
@@ -25,6 +26,7 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
   blockingCount: number
   onConfirm: (input: MarkSentDialogInput) => Promise<MarkSentDialogOutcome>
 }) {
+  const t = useT()
   const [note, setNote] = useState('')
   const [date, setDate] = useState(() => localDateString())
   const [savePdf, setSavePdf] = useState(false)
@@ -65,20 +67,20 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop" />
         <Dialog.Popup className="dialog dialog-narrow" aria-labelledby="mark-sent-title" initialFocus={noteRef}>
-          <Dialog.Title className="dialog-title" id="mark-sent-title">Mark as sent</Dialog.Title>
+          <Dialog.Title className="dialog-title" id="mark-sent-title">{t('Mark as sent', 'Als gesendet markieren')}</Dialog.Title>
           <Dialog.Description className="dialog-text">
-            Wisch keeps a copy of the document in history and remembers this as the version you sent.
+            {t('Wisch keeps a copy of the document in history and remembers this as the version you sent.', 'Wisch bewahrt eine Kopie des Dokuments im Verlauf auf und merkt sich diese Fassung als die gesendete Version.')}
           </Dialog.Description>
 
           <div className="dialog-field">
-            <label className="dialog-label" htmlFor="mark-sent-note">Note (optional)</label>
+            <label className="dialog-label" htmlFor="mark-sent-note">{t('Note (optional)', 'Notiz (optional)')}</label>
             <input
               id="mark-sent-note"
               ref={noteRef}
               className="dialog-input"
               type="text"
               autoComplete="off"
-              placeholder="Sent to Stadt Wien"
+              placeholder={t('Sent to Stadt Wien', 'Gesendet an Stadt Wien')}
               value={note}
               onChange={event => {
                 setNote(event.target.value)
@@ -88,7 +90,7 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
           </div>
 
           <div className="dialog-field">
-            <label className="dialog-label" htmlFor="mark-sent-date">Date sent</label>
+            <label className="dialog-label" htmlFor="mark-sent-date">{t('Date sent', 'Sendedatum')}</label>
             <input
               id="mark-sent-date"
               className="dialog-input dialog-date"
@@ -114,16 +116,15 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
                     setError(undefined)
                   }}
                 />
-                <span>Also save the PDF next to the document</span>
+                <span>{t('Also save the PDF next to the document', 'PDF auch neben dem Dokument speichern')}</span>
               </label>
               {savePdf && (blocked ? (
                 <p className="dialog-warning" role="alert">
-                  The PDF cannot be saved while {blockingCount === 1 ? '1 problem blocks' : `${blockingCount} problems block`} export.
-                  Fix {blockingCount === 1 ? 'it' : 'them'} or uncheck this option.
+                  {t(`The PDF cannot be saved while ${blockingCount === 1 ? '1 problem blocks' : `${blockingCount} problems block`} export. Fix ${blockingCount === 1 ? 'it' : 'them'} or uncheck this option.`, blockingCount === 1 ? 'Die PDF kann nicht gespeichert werden, solange 1 Problem den Export blockiert. Behebe es oder deaktiviere diese Option.' : `Die PDF kann nicht gespeichert werden, solange ${blockingCount} Probleme den Export blockieren. Behebe sie oder deaktiviere diese Option.`)}
                 </p>
               ) : (
                 <p className="dialog-hint">
-                  Saves as {pdfName} in the same folder. Existing files are never overwritten.
+                  {t(`Saves as ${pdfName} in the same folder. Existing files are never overwritten.`, `Wird als ${pdfName} im selben Ordner gespeichert. Vorhandene Dateien werden nie überschrieben.`)}
                 </p>
               ))}
             </div>
@@ -132,7 +133,7 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
           {error && <p className="dialog-error" role="alert">{error}</p>}
 
           <div className="dialog-actions">
-            <Dialog.Close className="button">Cancel</Dialog.Close>
+            <Dialog.Close className="button">{t('Cancel', 'Abbrechen')}</Dialog.Close>
             <button
               className="button"
               data-variant="primary"
@@ -140,7 +141,7 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
               disabled={!canConfirm}
               onClick={() => void confirm()}
             >
-              {busy ? 'Marking…' : 'Mark as sent'}
+              {busy ? t('Marking…', 'Wird markiert…') : t('Mark as sent', 'Als gesendet markieren')}
             </button>
           </div>
         </Dialog.Popup>

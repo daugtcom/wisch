@@ -25,7 +25,11 @@ export function useAnalysis(
       error => { if (!cancelled) console.warn('Wisch could not analyse the document.', error) },
     )
     void run()
-    const stop = index.onChange(() => void run())
+    const stop = index.onChange((_, changedPath) => {
+      // Saving the source or recording an export must not replace the PDF
+      // underneath a click. Source edits already trigger the effect above.
+      if (changedPath !== path && !changedPath.startsWith('.wisch/')) void run()
+    })
     return () => {
       cancelled = true
       stop()

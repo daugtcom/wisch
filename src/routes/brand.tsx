@@ -1,23 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { BrandArea, isBrandTab, type BrandTab } from '../app/brand/BrandArea'
-import { BROWSER_WORKSPACE } from '../app/workspaces'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { validateSettingsSearch } from '../app/brand/SettingsArea'
 
-interface BrandSearch {
-  ws: string
-  tab?: BrandTab
-  id?: string
-}
-
+// Brand is now part of Settings; old links and bookmarks open the same section there.
 export const Route = createFileRoute('/brand')({
-  validateSearch: (search: Record<string, unknown>): BrandSearch => ({
-    ws: typeof search.ws === 'string' && search.ws ? search.ws : BROWSER_WORKSPACE,
-    ...(isBrandTab(search.tab) ? { tab: search.tab } : {}),
-    ...(typeof search.id === 'string' && search.id ? { id: search.id } : {}),
-  }),
-  component: Brand,
+  validateSearch: validateSettingsSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/settings', search, replace: true })
+  },
 })
-
-function Brand() {
-  const { ws, tab, id } = Route.useSearch()
-  return <BrandArea ws={ws} tab={tab} id={id} />
-}

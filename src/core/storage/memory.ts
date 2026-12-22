@@ -59,6 +59,34 @@ export class MemoryWorkspace {
         return { ok: true, value: { bytes: file.bytes.slice(), versionTag: file.versionTag } }
       },
       write: async (path, bytes, expected) => this.revoked ? permissionLost : this.put(path, bytes, expected),
+      mkdir: async path => {
+        if (this.revoked) return permissionLost
+        const result = normalizePath(path)
+        if (!result.ok) return result
+        const key = result.value
+        if (this.nodes.get(key)?.kind === 'file' || parents(key).some(parent => this.file(parent))) {
+          return { ok: false, error: { code: 'invalid-path', path: key } }
+        }
+        for (const parent of parents(key)) {
+          if (!this.nodes.has(parent)) this.nodes.set(parent, { kind: 'directory' })
+        }
+        this.nodes.set(key, { kind: 'directory' })
+        return { ok: true, value: undefined }
+      },
+      deleteDirectory: async path => {
+        if (this.revoked) return permissionLost
+        const result = normalizePath(path)
+        if (!result.ok) return result
+        const key = result.value
+        const node = this.nodes.get(key)
+        if (!node) return notFound(key)
+        if (node.kind !== 'directory') return { ok: false, error: { code: 'invalid-path', path: key } }
+        for (const child of this.nodes.keys()) {
+          if (child.startsWith(`${key}/`)) return { ok: false, error: { code: 'conflict', path: key, actualVersionTag: null } }
+        }
+        this.nodes.delete(key)
+        return { ok: true, value: undefined }
+      },
       delete: async (path, expected) => {
         if (this.revoked) return permissionLost
         const result = this.resolveFile(path, expected)

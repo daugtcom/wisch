@@ -1,13 +1,43 @@
-/* Brand area: profiles, themes and layouts with a live sample letter. */
+/* Settings: workspace defaults, profiles, themes and layouts with a live sample letter. */
+.brand-json .cm-layout-field {
+  font-style: normal;
+}
+
+.brand-json .cm-layout-field.cm-key,
+.cm-typst-keyword {
+  color: var(--focus);
+  font-weight: 600;
+}
+
+.brand-json .cm-typst-string {
+  color: var(--field);
+}
+
 .brand-layout {
-  display: grid;
-  grid-template-columns: 248px minmax(340px, 1fr) minmax(380px, 1.1fr);
   min-height: 0;
+}
+
+.brand-editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.brand-editor-panel > .brand-editor-pane {
+  flex: 1;
+  min-height: 0;
+  border-right: 0;
+}
+
+/* "Back to" and "Editor" are separate flex items; keep a word space between them, not the button gap. */
+.brand-back {
+  gap: 0.28em;
 }
 
 /* Navigation: the same quiet ledger as Files, grouped by kind. */
 .brand-nav {
-  padding-top: 10px;
+  padding-top: 9px;
   padding-bottom: 24px;
 }
 
@@ -77,27 +107,41 @@
   text-transform: uppercase;
 }
 
-.brand-builtins {
-  gap: 0;
-}
-
 .brand-builtin {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 30px;
-  padding: 4px 8px;
+  gap: 2px;
+  border-radius: var(--radius);
+  transition: background-color 120ms var(--ease-out);
 }
 
-.brand-builtin-name {
+.brand-builtin:hover {
+  background: var(--hover);
+}
+
+.brand-builtin:has([aria-current='page']) {
+  background: var(--selected);
+}
+
+.brand-builtin > .tree-row {
+  flex: 1;
+  min-width: 0;
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
+}
+
+.brand-builtin > .tree-row:is(:hover, [aria-current='page']) {
+  background: transparent;
+}
+
+.brand-builtin > .tree-row[aria-current='page'] {
+  color: var(--ink);
 }
 
 .brand-duplicate {
-  padding: 2px 4px;
+  flex: none;
+  margin-right: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 0.6875rem;
   text-align: right;
@@ -111,6 +155,11 @@
 .brand-duplicate:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.brand-dialog-id {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .brand-inline-error {
@@ -137,7 +186,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 20px 10px;
+  /* Same height as the Preview head, so both header rules form one line. */
+  min-height: 46px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--ground);
 }
@@ -539,7 +590,56 @@
 }
 
 .brand-empty .brand-builtin {
-  padding: 7px 2px;
+  padding: 3px 0;
+}
+
+/* Library: a read-only built-in or a workspace template, above its source. */
+.library-badge {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.library-intro {
+  display: grid;
+  flex: none;
+  justify-items: start;
+  gap: 8px;
+  padding: 14px 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.library-text,
+.library-note {
+  max-width: 60ch;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.library-note {
+  color: var(--muted);
+}
+
+.library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.library-source .cm-editor {
+  background: var(--pane);
+}
+
+@media (max-width: 760px) {
+  .library-intro {
+    padding: 12px 14px 14px;
+  }
 }
 
 .brand-dialog-form {
@@ -571,6 +671,23 @@
   height: 32px;
 }
 
+.brand-item-picker-row {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.brand-item-picker-row .picker-select {
+  flex: 1;
+}
+
+.brand-item-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
 .brand-mobile .phone-tabs {
   min-height: 0;
 }
@@ -588,7 +705,7 @@
 
 @media (max-width: 760px) {
   .brand-editor-head {
-    padding: 10px 14px 9px;
+    padding: 6px 14px;
   }
 
   .brand-editor-body {
@@ -598,4 +715,77 @@
   .brand-diagnostics-wrap {
     padding: 10px 14px 0;
   }
+}
+
+/* Workspace defaults: one column of pickers with an explicit save. */
+.settings-defaults {
+  width: 100%;
+  max-width: none;
+}
+
+.settings-defaults .brand-section {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-defaults .field {
+  display: grid;
+  gap: 5px;
+}
+
+.settings-defaults .field-help {
+  margin: 0;
+}
+
+.settings-defaults .brand-hint {
+  margin: 0;
+}
+
+.settings-defaults-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-defaults-status {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Built-in groups start collapsed so the sidebar stays calm. */
+.brand-collapsible > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.brand-collapsible > summary::-webkit-details-marker {
+  display: none;
+}
+
+.brand-collapsible > summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 0 1px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 140ms var(--ease-out);
+}
+
+.brand-collapsible[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.brand-collapsible > summary:hover {
+  color: var(--muted);
+}
+
+.brand-collapsible[open] > summary {
+  margin-bottom: 2px;
 }

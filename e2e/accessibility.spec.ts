@@ -82,6 +82,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await openEditor(page)
       await expectNoSeriousViolations(page, `editor (${colorScheme})`)
     })
+
+    test('settings have no serious or critical WCAG violations', async ({ page }) => {
+      await page.goto('/settings?ws=browser')
+      await expect(page.getByRole('heading', { name: 'Workspace defaults' })).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 40000 })
+      await expectNoSeriousViolations(page, `settings defaults (${colorScheme})`)
+      await page.goto('/settings?ws=browser&tab=themes')
+      await expect(page.getByRole('heading', { name: 'Make your own theme' })).toBeVisible()
+      await expectNoSeriousViolations(page, `settings themes (${colorScheme})`)
+    })
   })
 }
 

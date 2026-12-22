@@ -204,7 +204,7 @@ const compiler = createTypstCompiler()
 
 beforeAll(async () => {
   const wasm = readFileSync(require.resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm'))
-  const fonts = ['AtkinsonHyperlegible-Regular.ttf', 'Literata-Regular.ttf', 'Literata-Bold.ttf', 'Manrope-Regular.ttf', 'Manrope-Bold.ttf']
+  const fonts = ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Literata-Regular.ttf', 'Literata-Bold.ttf', 'Manrope-Regular.ttf', 'Manrope-Bold.ttf']
     .map(name => new Uint8Array(readFileSync(`src/render/fonts/${name}`)))
   await compiler.init({ getModule: () => wasm, beforeBuild: [loadFonts(fonts, { assets: false })] })
 })
@@ -251,4 +251,88 @@ describe('render pipeline with Typst', () => {
     for (const part of expected) expect(content).toContain(part)
     expect(content).not.toContain('⟨')
   })
+})
+
+// Mirrors the Typst worker: every bundled base family, then the project's
+// workspace fonts, with one compiler per font set.
+const BUNDLED = ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Literata-Regular.ttf', 'Literata-Bold.ttf', 'Manrope-Regular.ttf', 'Manrope-Bold.ttf']
+  .map(name => new Uint8Array(readFileSync(`src/render/fonts/${name}`)))
+const warnings: string[] = []
+const workerRender: RenderTypst = async project => {
+  const wasm = readFileSync(require.resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm'))
+  const worker = createTypstCompiler()
+  await worker.init({ getModule: () => wasm, beforeBuild: [loadFonts([...BUNDLED, ...project.fonts], { assets: false })] })
+  for (const [path, bytes] of Object.entries(project.files)) worker.mapShadow(`/${path}`, bytes)
+  worker.addSource('/main.typ', project.main)
+  const { result, diagnostics } = await worker.runWithWorld({ mainFilePath: '/main.typ' }, world => world.pdf({ diagnostics: 'unix' }))
+  warnings.push(...(diagnostics ?? []).map(String))
+  if (!result) throw new Error(diagnostics?.join('\n') || 'Typst compilation failed')
+  return result
+}
+
+/** PostScript names of the fonts embedded in a PDF, without subset prefixes. */
+function embeddedFonts(pdf: Uint8Array) {
+  const text = new TextDecoder('latin1').decode(pdf)
+  return [...new Set([...text.matchAll(/\/BaseFont\s*\/(?:[A-Z]{6}\+)?([\w-]+)/g)].map(match => match[1]))].sort()
+}
+
+async function renderThemed(fonts: Record<string, unknown>, files: Record<string, Uint8Array> = {}) {
+  warnings.length = 0
+  const workspace = new MemoryWorkspace({
+    'doc.md': '---\ntheme: brand\n---\n# Heading\n\nBody text with **bold** words.\n',
+    'themes/brand/theme.json': JSON.stringify({ name: 'Brand', fonts }),
+    ...files,
+  })
+  const rendered = await renderDocument({
+    provider: workspace.open(),
+    path: 'doc.md',
+    render: workerRender,
+    loadBuiltinFonts: async () => [],
+    mode: 'export',
+  })
+  if (!rendered.ok || !rendered.value.result.ok) throw new Error(JSON.stringify(rendered.ok ? rendered.value.result : rendered.error))
+  return embeddedFonts(rendered.value.result.pdf)
+}
+
+describe('theme fonts through the Typst worker contract', () => {
+  it.each([
+    ['Inter', 'Inter'],
+    ['Literata', 'Literata'],
+    ['Manrope', 'Manrope'],
+  ])('renders a workspace theme set in bundled %s without font warnings', async (family, postscript) => {
+    const fonts = await renderThemed({ body: family, heading: family })
+    expect(warnings.filter(warning => /font/i.test(warning))).toEqual([])
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.every(name => name.startsWith(`${postscript}-`))).toBe(true)
+  }, 60_000)
+
+  it('changes the embedded fonts when the body and heading families change', async () => {
+    const serif = await renderThemed({ body: 'Literata', heading: 'Literata' })
+    const mixed = await renderThemed({ body: 'Manrope', heading: 'Inter' })
+    expect(serif.some(name => name.startsWith('Literata'))).toBe(true)
+    expect(mixed.some(name => name.startsWith('Literata'))).toBe(false)
+    expect(mixed.some(name => name.startsWith('Manrope'))).toBe(true)
+    expect(mixed.some(name => name.startsWith('Inter'))).toBe(true)
+  }, 60_000)
+
+  it('falls back to Inter for the default theme fonts', async () => {
+    const fonts = await renderThemed({})
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.every(name => name.startsWith('Inter-'))).toBe(true)
+  }, 60_000)
+
+  it('renders a legacy family that is no longer bundled with the Inter fallback', async () => {
+    const fonts = await renderThemed({ body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' })
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.every(name => name.startsWith('Inter-'))).toBe(true)
+  }, 60_000)
+
+  it('still uses uploaded theme font files', async () => {
+    const liberation = new Uint8Array(readFileSync(require.resolve('pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf')))
+    const fonts = await renderThemed(
+      { body: 'Liberation Sans', heading: 'Liberation Sans', files: ['fonts/LiberationSans-Regular.ttf'] },
+      { 'themes/brand/fonts/LiberationSans-Regular.ttf': liberation },
+    )
+    expect(fonts).toContain('LiberationSans')
+  }, 60_000)
 })

@@ -1,0 +1,52 @@
+.positioner.select-positioner {
+  /* Portalled options must clear the dialog that owns the trigger. */
+  z-index: 62;
+}
+
+.picker-select.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 10px 8px;
+  text-align: left;
+}
+
+.select-trigger[data-popup-open] {
+  border-color: var(--focus);
+}
+
+.select-trigger[data-disabled] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.select-value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.select-chevron {
+  display: flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.menu.select-popup {
+  min-width: var(--anchor-width);
+  max-width: min(24rem, var(--available-width));
+  max-height: min(20rem, var(--available-height));
+  overscroll-behavior: contain;
+}
+
+.menu-item.select-option {
+  display: grid;
+  grid-template-columns: 1fr 16px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.select-option svg {
+  display: block;
+}

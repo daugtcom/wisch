@@ -48,6 +48,10 @@ export interface StorageProvider {
   ): Promise<StorageResult<VersionTag>>
   /** Deletes a file. Omit `expectedVersionTag` to delete unconditionally. */
   delete(path: string, expectedVersionTag?: VersionTag): Promise<StorageResult<void>>
+  /** Creates a directory and any missing parents. Providers that cannot store empty directories omit this. */
+  mkdir?(path: string): Promise<StorageResult<void>>
+  /** Removes an empty directory. */
+  deleteDirectory?(path: string): Promise<StorageResult<void>>
   /**
    * Reports changes by any writer, including this provider. A failed result
    * (such as `permission-lost`) ends the subscription.

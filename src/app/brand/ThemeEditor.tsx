@@ -1,7 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import type { StorageProvider } from '../../core/storage'
 import type { WorkspaceFile } from '../../core/workspace'
+import { json } from '@codemirror/lang-json'
 import { CodeEditor } from '../editor/CodeEditor'
+import { PickerSelect } from '../PickerSelect'
 import type { Problem } from '../preview-source'
 import { BrandLoading, BrandMissing, BrandSection, DiagnosticsPanel, FieldError } from './BrandBits'
 import { themeFontUploadPath, themeLogoUploadPath } from './paths'
@@ -17,29 +19,24 @@ import {
   type ThemeForm,
 } from './theme-form'
 import type { BrandFileState } from './useBrandFile'
+import { useT } from '../preferences'
 
-const SIZE_FIELDS = [
-  ['body', 'Body size'],
-  ['small', 'Small size'],
-  ['h1', 'Heading 1'],
-  ['h2', 'Heading 2'],
-  ['h3', 'Heading 3'],
-] as const
-
-const COLOR_FIELDS = [
-  ['text', 'Text color'],
-  ['accent', 'Accent color'],
-  ['muted', 'Muted color'],
-] as const
-
-const MARGIN_FIELDS = [
-  ['top', 'Top margin'],
-  ['right', 'Right margin'],
-  ['bottom', 'Bottom margin'],
-  ['left', 'Left margin'],
-] as const
+const SIZE_FIELDS = ['body', 'small', 'h1', 'h2', 'h3'] as const
+const COLOR_FIELDS = ['text', 'accent', 'muted'] as const
+const MARGIN_FIELDS = ['top', 'right', 'bottom', 'left'] as const
+type T = ReturnType<typeof useT>
+const sizeLabel = (key: typeof SIZE_FIELDS[number], t: T) => ({
+  body: t('Body size', 'Textgröße'), small: t('Small size', 'Kleine Größe'), h1: t('Heading 1', 'Überschrift 1'), h2: t('Heading 2', 'Überschrift 2'), h3: t('Heading 3', 'Überschrift 3'),
+}[key])
+const colorLabel = (key: typeof COLOR_FIELDS[number], t: T) => ({
+  text: t('Text color', 'Textfarbe'), accent: t('Accent color', 'Akzentfarbe'), muted: t('Muted color', 'Gedämpfte Farbe'),
+}[key])
+const marginLabel = (key: typeof MARGIN_FIELDS[number], t: T) => ({
+  top: t('Top margin', 'Oberer Rand'), right: t('Right margin', 'Rechter Rand'), bottom: t('Bottom margin', 'Unterer Rand'), left: t('Left margin', 'Linker Rand'),
+}[key])
 
 export interface ThemeEditorProps {
+  action?: ReactNode
   themeId: string
   path: string
   state: BrandFileState
@@ -49,7 +46,8 @@ export interface ThemeEditorProps {
 }
 
 /** Form and JSON editor for one workspace theme, with logo and font uploads. */
-export function ThemeEditor({ themeId, path, state, update, provider, files }: ThemeEditorProps) {
+export function ThemeEditor({ themeId, path, state, update, provider, files, action }: ThemeEditorProps) {
+  const t = useT()
   const [jsonMode, setJsonMode] = useState(false)
   const [uploadError, setUploadError] = useState<string>()
   const baseId = useId()
@@ -91,7 +89,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
   async function upload(kind: 'font' | 'logo', file: File) {
     setUploadError(undefined)
     if (!jsonOk) {
-      setUploadError('Fix the theme JSON before uploading files.')
+      setUploadError(t('Fix the theme JSON before uploading files.', 'Korrigiere das Theme-JSON, bevor du Dateien hochlädst.'))
       return
     }
     const target = kind === 'font' ? themeFontUploadPath(themeId, file.name) : themeLogoUploadPath(themeId, file.name)
@@ -103,12 +101,12 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
     try {
       bytes = new Uint8Array(await file.arrayBuffer())
     } catch {
-      setUploadError('The file could not be read.')
+      setUploadError(t('The file could not be read.', 'Die Datei konnte nicht gelesen werden.'))
       return
     }
     const written = await provider.write(target.path, bytes)
     if (!written.ok) {
-      setUploadError('The file could not be saved to the workspace.')
+      setUploadError(t('The file could not be saved to the workspace.', 'Die Datei konnte nicht im Arbeitsbereich gespeichert werden.'))
       return
     }
     const latest = inspectThemeText(stateRef.current.text)
@@ -143,12 +141,13 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
     : []
 
   return (
-    <section className="brand-editor-pane" aria-label="Theme editor">
+    <section className="brand-editor-pane" aria-label={t('Theme editor', 'Design-Editor')}>
       <header className="brand-editor-head">
         <div className="brand-editor-title">
           <h2 className="pane-title">{themeId}</h2>
           <p className="brand-path">{path}</p>
         </div>
+        {action}
         <button
           className="button fields-toggle"
           type="button"
@@ -156,14 +155,14 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
           disabled={!ready}
           onClick={() => setJsonMode(mode => !mode)}
         >
-          {jsonMode ? 'Edit as form' : 'Edit as JSON'}
+          {jsonMode ? t('Edit as form', 'Als Formular bearbeiten') : t('Edit as JSON', 'Als JSON bearbeiten')}
         </button>
       </header>
       {!ready || !inspected ? (
         <div className="brand-editor-body">
           {state.status === 'missing' && state.path === path
-            ? <BrandMissing title="This theme no longer exists" path={path} />
-            : <BrandLoading label="Opening theme…" />}
+            ? <BrandMissing title={t('This theme no longer exists', 'Dieses Design existiert nicht mehr')} path={path} />
+            : <BrandLoading label={t('Opening theme…', 'Design wird geöffnet…')} />}
         </div>
       ) : jsonMode ? (
         <>
@@ -174,7 +173,8 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
           )}
           <div className="brand-json">
             <CodeEditor
-              ariaLabel="Theme JSON"
+              ariaLabel={t('Theme JSON', 'Design-JSON')}
+              language={json()}
               value={state.text}
               problems={problems}
               placeholders={[]}
@@ -188,19 +188,20 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
           {!inspected.ok ? (
             <>
               <DiagnosticsPanel problems={panelProblems} />
-              <p className="brand-hint">Fix the JSON to edit this theme with the form, or switch back to “Edit as JSON”.</p>
+              <p className="brand-hint">{t('Fix the JSON to edit this theme with the form, or switch back to “Edit as JSON”.', 'Korrigiere das JSON, um dieses Design im Formular zu bearbeiten, oder wechsle zurück zu „Als JSON bearbeiten“.')}</p>
             </>
           ) : form && (
             <div className="brand-form">
               <DiagnosticsPanel problems={panelProblems} />
 
-              <BrandSection legend="Name">
+              <BrandSection legend={t('Name', 'Name')}>
                 <div className="field" data-invalid={invalid('name') ? '' : undefined}>
-                  <label className="field-label" htmlFor={`${baseId}-name`}>Name</label>
+                  <label className="field-label" htmlFor={`${baseId}-name`}>{t('Name', 'Name')}</label>
                   <input
                     id={`${baseId}-name`}
                     className="field-input"
                     type="text"
+                    autoComplete="off"
                     value={form.name}
                     aria-invalid={invalid('name') || undefined}
                     onChange={event => applyForm(draft => { draft.name = event.target.value })}
@@ -209,7 +210,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                 </div>
               </BrandSection>
 
-              <BrandSection legend="Logo">
+              <BrandSection legend={t('Logo', 'Logo')}>
                 <div className="brand-upload-row">
                   {form.logo ? (
                     <>
@@ -219,14 +220,14 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                         type="button"
                         onClick={() => applyForm(draft => { draft.logo = '' })}
                       >
-                        Remove logo
+                        {t('Remove logo', 'Logo entfernen')}
                       </button>
                     </>
                   ) : (
-                    <span className="field-help">No logo yet. SVG, PNG or JPEG, stored in the theme folder.</span>
+                    <span className="field-help">{t('No logo yet. SVG, PNG or JPEG, stored in the theme folder.', 'Noch kein Logo. SVG, PNG oder JPEG, im Design-Ordner gespeichert.')}</span>
                   )}
                   <label className="button brand-upload">
-                    Upload logo
+                    {t('Upload logo', 'Logo hochladen')}
                     <input
                       className="visually-hidden"
                       type="file"
@@ -238,9 +239,10 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                 <FieldError messages={errorsFor('logo')} />
               </BrandSection>
 
-              <BrandSection legend="Colors">
+              <BrandSection legend={t('Colors', 'Farben')}>
                 <div className="fields-grid">
-                  {COLOR_FIELDS.map(([key, label]) => {
+                  {COLOR_FIELDS.map(key => {
+                    const label = colorLabel(key, t)
                     const value = form.colors[key]
                     const fieldPath = `colors.${key}`
                     const fieldInvalid = invalid(fieldPath)
@@ -251,7 +253,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                           <input
                             className="color-swatch"
                             type="color"
-                            aria-label={`Pick ${label.toLowerCase()}`}
+                            aria-label={t(`Pick ${label.toLowerCase()}`, `${label} wählen`)}
                             value={isHexColor(value) ? value : '#000000'}
                             onChange={event => applyForm(draft => { draft.colors[key] = event.target.value })}
                           />
@@ -259,6 +261,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                             id={`${baseId}-${key}`}
                             className="field-input field-input-code"
                             type="text"
+                            autoComplete="off"
                             value={value}
                             spellCheck={false}
                             aria-invalid={fieldInvalid || undefined}
@@ -272,35 +275,32 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                 </div>
               </BrandSection>
 
-              <BrandSection legend="Fonts">
+              <BrandSection legend={t('Fonts', 'Schriften')}>
+                <p className="field-help">{t('Base families: Literata, Manrope and Inter. Upload .ttf or .otf files to use your own fonts.', 'Grundschriften: Literata, Manrope und Inter. Lade .ttf- oder .otf-Dateien hoch, um eigene Schriften zu verwenden.')}</p>
                 <div className="fields-grid">
                   {(['body', 'heading'] as const).map(key => {
-                    const label = key === 'body' ? 'Body font' : 'Heading font'
+                    const label = key === 'body' ? t('Body font', 'Textschrift') : t('Heading font', 'Überschriftenschrift')
                     const fieldPath = `fonts.${key}`
                     return (
                       <div className="field" data-invalid={invalid(fieldPath) ? '' : undefined} key={key}>
                         <label className="field-label" htmlFor={`${baseId}-font-${key}`}>{label}</label>
-                        <input
+                        <PickerSelect
                           id={`${baseId}-font-${key}`}
-                          className="field-input"
-                          type="text"
-                          list={`${baseId}-families`}
+                          data-field={fieldPath}
+                          aria-label={label}
                           value={form.fonts[key]}
-                          aria-invalid={invalid(fieldPath) || undefined}
-                          onChange={event => applyForm(draft => { draft.fonts[key] = event.target.value })}
+                          items={[...new Set([...families, ...(form.fonts[key] ? [form.fonts[key]] : [])])].map(family => ({ value: family, label: family }))}
+                          onChange={value => applyForm(draft => { draft.fonts[key] = value })}
                         />
                         <FieldError messages={errorsFor(fieldPath)} />
                       </div>
                     )
                   })}
                 </div>
-                <datalist id={`${baseId}-families`}>
-                  {families.map(family => <option key={family} value={family}>{family}</option>)}
-                </datalist>
                 <div className="brand-subsection">
-                  <span className="field-label">Font files</span>
+                  <span className="field-label">{t('Font files', 'Schriftdateien')}</span>
                   {form.fonts.files.length === 0 ? (
-                    <p className="field-help">No font files in this theme. Typst uses .ttf and .otf files.</p>
+                    <p className="field-help">{t('No font files in this theme. Typst uses .ttf and .otf files.', 'Keine Schriftdateien in diesem Design. Typst verwendet .ttf- und .otf-Dateien.')}</p>
                   ) : (
                     <ul className="brand-file-list">
                       {form.fonts.files.map(file => (
@@ -309,12 +309,12 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                           <button
                             className="text-button"
                             type="button"
-                            aria-label={`Remove ${file}`}
+                            aria-label={t(`Remove ${file}`, `${file} entfernen`)}
                             onClick={() => applyForm(draft => {
                               draft.fonts.files = draft.fonts.files.filter(entry => entry !== file)
                             })}
                           >
-                            Remove
+                            {t('Remove', 'Entfernen')}
                           </button>
                         </li>
                       ))}
@@ -322,7 +322,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                   )}
                   <div className="brand-upload-row">
                     <label className="button brand-upload">
-                      Upload font file
+                      {t('Upload font file', 'Schriftdatei hochladen')}
                       <input
                         className="visually-hidden"
                         type="file"
@@ -330,15 +330,16 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                         onChange={event => onFile('font', event)}
                       />
                     </label>
-                    <span className="field-help">Writes to themes/{themeId}/fonts/</span>
+                    <span className="field-help">{t(`Writes to themes/${themeId}/fonts/`, `Wird in themes/${themeId}/fonts/ gespeichert`)}</span>
                   </div>
                   <FieldError messages={fontFileErrors} />
                 </div>
               </BrandSection>
 
-              <BrandSection legend="Sizes (pt)">
+              <BrandSection legend={t('Sizes (pt)', 'Größen (pt)')}>
                 <div className="fields-grid">
-                  {SIZE_FIELDS.map(([key, label]) => {
+                  {SIZE_FIELDS.map(key => {
+                    const label = sizeLabel(key, t)
                     const fieldPath = `sizes.${key}`
                     const fieldInvalid = invalid(fieldPath)
                     return (
@@ -348,6 +349,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                           id={`${baseId}-size-${key}`}
                           className="field-input"
                           type="text"
+                          autoComplete="off"
                           inputMode="decimal"
                           value={form.sizes[key]}
                           aria-invalid={fieldInvalid || undefined}
@@ -360,14 +362,15 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                 </div>
               </BrandSection>
 
-              <BrandSection legend="Spacing (mm)">
+              <BrandSection legend={t('Spacing (mm)', 'Abstände (mm)')}>
                 <div className="fields-grid">
                   <div className="field" data-invalid={invalid('spacing.paragraph') ? '' : undefined}>
-                    <label className="field-label" htmlFor={`${baseId}-spacing-paragraph`}>Paragraph spacing</label>
+                    <label className="field-label" htmlFor={`${baseId}-spacing-paragraph`}>{t('Paragraph spacing', 'Absatzabstand')}</label>
                     <input
                       id={`${baseId}-spacing-paragraph`}
                       className="field-input"
                       type="text"
+                      autoComplete="off"
                       inputMode="decimal"
                       value={form.spacing.paragraph}
                       aria-invalid={invalid('spacing.paragraph') || undefined}
@@ -375,7 +378,8 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                     />
                     <FieldError messages={errorsFor('spacing.paragraph')} />
                   </div>
-                  {MARGIN_FIELDS.map(([key, label]) => {
+                  {MARGIN_FIELDS.map(key => {
+                    const label = marginLabel(key, t)
                     const fieldPath = `spacing.margin.${key}`
                     const fieldInvalid = invalid(fieldPath)
                     return (
@@ -385,6 +389,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files }: T
                           id={`${baseId}-margin-${key}`}
                           className="field-input"
                           type="text"
+                          autoComplete="off"
                           inputMode="decimal"
                           value={form.spacing.margin[key]}
                           aria-invalid={fieldInvalid || undefined}

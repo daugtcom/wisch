@@ -4,6 +4,7 @@ import { createAgentCommands, type AgentResult, type ValidateResult } from '../c
 import { extractMarkdownFromAiAnswer } from '../core/agents'
 import type { Diagnostic } from '../core/diagnostics'
 import { normalizePath, type StorageProvider } from '../core/storage'
+import { useT } from './preferences'
 import type { ReplaceResult } from './useDocument'
 
 type ValidationState =
@@ -44,9 +45,9 @@ async function validateCandidate(
   }
 }
 
-function locationLabel(location: Diagnostic['location']): string {
+function locationLabel(location: Diagnostic['location'], t: ReturnType<typeof useT>): string {
   if (!location) return ''
-  if ('line' in location) return `Line ${location.line}: `
+  if ('line' in location) return t(`Line ${location.line}: `, `Zeile ${location.line}: `)
   if ('field' in location) return `${location.field}: `
   return ''
 }
@@ -58,6 +59,7 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
   path: string
   onReplace: (next: string) => Promise<ReplaceResult>
 }) {
+  const t = useT()
   const [answer, setAnswer] = useState('')
   const [validation, setValidation] = useState<ValidationState>({ status: 'idle' })
   const [replacing, setReplacing] = useState(false)
@@ -105,15 +107,14 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop" />
         <Dialog.Popup className="dialog" aria-labelledby="paste-from-ai-title">
-          <Dialog.Title className="dialog-title" id="paste-from-ai-title">Paste from AI</Dialog.Title>
+          <Dialog.Title className="dialog-title" id="paste-from-ai-title">{t('Paste from AI', 'Von KI einfügen')}</Dialog.Title>
           <Dialog.Description className="dialog-text">
-            Paste the assistant’s answer. If the document is wrapped in a <code>```markdown</code> block,
-            Wisch uses what is inside. Validate first to see problems before replacing this document.
+            {t('Paste the assistant’s answer. If the document is wrapped in a', 'Füge die Antwort des Assistenten ein. Wenn das Dokument in einen')} <code>```markdown</code> {t('block, Wisch uses what is inside. Validate first to see problems before replacing this document.', 'Block eingebettet ist, verwendet Wisch den Inhalt daraus. Prüfe zuerst, um Probleme vor dem Ersetzen dieses Dokuments zu sehen.')}
           </Dialog.Description>
 
           <textarea
             className="dialog-textarea"
-            aria-label="Assistant answer"
+            aria-label={t('Assistant answer', 'Antwort des Assistenten')}
             spellCheck={false}
             rows={12}
             value={answer}
@@ -127,27 +128,27 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
 
           <p className="dialog-hint">
             {extracted
-              ? `Found a document: ${extracted.split('\n').length} lines, ${extracted.length} characters.`
-              : 'Paste an answer containing a Markdown document.'}
+              ? t(`Found a document: ${extracted.split('\n').length} lines, ${extracted.length} characters.`, `Dokument gefunden: ${extracted.split('\n').length} Zeilen, ${extracted.length} Zeichen.`)
+              : t('Paste an answer containing a Markdown document.', 'Füge eine Antwort mit einem Markdown-Dokument ein.')}
           </p>
 
           {validation.status === 'error' && (
             <p className="dialog-error" role="alert">{validation.message}</p>
           )}
           {validation.status === 'done' && (
-            <ValidationReport result={validation.result} />
+            <ValidationReport result={validation.result} t={t} />
           )}
           {replaceError && <p className="dialog-error" role="alert">{replaceError}</p>}
 
           <div className="dialog-actions">
-            <Dialog.Close className="button">Cancel</Dialog.Close>
+            <Dialog.Close className="button">{t('Cancel', 'Abbrechen')}</Dialog.Close>
             <button
               className="button"
               type="button"
               disabled={!extracted || validation.status === 'validating' || replacing}
               onClick={() => void validate()}
             >
-              {validation.status === 'validating' ? 'Validating…' : 'Validate'}
+              {validation.status === 'validating' ? t('Validating…', 'Wird geprüft…') : t('Validate', 'Prüfen')}
             </button>
             <button
               className="button"
@@ -156,7 +157,7 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
               disabled={!canReplace}
               onClick={() => void replace()}
             >
-              {replacing ? 'Replacing…' : 'Replace document'}
+              {replacing ? t('Replacing…', 'Wird ersetzt…') : t('Replace document', 'Dokument ersetzen')}
             </button>
           </div>
         </Dialog.Popup>
@@ -165,24 +166,24 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
   )
 }
 
-function ValidationReport({ result }: { result: ValidateResult }) {
+function ValidationReport({ result, t }: { result: ValidateResult; t: ReturnType<typeof useT> }) {
   if (result.diagnostics.length === 0) {
-    return <p className="dialog-good" role="status">No problems found. Ready to replace the document.</p>
+    return <p className="dialog-good" role="status">{t('No problems found. Ready to replace the document.', 'Keine Probleme gefunden. Das Dokument kann ersetzt werden.')}</p>
   }
   return (
     <div className="dialog-report" role="status">
       <p className="dialog-report-title">
-        {result.diagnostics.length === 1 ? '1 problem' : `${result.diagnostics.length} problems`}
-        {result.canExport ? ' (PDF export still works)' : ' (PDF export is blocked)'}
+        {result.diagnostics.length === 1 ? t('1 problem', '1 Problem') : t(`${result.diagnostics.length} problems`, `${result.diagnostics.length} Probleme`)}
+        {result.canExport ? t(' (PDF export still works)', ' (PDF-Export funktioniert weiterhin)') : t(' (PDF export is blocked)', ' (PDF-Export ist blockiert)')}
       </p>
-      <ul className="diagnostics" aria-label="Diagnostics">
+      <ul className="diagnostics" aria-label={t('Diagnostics', 'Diagnosen')}>
         {result.diagnostics.map((diagnostic, index) => (
           <li key={`${diagnostic.code}-${index}`} className="diagnostic" data-severity={diagnostic.severity}>
             <span className="diagnostic-severity">{diagnostic.severity}</span>
             <span>
-              {locationLabel(diagnostic.location)}
+              {locationLabel(diagnostic.location, t)}
               {diagnostic.message}
-              {diagnostic.suggestion ? ` Did you mean “${diagnostic.suggestion}”?` : ''}
+              {diagnostic.suggestion ? t(` Did you mean “${diagnostic.suggestion}”?`, ` Meinten Sie „${diagnostic.suggestion}“?`) : ''}
             </span>
           </li>
         ))}

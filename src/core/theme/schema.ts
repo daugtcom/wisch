@@ -1,8 +1,11 @@
 import { z } from 'zod'
 import { normalizePath } from '../storage/provider'
 
-/** Font families shipped with Wisch, usable in a theme without a font file. */
-export const BUILTIN_FONTS = ['Atkinson Hyperlegible'] as const
+/**
+ * Font families shipped with Wisch and loaded for every render, usable in any
+ * theme without a font file. Other names need the theme's own font files.
+ */
+export const BUILTIN_FONTS = ['Inter', 'Literata', 'Manrope'] as const
 
 export type BuiltinFont = (typeof BUILTIN_FONTS)[number]
 
@@ -64,7 +67,7 @@ export interface ParsedTheme {
 export const DEFAULT_THEME: Theme = {
   name: 'Untitled',
   colors: { text: '#1a1a1a', accent: '#165949', muted: '#6b7280' },
-  fonts: { body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' },
+  fonts: { body: 'Inter', heading: 'Inter' },
   sizes: { body: 11, small: 9, h1: 24, h2: 16, h3: 13 },
   spacing: { paragraph: 3, margin: { top: 22, right: 22, bottom: 22, left: 22 } },
 }

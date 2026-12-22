@@ -7,7 +7,7 @@ const validTheme = {
   colors: { text: '#1f2937', accent: '#165949', muted: '#6b7280' },
   fonts: {
     body: 'Barlow',
-    heading: 'Atkinson Hyperlegible',
+    heading: 'Inter',
     files: ['fonts/Barlow-Regular.ttf', 'fonts/Heading.otf'],
   },
   sizes: { body: 12, small: 9, h1: 28, h2: 18, h3: 14 },
@@ -23,8 +23,18 @@ describe('parseTheme', () => {
     expect(parseTheme(validTheme)).toEqual({ theme: validTheme, diagnostics: [] })
   })
 
-  it('keeps the built-in fonts constant', () => {
-    expect(BUILTIN_FONTS).toContain('Atkinson Hyperlegible')
+  it('keeps the built-in fonts constant, with Inter as the default family', () => {
+    expect(BUILTIN_FONTS).toEqual(['Inter', 'Literata', 'Manrope'])
+    expect(DEFAULT_THEME.fonts).toEqual({ body: 'Inter', heading: 'Inter' })
+  })
+
+  it('keeps a legacy family name that is no longer bundled', () => {
+    const { theme, diagnostics } = parseTheme({
+      name: 'Legacy',
+      fonts: { body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' },
+    })
+    expect(diagnostics).toEqual([])
+    expect(theme.fonts).toEqual({ body: 'Atkinson Hyperlegible', heading: 'Atkinson Hyperlegible' })
   })
 
   it('fills every optional field with defaults', () => {

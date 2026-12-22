@@ -15,7 +15,7 @@ Wisch lives in the daugt.com world and adds one signature of its own.
 
 The first "passt" stamp in the status bar was rejected on review (2026-12-21): it read as odd UI, not as character. The stamp is gone and is not replaced by another mark or gimmick. Wisch's signature is the paper itself, staged with restraint:
 
-- the **"Wisch." wordmark** with its full stop, and the letterhead rule on the start screen pairing it with the gloss "Austrian, for a piece of paperwork.";
+- the **"Wisch" wordmark** without a full stop, and the letterhead rule on the start screen pairing it with the gloss "Austrian, for a piece of paperwork.";
 - the **paste box as the first sheet** on the desk: a raised paper surface with a soft sheet shadow, its monospace placeholder showing plain text before it becomes paper;
 - the **PDF preview as paper on a tinted desk**, with a slim "Preview" header, a quiet sheet skeleton while the typesetter wakes, and one authored moment: the first sheet settles onto the desk (reduced motion skips it). In dark mode the sheet is dimmed, never inverted;
 - a **ledger-like Recent list** on the start screen (hairlines, no tiles) and quiet sheet marks in empty states.

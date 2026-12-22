@@ -401,7 +401,7 @@ export function useDocument(
   const flush = useCallback(async (): Promise<FlushResult> => {
     const session = current.current
     if (!session || session.closed || session.gone) return { ok: false, message: 'The document is not open.' }
-    if (session.conflict) return { ok: false, message: 'Resolve the conflict before marking as sent.' }
+    if (session.conflict) return { ok: false, message: 'Resolve the conflict before continuing.' }
     for (let attempt = 0; attempt < 3; attempt++) {
       await saveSession(session)
       if (session.closed || session.gone || session.conflict || session.saveState === 'failed' || !session.dirty) break

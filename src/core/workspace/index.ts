@@ -47,6 +47,10 @@ export type WorkspaceKind = 'profile' | 'theme' | 'layout' | 'template'
 export interface WorkspaceIndex {
   /** Every file the provider lists, classified. */
   readonly files: readonly WorkspaceFile[]
+  /** Every non-ignored directory the provider lists, sorted. */
+  readonly directories: readonly string[]
+  /** Reloads the file and directory list, for example after creating an empty folder. */
+  refresh(): Promise<void>
   /** Parsed `wisch.json`, or null when it is missing or invalid. */
   readonly settings: WorkspaceSettings | null
   /** Any parse errors found in workspace files, such as invalid `wisch.json`. */
@@ -54,7 +58,7 @@ export interface WorkspaceIndex {
   /** Returns the entry for `name` of `kind`, or an error diagnostic with a suggestion if similar. */
   resolve(kind: WorkspaceKind, name: string): WorkspaceEntry | WorkspaceDiagnostic
   /** Subscribes to index updates; called after the index changes from a watch event. */
-  onChange(listener: (index: WorkspaceIndex) => void): Unsubscribe
+  onChange(listener: (index: WorkspaceIndex, changedPath: string) => void): Unsubscribe
   /** Stops watching the provider; the index no longer updates. */
   dispose(): void
 }
@@ -79,11 +83,12 @@ export async function createWorkspaceIndex(
 ): Promise<WorkspaceIndex> {
   const byPath = new Map<string, WorkspaceFile>()
   let sorted: WorkspaceFile[] = []
+  let directories: string[] = []
   let settings: WorkspaceSettings | null = null
   let diagnostics: WorkspaceDiagnostic[] = []
   let disposed = false
   let stopWatch: Unsubscribe | undefined
-  const changeListeners = new Set<(index: WorkspaceIndex) => void>()
+  const changeListeners = new Set<(index: WorkspaceIndex, changedPath: string) => void>()
 
   // Updates run one at a time so a slow read can't overwrite a newer state.
   let queue: Promise<void> = Promise.resolve()
@@ -94,9 +99,17 @@ export async function createWorkspaceIndex(
 
   const index: WorkspaceIndex = {
     get files() { return sorted },
+    get directories() { return directories },
     get settings() { return settings },
     get diagnostics() { return diagnostics },
     resolve,
+    refresh() {
+      return enqueue(async () => {
+        if (disposed) return
+        await loadAll()
+        notify('')
+      })
+    },
     onChange(listener) {
       changeListeners.add(listener)
       return () => { changeListeners.delete(listener) }
@@ -113,18 +126,21 @@ export async function createWorkspaceIndex(
     sorted = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))
   }
 
-  function notify() {
+  function notify(path: string) {
     if (disposed) return
-    for (const listener of changeListeners) listener(index)
+    for (const listener of changeListeners) listener(index, path)
   }
 
   async function loadAll() {
     const result = await provider.list()
     if (!result.ok) return
     byPath.clear()
+    const dirs: string[] = []
     for (const entry of result.value) {
       if (entry.kind === 'file') byPath.set(entry.path, classifyFile(entry.path))
+      else if (!entry.path.split('/').some(segment => segment.startsWith('.') || segment === 'node_modules')) dirs.push(entry.path)
     }
+    directories = dirs.sort((a, b) => a.localeCompare(b))
     commit()
     await readSettings()
   }
@@ -135,7 +151,7 @@ export async function createWorkspaceIndex(
     else byPath.set(event.path, classifyFile(event.path))
     commit()
     if (event.path === 'wisch.json') await readSettings()
-    notify()
+    notify(event.path)
   }
 
   async function readSettings() {

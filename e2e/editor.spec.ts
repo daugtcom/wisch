@@ -134,6 +134,7 @@ test('a large document stays responsive while typing', async ({ browserName, pag
   await editor.press('ControlOrMeta+A')
   await editor.press('ControlOrMeta+C')
   const copied = await page.evaluate(() => navigator.clipboard.readText())
-  expect(copied).toBe(`${large}Z`)
+  const bodyCopied = copied.startsWith('---\n') ? copied.slice(copied.indexOf('\n---\n', 4) + 5) : copied
+  expect(bodyCopied).toBe(`${large}Z`)
   expect(errors).toEqual([])
 })

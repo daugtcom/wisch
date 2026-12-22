@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { yamlFrontmatter } from '@codemirror/lang-yaml'
 import { linter, lintGutter, setDiagnostics, type Diagnostic as LintDiagnostic } from '@codemirror/lint'
-import { Compartment, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import { Compartment, EditorState, StateEffect, StateField, type Extension, type Range } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -29,6 +29,8 @@ export interface CodeEditorHandle {
 }
 
 export interface CodeEditorProps {
+  /** Optional language for non-document editors, fixed when mounted. */
+  language?: Extension
   value: string
   disabled?: boolean
   /** Problems from the export gate, with 1-based source lines. */
@@ -164,7 +166,7 @@ const agentEditField = StateField.define<DecorationSet>({
  * external `value` changes replace the document.
  */
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, ariaLabel = 'Document source', onChange, onCursorLine },
+  { value, disabled = false, problems, placeholders, analysisText, agentEditRange, ariaLabel = 'Document source', language, onChange, onCursorLine },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -175,7 +177,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const lastEmittedRef = useRef<string | null>(null)
   const syncingRef = useRef(false)
   const problemsRef = useRef<readonly LintDiagnostic[]>([])
-  const initialRef = useRef({ value, disabled, ariaLabel })
+  const initialRef = useRef({ value, disabled, ariaLabel, language })
   const [editable] = useState(() => new Compartment())
 
   useEffect(() => {
@@ -234,10 +236,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
             EditorView.editable.of(!initial.disabled),
             EditorState.readOnly.of(initial.disabled),
           ]),
-          yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }),
+          initial.language ?? [yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }), markupPlugin],
           wischSyntaxHighlighting,
           editorTheme,
-          markupPlugin,
           placeholderMarksField,
           agentEditField,
           linter(() => problemsRef.current, { delay: 300 }),

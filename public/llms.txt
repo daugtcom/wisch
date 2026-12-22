@@ -1,0 +1,63 @@
+# Wisch
+
+> Wisch turns Markdown and plain text into properly typeset PDFs, by hand or through an AI assistant. It runs entirely in the browser, keeps documents on the user's device, needs no account, and local use is free. Made by daugt, a software studio in Austria. Tagline: "Plain text. Proper paperwork." (German: "Jeder Wisch ein Meisterwerk.")
+
+Wisch is a web app at https://wisch.daugt.com/. The source code is on GitHub at https://github.com/daugtcom/wisch.
+
+## Key facts
+
+- What it does: paste or write Markdown or plain text, pick a template, and download a clean, consistently typeset PDF.
+- Who it is for: founders, freelancers and developers in small organizations who write letters, proposals, tender responses, invoices and agreements. Personal use works too.
+- Price: all local use is free and unlimited, including templates, profiles, history, assistant access and PDF export. No account, no sign-up.
+- Privacy: documents stay in the browser's private storage (OPFS) or in a local folder the user chooses. Nothing is uploaded; PDFs are rendered on the device.
+- Offline: after the first visit a service worker caches the app, so it works without a connection.
+- PDF engine: Typst, compiled to WebAssembly and run in a Web Worker, with bundled fonts.
+- Requirements: a current or previous desktop version of Chrome, Edge, Firefox or Safari with JavaScript and WebAssembly. Working directly in a local folder needs Chrome or Edge (File System Access API).
+- Languages: English, German, French, Spanish and Italian interface; each document has its own language and users can add custom BCP 47 document language tags.
+- Maker: daugt (https://daugt.com), Austria.
+
+## How it works
+
+1. Open https://wisch.daugt.com/ and paste Markdown or plain text, or start from a template.
+2. Wisch detects fields such as recipient, date or reference from YAML frontmatter and shows them as a form.
+3. A profile (sender details), a theme (logo, colours, fonts) and a layout (letter, proposal, invoice, agreement) shape the page.
+4. The live preview updates as you type. Download PDF saves the finished file.
+5. Every save is kept in version history; any two versions can be compared and any text restored.
+
+## Features
+
+- Markdown and plain text to properly typeset PDF
+- Templates for letters, proposals, invoices and agreements
+- Reusable profiles, themes and layouts for your own letterhead
+- Fill-in fields from YAML frontmatter, with placeholders and simple formulas
+- Browser storage (OPFS) or a folder on disk; files stay plain Markdown
+- Version history with compare and restore, "Mark as sent"
+- Problems panel with clear diagnostics before export
+- English, German, French, Spanish and Italian interface
+
+## Working with AI assistants
+
+- Any assistant can write documents for Wisch: they are plain Markdown with YAML frontmatter.
+- "Copy for AI" copies the format guide, the current document and its fields; "Paste from AI" brings the answer back.
+- "Set up for agents" writes an AGENTS.md with the format guide into a folder workspace, so coding agents can edit files directly.
+- With WebMCP, a connected agent can list the workspace, read and write documents, set fields, validate, render previews, save versions and prepare the PDF export. The user always clicks Download and stays in control; every agent edit can be undone.
+
+## Pages
+
+- [Wisch](https://wisch.daugt.com/): the app; first-time visitors see the start screen
+- [Start](https://wisch.daugt.com/start): paste text or pick a template to create a document
+- [About](https://wisch.daugt.com/about): what Wisch is and how it keeps your work
+- [Changelog](https://wisch.daugt.com/changelog): what is new, changed or fixed in Wisch
+
+## Docs
+
+- [README](https://github.com/daugtcom/wisch/blob/main/README.md): overview, development and architecture
+- [Specification](https://github.com/daugtcom/wisch/blob/main/SPEC.md): index of the settled product specification
+- [Document format](https://github.com/daugtcom/wisch/blob/main/docs/spec/document-format.md): Markdown, frontmatter and fields
+- [Agents](https://github.com/daugtcom/wisch/blob/main/docs/spec/agents.md): Copy for AI, AGENTS.md and the WebMCP tools
+- [Templates](https://github.com/daugtcom/wisch/blob/main/docs/spec/templates.md): built-in and custom templates
+
+## Optional
+
+- [daugt](https://daugt.com): the studio behind Wisch
+- [Issues](https://github.com/daugtcom/wisch/issues): bug reports and feature requests

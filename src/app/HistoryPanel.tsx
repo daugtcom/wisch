@@ -13,8 +13,6 @@ import {
   buildDiffView,
   formatHistoryTime,
   historyEntryDetail,
-  historyEntryLabel,
-  historyKindLabel,
   toggleTextSelection,
   type DiffView,
 } from './history-model'
@@ -28,6 +26,7 @@ import {
   SentIcon,
 } from './icons'
 import type { FlushResult } from './useDocument'
+import { useT } from './preferences'
 
 type CompareTo = HistoryEntry | 'current'
 
@@ -52,21 +51,43 @@ function kindIcon(kind: HistoryEntryKind): ReactNode {
   }
 }
 
-function restoreErrorMessage(error: { code?: string } | undefined): string {
+type Translate = ReturnType<typeof useT>
+
+function restoreErrorMessage(error: { code?: string } | undefined, t: Translate): string {
   switch (error?.code) {
     case 'stale':
-    case 'conflict': return 'The file changed outside Wisch. Try again.'
-    case 'permission-lost': return 'Wisch lost access to this folder.'
-    case 'not-found': return 'That version is no longer available.'
-    case 'invalid-path': return 'The file path is not valid.'
-    default: return 'The version could not be restored.'
+    case 'conflict': return t('The file changed outside Wisch. Try again.', 'Die Datei wurde außerhalb von Wisch geändert. Versuche es erneut.')
+    case 'permission-lost': return t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
+    case 'not-found': return t('That version is no longer available.', 'Diese Version ist nicht mehr verfügbar.')
+    case 'invalid-path': return t('The file path is not valid.', 'Der Dateipfad ist ungültig.')
+    default: return t('The version could not be restored.', 'Die Version konnte nicht wiederhergestellt werden.')
   }
 }
 
-function compareTitle(from: HistoryEntry, to: CompareTo): string {
-  const fromLabel = historyEntryLabel(from)
-  if (to === 'current') return `${fromLabel} → Current`
-  return `${fromLabel} → ${historyEntryLabel(to)}`
+function entryLabel(entry: Pick<HistoryEntry, 'kind' | 'name' | 'note'>, t: Translate): string {
+  const own = entry.name?.trim() || entry.note?.trim()
+  if (own) return own
+  switch (entry.kind) {
+    case 'created': return t('Created', 'Erstellt')
+    case 'agent-edit': return t('Agent edit', 'Agent-Änderung')
+    case 'export': return t('Export', 'Export')
+    case 'idle': return t('Idle save', 'Automatisch gespeichert')
+    case 'named': return t('Named', 'Benannt')
+    case 'sent': return t('Sent', 'Gesendet')
+  }
+}
+
+function entryTime(iso: string, t: Translate): string {
+  const label = formatHistoryTime(iso)
+  if (label.startsWith('Today ')) return `${t('Today', 'Heute')} ${label.slice(6)}`
+  if (label.startsWith('Yesterday ')) return `${t('Yesterday', 'Gestern')} ${label.slice(10)}`
+  return label
+}
+
+function compareTitle(from: HistoryEntry, to: CompareTo, t: Translate): string {
+  const fromLabel = entryLabel(from, t)
+  if (to === 'current') return `${fromLabel} → ${t('Current', 'Aktuell')}`
+  return `${fromLabel} → ${entryLabel(to, t)}`
 }
 
 export interface HistoryPanelProps {
@@ -88,6 +109,7 @@ export interface HistoryPanelProps {
  * whole, field or text-change restores.
  */
 export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMarkSent, revision = 0 }: HistoryPanelProps) {
+  const t = useT()
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null)
   const [listError, setListError] = useState<string>()
   const [latestSent, setLatestSent] = useState<HistoryEntry | null>(null)
@@ -113,14 +135,14 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       } else {
         setEntries([])
         setListError(listed.error.code === 'permission-lost'
-          ? 'Wisch lost access to this folder.'
-          : 'History could not be loaded.')
+          ? t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
+          : t('History could not be loaded.', 'Der Verlauf konnte nicht geladen werden.'))
       }
     } catch {
       setEntries([])
-      setListError('History could not be loaded.')
+      setListError(t('History could not be loaded.', 'Der Verlauf konnte nicht geladen werden.'))
     }
-  }, [provider, path])
+  }, [provider, path, t])
 
   const refreshSent = useCallback(async () => {
     try {
@@ -177,7 +199,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         status: 'error',
         from,
         to: 'current',
-        message: error instanceof Error ? error.message : 'The versions could not be compared.',
+        message: error instanceof Error ? error.message : t('The versions could not be compared.', 'Die Versionen konnten nicht verglichen werden.'),
       })
     }
   }
@@ -220,7 +242,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         status: 'error',
         from,
         to,
-        message: error instanceof Error ? error.message : 'The versions could not be compared.',
+        message: error instanceof Error ? error.message : t('The versions could not be compared.', 'Die Versionen konnten nicht verglichen werden.'),
       })
     }
   }
@@ -257,7 +279,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
   const saveVersion = async () => {
     const name = versionName.trim()
     if (!name) {
-      setSaveError('Give the version a name.')
+      setSaveError(t('Give the version a name.', 'Gib der Version einen Namen.'))
       return
     }
     setBusy(true)
@@ -271,20 +293,20 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       const recorded = await recordEntry(provider, path, flushed.source, { kind: 'named', name, now: new Date() })
       if (!recorded.ok) {
         setSaveError(recorded.error.code === 'permission-lost'
-          ? 'Wisch lost access to this folder.'
-          : 'The version could not be saved.')
+          ? t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
+          : t('The version could not be saved.', 'Die Version konnte nicht gespeichert werden.'))
         return
       }
       if (!recorded.value) {
-        setSaveError('The version could not be saved.')
+        setSaveError(t('The version could not be saved.', 'Die Version konnte nicht gespeichert werden.'))
         return
       }
       setVersionName('')
       setSaveOpen(false)
       await refresh()
-      setNotice(`Saved version “${name}”.`)
+      setNotice(t(`Saved version “${name}”.`, `Version „${name}“ gespeichert.`))
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'The version could not be saved.')
+      setSaveError(error instanceof Error ? error.message : t('The version could not be saved.', 'Die Version konnte nicht gespeichert werden.'))
     } finally {
       setBusy(false)
     }
@@ -299,8 +321,8 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       return {
         ok: false,
         message: read.error.code === 'permission-lost'
-          ? 'Wisch lost access to this folder.'
-          : 'The document could not be read.',
+          ? t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
+          : t('The document could not be read.', 'Das Dokument konnte nicht gelesen werden.'),
       }
     }
     return { ok: true, source: flushed.source, tag: read.value.versionTag }
@@ -317,7 +339,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       }
       const result = await restoreEntry(provider, path, entryId, { currentVersionTag: prepared.tag })
       if (!result.ok) {
-        setActionError(restoreErrorMessage(result.error))
+        setActionError(restoreErrorMessage(result.error, t))
         return
       }
       await refresh()
@@ -326,9 +348,9 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       setCompare(null)
       setSelectedIds([])
       setSelectedText([])
-      setNotice(`Restored “${label}”. A new entry was added to history.`)
+      setNotice(t(`Restored “${label}”. A new entry was added to history.`, `„${label}“ wiederhergestellt. Im Verlauf wurde ein neuer Eintrag angelegt.`))
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'The version could not be restored.')
+      setActionError(error instanceof Error ? error.message : t('The version could not be restored.', 'Die Version konnte nicht wiederhergestellt werden.'))
     } finally {
       setBusy(false)
     }
@@ -348,14 +370,14 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       }
       const result = await restoreField(provider, path, from.id, fieldPath, { currentVersionTag: prepared.tag })
       if (!result.ok) {
-        setActionError(restoreErrorMessage(result.error))
+        setActionError(restoreErrorMessage(result.error, t))
         return
       }
       await refresh()
-      setNotice(`Restored field ${fieldPath} from ${historyEntryLabel(from)}.`)
+      setNotice(t(`Restored field ${fieldPath} from ${entryLabel(from, t)}.`, `Feld ${fieldPath} aus ${entryLabel(from, t)} wiederhergestellt.`))
       await recompute(from, result.value.source as string)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'The field could not be restored.')
+      setActionError(error instanceof Error ? error.message : t('The field could not be restored.', 'Das Feld konnte nicht wiederhergestellt werden.'))
     } finally {
       setBusy(false)
     }
@@ -377,16 +399,16 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       }
       const result = await restoreTextChanges(provider, path, from.id, indexes, { currentVersionTag: prepared.tag })
       if (!result.ok) {
-        setActionError(restoreErrorMessage(result.error))
+        setActionError(restoreErrorMessage(result.error, t))
         return
       }
       await refresh()
       setNotice(indexes.length === 1
-        ? `Restored 1 text change from ${historyEntryLabel(from)}.`
-        : `Restored ${indexes.length} text changes from ${historyEntryLabel(from)}.`)
+        ? t(`Restored 1 text change from ${entryLabel(from, t)}.`, `1 Textänderung aus ${entryLabel(from, t)} wiederhergestellt.`)
+        : t(`Restored ${indexes.length} text changes from ${entryLabel(from, t)}.`, `${indexes.length} Textänderungen aus ${entryLabel(from, t)} wiederhergestellt.`))
       await recompute(from, result.value.source as string)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'The text changes could not be restored.')
+      setActionError(error instanceof Error ? error.message : t('The text changes could not be restored.', 'Die Textänderungen konnten nicht wiederhergestellt werden.'))
     } finally {
       setBusy(false)
     }
@@ -402,14 +424,14 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
             void saveVersion()
           }}
         >
-          <label className="dialog-label" htmlFor="history-version-name">Version name</label>
+          <label className="dialog-label" htmlFor="history-version-name">{t('Version name', 'Versionsname')}</label>
           <input
             id="history-version-name"
             className="dialog-input"
             type="text"
             autoComplete="off"
             ref={nameRef}
-            placeholder="Before sending to Stadt Wien"
+            placeholder={t('Before sending to Stadt Wien', 'Vor dem Senden an Stadt Wien')}
             value={versionName}
             disabled={busy}
             onChange={event => {
@@ -430,7 +452,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 setVersionName('')
               }}
             >
-              Cancel
+              {t('Cancel', 'Abbrechen')}
             </button>
             <button
               className="button"
@@ -439,7 +461,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
               type="submit"
               disabled={busy || versionName.trim() === ''}
             >
-              {busy ? 'Saving…' : 'Save version'}
+              {busy ? t('Saving…', 'Wird gespeichert…') : t('Save version', 'Version speichern')}
             </button>
           </div>
         </form>
@@ -457,17 +479,17 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
               setVersionName('')
             }}
           >
-            Save version
+            {t('Save version', 'Version speichern')}
           </button>
           <button
             className="button"
             data-size="small"
             type="button"
             disabled={!latestSent || busy}
-            title={latestSent ? undefined : 'Mark the document as sent to compare since then.'}
+            title={latestSent ? undefined : t('Mark the document as sent to compare since then.', 'Markiere das Dokument als gesendet, um seitdem zu vergleichen.')}
             onClick={sinceSent}
           >
-            Since sent
+            {t('Since sent', 'Seit dem Versand')}
           </button>
           {onMarkSent && (
             <button
@@ -480,48 +502,47 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 onMarkSent()
               }}
             >
-              Mark as sent…
+              {t('Mark as sent…', 'Als gesendet markieren…')}
             </button>
           )}
         </div>
       )}
       {!saveOpen && !latestSent && (
-        <p className="history-hint">Nothing sent yet. Mark the document as sent to compare since then.</p>
+        <p className="history-hint">{t('Nothing sent yet. Mark the document as sent to compare since then.', 'Noch nichts als gesendet markiert. Markiere das Dokument als gesendet, um seitdem zu vergleichen.')}</p>
       )}
       {selectedIds.length === 2 && (
         <div className="history-selection">
-          <span>2 versions selected</span>
+          <span>{t('2 versions selected', '2 Versionen ausgewählt')}</span>
           <button className="button" data-size="small" type="button" disabled={busy} onClick={compareSelected}>
-            Compare selected
+            {t('Compare selected', 'Ausgewählte vergleichen')}
           </button>
         </div>
       )}
       {listError && <p className="dialog-error" role="alert">{listError}</p>}
-      {entries === null && !listError && <p className="history-loading">Loading history…</p>}
+      {entries === null && !listError && <p className="history-loading">{t('Loading history…', 'Verlauf wird geladen…')}</p>}
       {entries !== null && entries.length === 0 && !listError && (
         <div className="history-empty">
-          <p className="history-empty-title">No versions yet</p>
+          <p className="history-empty-title">{t('No versions yet', 'Noch keine Versionen')}</p>
           <p className="history-empty-text">
-            Wisch keeps a version when you save one, mark the document as sent, export a PDF or let an
-            agent edit it.
+            {t('Wisch keeps a version when you save one, mark the document as sent, export a PDF or let an agent edit it.', 'Wisch speichert eine Version, wenn du eine anlegst, das Dokument als gesendet markierst, eine PDF exportierst oder einen Agenten daran arbeiten lässt.')}
           </p>
         </div>
       )}
       {entries !== null && entries.length > 0 && (
-        <ol className="history-list" aria-label="Versions">
+        <ol className="history-list" aria-label={t('Versions', 'Versionen')}>
           {entries.map(entry => {
             const primary = entry.name?.trim() || entry.note?.trim()
             const detail = historyEntryDetail(entry)
-            const label = historyEntryLabel(entry)
+            const label = entryLabel(entry, t)
             const selected = selectedIds.includes(entry.id)
             return (
               <li key={entry.id} className="history-entry" data-kind={entry.kind} data-entry-id={entry.id}>
                 <div className="history-entry-meta">
                   <span className="history-kind">
                     <span className="history-kind-icon" aria-hidden="true">{kindIcon(entry.kind)}</span>
-                    {historyKindLabel(entry.kind)}
+                    {entryLabel({ kind: entry.kind }, t)}
                   </span>
-                  <time className="history-time" dateTime={entry.createdAt}>{formatHistoryTime(entry.createdAt)}</time>
+                  <time className="history-time" dateTime={entry.createdAt}>{entryTime(entry.createdAt, t)}</time>
                 </div>
                 {primary && <p className="history-entry-name">{primary}</p>}
                 {detail && <p className="history-entry-note">{detail}</p>}
@@ -531,10 +552,10 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                     data-size="small"
                     type="button"
                     disabled={busy}
-                    aria-label={`Compare with current: ${label}`}
+                    aria-label={t(`Compare with current: ${label}`, `Mit aktueller Version vergleichen: ${label}`)}
                     onClick={() => void startCompare(entry.id, 'current')}
                   >
-                    Compare with current
+                    {t('Compare with current', 'Mit aktueller Version vergleichen')}
                   </button>
                   <label className="history-select">
                     <input
@@ -542,10 +563,10 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                       className="dialog-checkbox"
                       checked={selected}
                       disabled={!selected && selectedIds.length >= 2}
-                      aria-label={`Select ${label} for comparison`}
+                      aria-label={t(`Select ${label} for comparison`, `${label} zum Vergleichen auswählen`)}
                       onChange={() => toggleSelected(entry.id)}
                     />
-                    <span>Select</span>
+                    <span>{t('Select', 'Auswählen')}</span>
                   </label>
                 </div>
               </li>
@@ -558,14 +579,14 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
 
   const renderCompare = () => {
     if (!compare) return null
-    const fromLabel = historyEntryLabel(compare.from)
+    const fromLabel = entryLabel(compare.from, t)
     if (compare.status === 'loading') {
       return (
         <div className="history-compare">
           <button className="button" data-variant="quiet" data-size="small" type="button" onClick={backToList}>
-            ← All versions
+            {t('← All versions', '← Alle Versionen')}
           </button>
-          <p className="history-loading">Comparing {compareTitle(compare.from, compare.to)}…</p>
+          <p className="history-loading">{t('Comparing', 'Vergleiche')} {compareTitle(compare.from, compare.to, t)}…</p>
         </div>
       )
     }
@@ -573,7 +594,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       return (
         <div className="history-compare">
           <button className="button" data-variant="quiet" data-size="small" type="button" onClick={backToList}>
-            ← All versions
+            {t('← All versions', '← Alle Versionen')}
           </button>
           <p className="dialog-error" role="alert">{compare.message}</p>
         </div>
@@ -582,24 +603,24 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
 
     const { from, to, view } = compare
     const toCurrent = to === 'current'
-    const toLabel = toCurrent ? 'Current' : historyEntryLabel(to)
+    const toLabel = toCurrent ? t('Current', 'Aktuell') : entryLabel(to, t)
 
     return (
       <div className="history-compare">
         <div className="history-compare-head">
           <button className="button" data-variant="quiet" data-size="small" type="button" onClick={backToList}>
-            ← All versions
+            {t('← All versions', '← Alle Versionen')}
           </button>
-          <h3 className="history-compare-title">{compareTitle(from, to)}</h3>
-          <p className="history-compare-note">Profile, theme and layout changes are not included.</p>
+          <h3 className="history-compare-title">{compareTitle(from, to, t)}</h3>
+          <p className="history-compare-note">{t('Profile, theme and layout changes are not included.', 'Änderungen an Profil, Design und Layout sind nicht enthalten.')}</p>
         </div>
 
-        <section className="history-section" aria-label="Changed fields">
-          <h4 className="history-section-title">Changed fields</h4>
+        <section className="history-section" aria-label={t('Changed fields', 'Geänderte Felder')}>
+          <h4 className="history-section-title">{t('Changed fields', 'Geänderte Felder')}</h4>
           {view.fieldsUnavailable ? (
-            <p className="history-empty-line">Frontmatter is not valid in one version, so fields could not be compared.</p>
+            <p className="history-empty-line">{t('Frontmatter is not valid in one version, so fields could not be compared.', 'In einer Version ist das Frontmatter ungültig, daher konnten die Felder nicht verglichen werden.')}</p>
           ) : view.fields.length === 0 ? (
-            <p className="history-empty-line">No frontmatter changes.</p>
+            <p className="history-empty-line">{t('No frontmatter changes.', 'Keine Änderungen im Frontmatter.')}</p>
           ) : (
             <ul className="history-fields">
               {view.fields.map(field => (
@@ -611,10 +632,10 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                       data-size="small"
                       type="button"
                       disabled={busy}
-                      aria-label={`Restore field ${field.path}`}
+                      aria-label={t(`Restore field ${field.path}`, `Feld ${field.path} wiederherstellen`)}
                       onClick={() => void restoreOneField(field.path)}
                     >
-                      Restore field
+                      {t('Restore field', 'Feld wiederherstellen')}
                     </button>
                   )}
                 </li>
@@ -623,13 +644,13 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
           )}
         </section>
 
-        <section className="history-section" aria-label="Text changes">
-          <h4 className="history-section-title">Text</h4>
+        <section className="history-section" aria-label={t('Text changes', 'Textänderungen')}>
+          <h4 className="history-section-title">{t('Text', 'Text')}</h4>
           {view.changedIndexes.length === 0 ? (
-            <p className="history-empty-line">No text changes.</p>
+            <p className="history-empty-line">{t('No text changes.', 'Keine Textänderungen.')}</p>
           ) : (
             <>
-              <div className="history-diff" aria-label="Word-level text diff">
+              <div className="history-diff" aria-label={t('Word-level text diff', 'Wortweiser Textvergleich')}>
                 {view.segments.map(segment => {
                   if (segment.kind === 'equal') {
                     return <span key={segment.index} className="history-diff-equal">{segment.value}</span>
@@ -648,7 +669,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                           className="history-diff-check"
                           checked={checked}
                           disabled={busy}
-                          aria-label={`Restore text change ${segment.changeNumber}`}
+                          aria-label={t(`Restore text change ${segment.changeNumber}`, `Textänderung ${segment.changeNumber} wiederherstellen`)}
                           onChange={() => setSelectedText(previous => toggleTextSelection(previous, segment.index))}
                         />
                       )}
@@ -662,7 +683,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
               {toCurrent && (
                 <div className="history-text-actions">
                   <span className="history-selection-count">
-                    {selectedText.length} of {view.changedIndexes.length} changes selected
+                    {t(`${selectedText.length} of ${view.changedIndexes.length} changes selected`, `${selectedText.length} von ${view.changedIndexes.length} Änderungen ausgewählt`)}
                   </span>
                   <button
                     className="button"
@@ -671,7 +692,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                     disabled={busy || selectedText.length === 0}
                     onClick={() => void restoreSelectedText()}
                   >
-                    Restore selected text changes
+                    {t('Restore selected text changes', 'Ausgewählte Textänderungen wiederherstellen')}
                   </button>
                 </div>
               )}
@@ -682,10 +703,9 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         {actionError && <p className="dialog-error" role="alert">{actionError}</p>}
 
         {confirm ? (
-          <div className="history-confirm" role="alertdialog" aria-label="Confirm restore">
+          <div className="history-confirm" role="alertdialog" aria-label={t('Confirm restore', 'Wiederherstellen bestätigen')}>
             <p>
-              Restore the whole document to “{confirm.label}”? The current text is replaced. History keeps
-              every version.
+              {t(`Restore the whole document to “${confirm.label}”? The current text is replaced. History keeps every version.`, `Das gesamte Dokument auf „${confirm.label}“ zurücksetzen? Der aktuelle Text wird ersetzt. Der Verlauf behält jede Version.`)}
             </p>
             <div className="history-confirm-actions">
               <button
@@ -695,7 +715,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 disabled={busy}
                 onClick={() => setConfirm(null)}
               >
-                Cancel
+                {t('Cancel', 'Abbrechen')}
               </button>
               <button
                 className="button"
@@ -705,7 +725,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 disabled={busy}
                 onClick={() => void restoreWhole(confirm.entryId, confirm.label)}
               >
-                {busy ? 'Restoring…' : 'Restore whole document'}
+                {busy ? t('Restoring…', 'Wird wiederhergestellt…') : t('Restore whole document', 'Gesamtes Dokument wiederherstellen')}
               </button>
             </div>
           </div>
@@ -718,7 +738,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 disabled={busy}
                 onClick={() => setConfirm({ entryId: from.id, label: fromLabel })}
               >
-                Restore this version
+                {t('Restore this version', 'Diese Version wiederherstellen')}
               </button>
             ) : (
               <>
@@ -728,7 +748,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                   disabled={busy}
                   onClick={() => setConfirm({ entryId: from.id, label: `${fromLabel} (${formatHistoryTime(from.createdAt)})` })}
                 >
-                  Restore older version
+                  {t('Restore older version', 'Ältere Version wiederherstellen')}
                 </button>
                 <button
                   className="button"
@@ -736,7 +756,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                   disabled={busy}
                   onClick={() => setConfirm({ entryId: to.id, label: `${toLabel} (${formatHistoryTime(to.createdAt)})` })}
                 >
-                  Restore newer version
+                  {t('Restore newer version', 'Neuere Version wiederherstellen')}
                 </button>
               </>
             )}
@@ -754,9 +774,9 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
           <header className="history-head">
             <Dialog.Title className="history-title" id="history-title">
               <span className="history-title-icon" aria-hidden="true"><HistoryIcon /></span>
-              History
+              {t('History', 'Verlauf')}
             </Dialog.Title>
-            <Dialog.Close className="icon-button history-close" aria-label="Close history">
+            <Dialog.Close className="icon-button history-close" aria-label={t('Close history', 'Verlauf schließen')}>
               <span aria-hidden="true">×</span>
             </Dialog.Close>
           </header>

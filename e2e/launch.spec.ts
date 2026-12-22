@@ -322,7 +322,7 @@ test.describe('WebMCP test bridge', () => {
       )
       expect(prepared).toMatchObject({ ok: true, value: { path, downloadReady: true } })
 
-      const downloadButton = page.getByRole('button', { name: 'PDF ready — Download' })
+      const downloadButton = page.getByRole('button', { name: 'Download ready PDF' })
       await expect(downloadButton).toBeVisible()
       const downloading = page.waitForEvent('download')
       await downloadButton.click()

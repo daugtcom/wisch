@@ -1,6 +1,8 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { json } from '@codemirror/lang-json'
 import { CodeEditor } from '../editor/CodeEditor'
 import { PlusIcon } from '../icons'
+import { PickerSelect } from '../PickerSelect'
 import type { Problem } from '../preview-source'
 import { BrandLoading, BrandMissing, DiagnosticsPanel } from './BrandBits'
 import {
@@ -18,8 +20,10 @@ import {
   type ProfileData,
 } from './profile'
 import type { BrandFileState } from './useBrandFile'
+import { useT } from '../preferences'
 
 export interface ProfileEditorProps {
+  action?: ReactNode
   profileId: string
   path: string
   state: BrandFileState
@@ -27,7 +31,8 @@ export interface ProfileEditorProps {
 }
 
 /** Form and JSON editor for one workspace profile, with a free-form field model. */
-export function ProfileEditor({ profileId, path, state, update }: ProfileEditorProps) {
+export function ProfileEditor({ profileId, path, state, update, action }: ProfileEditorProps) {
+  const t = useT()
   const [jsonMode, setJsonMode] = useState(false)
   const ready = state.status === 'ready' && state.path === path
   const inspected = useMemo(
@@ -42,12 +47,13 @@ export function ProfileEditor({ profileId, path, state, update }: ProfileEditorP
   const replaceData = (next: ProfileData) => update(serializeProfile(next))
 
   return (
-    <section className="brand-editor-pane" aria-label="Profile editor">
+    <section className="brand-editor-pane" aria-label={t('Profile editor', 'Profil-Editor')}>
       <header className="brand-editor-head">
         <div className="brand-editor-title">
           <h2 className="pane-title">{profileId}</h2>
           <p className="brand-path">{path}</p>
         </div>
+        {action}
         <button
           className="button fields-toggle"
           type="button"
@@ -55,14 +61,14 @@ export function ProfileEditor({ profileId, path, state, update }: ProfileEditorP
           disabled={!ready}
           onClick={() => setJsonMode(mode => !mode)}
         >
-          {jsonMode ? 'Edit as form' : 'Edit as JSON'}
+          {jsonMode ? t('Edit as form', 'Als Formular bearbeiten') : t('Edit as JSON', 'Als JSON bearbeiten')}
         </button>
       </header>
       {!ready || !inspected ? (
         <div className="brand-editor-body">
           {state.status === 'missing' && state.path === path
-            ? <BrandMissing title="This profile no longer exists" path={path} />
-            : <BrandLoading label="Opening profile…" />}
+            ? <BrandMissing title={t('This profile no longer exists', 'Dieses Profil existiert nicht mehr')} path={path} />
+            : <BrandLoading label={t('Opening profile…', 'Profil wird geöffnet…')} />}
         </div>
       ) : jsonMode ? (
         <>
@@ -73,7 +79,8 @@ export function ProfileEditor({ profileId, path, state, update }: ProfileEditorP
           )}
           <div className="brand-json">
             <CodeEditor
-              ariaLabel="Profile JSON"
+              ariaLabel={t('Profile JSON', 'Profil-JSON')}
+              language={json()}
               value={state.text}
               problems={jsonProblems}
               placeholders={[]}
@@ -87,7 +94,7 @@ export function ProfileEditor({ profileId, path, state, update }: ProfileEditorP
           {!inspected.ok ? (
             <>
               <DiagnosticsPanel problems={[{ label: 'JSON', message: inspected.problem.message }]} />
-              <p className="brand-hint">Fix the JSON to edit this profile with the form, or switch back to “Edit as JSON”.</p>
+              <p className="brand-hint">{t('Fix the JSON to edit this profile with the form, or switch back to “Edit as JSON”.', 'Korrigiere das JSON, um dieses Profil im Formular zu bearbeiten, oder wechsle zurück zu „Als JSON bearbeiten“.')}</p>
             </>
           ) : (
             <div className="brand-form">
@@ -101,20 +108,21 @@ export function ProfileEditor({ profileId, path, state, update }: ProfileEditorP
 }
 
 function ProfileForm({ data, onChange }: { data: ProfileData; onChange: (data: ProfileData) => void }) {
+  const t = useT()
   const entries = Object.entries(data)
   const missing = PROFILE_SUGGESTIONS.filter(suggestion => !Object.prototype.hasOwnProperty.call(data, suggestion.key))
   return (
     <>
       {missing.length > 0 && (
-        <div className="brand-suggestions" aria-label="Suggested profile fields">
-          <span className="brand-suggestions-label">Suggested</span>
+        <div className="brand-suggestions" aria-label={t('Suggested profile fields', 'Vorgeschlagene Profilfelder')}>
+          <span className="brand-suggestions-label">{t('Suggested', 'Vorschläge')}</span>
           <div className="brand-chips">
             {missing.map(suggestion => (
               <button
                 key={suggestion.key}
                 className="brand-chip"
                 type="button"
-                aria-label={`Add ${suggestion.label.toLowerCase()}`}
+                aria-label={t(`Add ${suggestion.label.toLowerCase()}`, `Feld hinzufügen`)}
                 onClick={() => onChange(addProfileSuggestion(data, suggestion.key))}
               >
                 <PlusIcon />
@@ -126,7 +134,7 @@ function ProfileForm({ data, onChange }: { data: ProfileData; onChange: (data: P
       )}
       {entries.length === 0 && (
         <p className="fields-empty">
-          No fields yet. Add a suggested field or any key of your own; profiles are free-form JSON.
+          {t('No fields yet. Add a suggested field or any key of your own; profiles are free-form JSON.', 'Noch keine Felder. Füge ein vorgeschlagenes Feld oder einen eigenen Schlüssel hinzu; Profile sind freies JSON.')}
         </p>
       )}
       <div className="profile-fields">
@@ -170,6 +178,7 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
   path: readonly (string | number)[]
   onChange: (data: ProfileData) => void
 }) {
+  const t = useT()
   const id = useId()
   const labelId = `${id}-label`
   const kind = kindOf(value)
@@ -182,11 +191,11 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
         <div className="profile-entry-head">
           <span className="field-label" id={labelId}>{label}</span>
           <code className="profile-key">{name}</code>
-          <button className="text-button profile-remove" type="button" aria-label={`Remove ${name}`} onClick={remove}>Remove</button>
+          <button className="text-button profile-remove" type="button" aria-label={t(`Remove ${name}`, `${name} entfernen`)} onClick={remove}>{t('Remove', 'Entfernen')}</button>
         </div>
         <div className="profile-group profile-nested" role="group" aria-labelledby={labelId}>
           {Object.entries(record).length === 0 ? (
-            <p className="field-help">Empty group. Add a field to fill it.</p>
+            <p className="field-help">{t('Empty group. Add a field to fill it.', 'Leere Gruppe. Füge ein Feld hinzu, um sie zu füllen.')}</p>
           ) : (
             <div className="profile-fields">
               {Object.entries(record).map(([key, child]) => (
@@ -216,29 +225,29 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
 
   if (kind === 'array') {
     const items = value as unknown[]
-    const singular = name === 'signatories' ? 'signatory' : 'item'
+    const singular = name === 'signatories' ? t('signatory', 'Eintrag') : t('item', 'Eintrag')
     return (
       <div className="profile-entry" data-kind="array" role="group" aria-labelledby={labelId}>
         <div className="profile-entry-head">
           <span className="field-label" id={labelId}>{label}</span>
           <code className="profile-key">{name}</code>
-          <button className="text-button profile-remove" type="button" aria-label={`Remove ${name}`} onClick={remove}>Remove</button>
+          <button className="text-button profile-remove" type="button" aria-label={t(`Remove ${name}`, `${name} entfernen`)} onClick={remove}>{t('Remove', 'Entfernen')}</button>
         </div>
         <div className="profile-list">
-          {items.length === 0 && <p className="field-help">No entries yet.</p>}
+          {items.length === 0 && <p className="field-help">{t('No entries yet.', 'Noch keine Einträge.')}</p>}
           {items.map((item, index) => (
             <div className="profile-item" key={index}>
               <div className="profile-item-head">
                 <span className="profile-item-title">
-                  {name === 'signatories' ? 'Signatory' : 'Item'} {index + 1}
+                  {name === 'signatories' ? t('Signatory', 'Unterzeichner') : t('Item', 'Eintrag')} {index + 1}
                 </span>
                 <button
                   className="text-button profile-remove"
                   type="button"
-                  aria-label={`Remove ${singular} ${index + 1}`}
+                  aria-label={t(`Remove ${singular} ${index + 1}`, `${singular} ${index + 1} entfernen`)}
                   onClick={() => onChange(removeProfileValue(data, [...path, index]))}
                 >
-                  Remove
+                  {t('Remove', 'Entfernen')}
                 </button>
               </div>
               {isRecord(item) ? (
@@ -273,7 +282,7 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
           onClick={() => onChange(appendProfileItem(data, path, name))}
         >
           <PlusIcon />
-          <span>{name === 'signatories' ? 'Add signatory' : `Add ${singular}`}</span>
+          <span>{name === 'signatories' ? t('Add signatory', 'Unterzeichner hinzufügen') : t(`Add ${singular}`, `${singular} hinzufügen`)}</span>
         </button>
       </div>
     )
@@ -284,7 +293,7 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
       <div className="profile-entry-head">
         <label className="field-label" htmlFor={id}>{label}</label>
         <code className="profile-key">{name}</code>
-        <button className="text-button profile-remove" type="button" aria-label={`Remove ${name}`} onClick={remove}>Remove</button>
+        <button className="text-button profile-remove" type="button" aria-label={t(`Remove ${name}`, `${name} entfernen`)} onClick={remove}>{t('Remove', 'Entfernen')}</button>
       </div>
       <ScalarControl
         id={id}
@@ -323,6 +332,7 @@ function ScalarControl({ id, label, value, textarea = false, hideLabel = false, 
         id={id}
         className="field-input"
         type="number"
+        autoComplete="off"
         step="any"
         aria-label={hideLabel ? label : undefined}
         value={Number.isFinite(value) ? String(value) : ''}
@@ -344,6 +354,7 @@ function ScalarControl({ id, label, value, textarea = false, hideLabel = false, 
         id={id}
         className="field-input field-textarea"
         rows={2}
+        autoComplete="off"
         aria-label={hideLabel ? label : undefined}
         value={text}
         onChange={event => onChange(event.target.value)}
@@ -366,10 +377,9 @@ function AddProfileField({ scope, onAdd }: {
   scope: string
   onAdd: (key: string, type: AddedProfileType) => void
 }) {
+  const t = useT()
   const [key, setKey] = useState('')
   const [type, setType] = useState<AddedProfileType>('string')
-  const listId = useId()
-
   function submit(event: FormEvent) {
     event.preventDefault()
     const name = key.trim()
@@ -391,33 +401,30 @@ function AddProfileField({ scope, onAdd }: {
     <form className="profile-add" onSubmit={submit}>
       <input
         className="field-input"
-        aria-label={`New field name (${scope})`}
-        list={listId}
-        placeholder="Add a field…"
+        aria-label={t(`New field name (${scope})`, `Name des neuen Felds (${scope})`)}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={t('Add a field…', 'Feld hinzufügen…')}
         value={key}
         onChange={event => changeKey(event.target.value)}
       />
-      <datalist id={listId}>
-        {PROFILE_SUGGESTIONS.map(suggestion => (
-          <option key={suggestion.key} value={suggestion.key}>{suggestion.label}</option>
-        ))}
-      </datalist>
-      <select
-        className="picker-select profile-type"
-        aria-label={`New field type (${scope})`}
+      <PickerSelect<AddedProfileType>
+        className="profile-type"
+        aria-label={t(`New field type (${scope})`, `Typ des neuen Felds (${scope})`)}
         value={type}
-        onChange={event => setType(event.target.value as AddedProfileType)}
-      >
-        <option value="string">Text</option>
-        <option value="textarea">Multi-line text</option>
-        <option value="number">Number</option>
-        <option value="boolean">Yes / no</option>
-        <option value="list">List</option>
-        <option value="object">Group</option>
-      </select>
+        onChange={setType}
+        items={[
+          { value: 'string', label: t('Text', 'Text') },
+          { value: 'textarea', label: t('Multi-line text', 'Mehrzeiliger Text') },
+          { value: 'number', label: t('Number', 'Zahl') },
+          { value: 'boolean', label: t('Yes / no', 'Ja / Nein') },
+          { value: 'list', label: t('List', 'Liste') },
+          { value: 'object', label: t('Group', 'Gruppe') },
+        ]}
+      />
       <button className="button" type="submit" disabled={!key.trim()}>
         <PlusIcon />
-        <span>Add field</span>
+        <span>{t('Add field', 'Feld hinzufügen')}</span>
       </button>
     </form>
   )

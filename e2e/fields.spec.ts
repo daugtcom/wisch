@@ -145,10 +145,20 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
   const editor = sourceEditor(page)
   await expectEditorText(editor, source)
 
-  const theme = page.getByLabel('Theme')
-  await expect(theme.locator('option')).toHaveText(['Workspace default', 'classic', 'modern', 'compact'])
-  const layout = page.getByLabel('Layout')
-  await expect(layout.locator('option')).toHaveText([
+  const settings = page.getByRole('group', { name: 'Document settings' })
+  await expect(settings.getByRole('combobox')).toHaveText(['Default', 'Default', 'Default', 'Default'])
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  await theme.press('Enter')
+  await expect(page.getByRole('option')).toHaveText(['Workspace default', 'classic', 'modern', 'compact'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expectEditorText(editor, '---\ntitle: Offer\ntheme: modern\n---\nBody\n')
+  await expect(theme).toHaveText('modern')
+  await expect(theme).toBeFocused()
+
+  await page.getByRole('combobox', { name: 'Layout' }).click()
+  await expect(page.getByRole('option')).toHaveText([
     'Workspace default',
     'plain',
     'letter',
@@ -156,29 +166,26 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
     'agreement',
     'invoice',
   ])
-  const profile = page.getByLabel('Profile')
-  await expect(profile.locator('option')).toHaveText(['Workspace default', 'No letterhead'])
-
-  await theme.selectOption('modern')
-  await expectEditorText(editor, '---\ntitle: Offer\ntheme: modern\n---\nBody\n')
-  await expect(theme).toHaveValue('modern')
-
-  await layout.selectOption('invoice')
+  await page.getByRole('option', { name: 'invoice' }).click()
   await expectEditorText(editor, '---\ntitle: Offer\ntheme: modern\nlayout: invoice\n---\nBody\n')
 
-  await profile.selectOption('__none__')
+  await page.getByRole('combobox', { name: 'Profile' }).click()
+  await expect(page.getByRole('option')).toHaveText(['Workspace default', 'No letterhead'])
+  await page.getByRole('option', { name: 'No letterhead' }).click()
   await expectEditorText(
     editor,
     '---\ntitle: Offer\ntheme: modern\nlayout: invoice\nprofile: null\n---\nBody\n',
   )
 
   // Workspace default removes the key again.
-  await theme.selectOption('')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await theme.click()
+  await page.getByRole('option', { name: 'Workspace default' }).click()
   await expectEditorText(
     editor,
     '---\ntitle: Offer\nlayout: invoice\nprofile: null\n---\nBody\n',
   )
-  await expect(theme).toHaveValue('')
+  await expect(theme).toHaveText('Default')
 })
 
 test('declared fields render every type, mark blank required fields and edit lists', async ({ page }) => {

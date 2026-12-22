@@ -48,16 +48,17 @@ export function builtinTheme(id: BuiltinThemeId): Theme {
   return BUILTIN_THEME_DEFINITIONS[id]
 }
 
-// Bundled TTF assets. Literal URLs let Vite rewrite each file to a hashed,
-// same-origin asset in production builds; nothing is fetched from the network.
-const literataRegular = new URL('../../render/fonts/Literata-Regular.ttf', import.meta.url).href
-const literataBold = new URL('../../render/fonts/Literata-Bold.ttf', import.meta.url).href
-const manropeRegular = new URL('../../render/fonts/Manrope-Regular.ttf', import.meta.url).href
-const manropeBold = new URL('../../render/fonts/Manrope-Bold.ttf', import.meta.url).href
-
-/** URLs of the bundled font files each built-in theme needs for Typst. */
-export const BUILTIN_THEME_FONT_FILES: Record<BuiltinThemeId, string[]> = {
-  classic: [literataRegular, literataBold],
-  modern: [manropeRegular, manropeBold, literataRegular, literataBold],
-  compact: [manropeRegular, manropeBold],
-}
+/**
+ * URLs of the bundled font files for the `BUILTIN_FONTS` families, loaded for
+ * every render whatever the theme. Literal URLs let Vite rewrite each file to
+ * a hashed, same-origin asset in production builds; nothing is fetched from
+ * the network. Inter comes first so it is Typst's fallback family.
+ */
+export const BUNDLED_FONT_FILES: readonly string[] = [
+  new URL('../../render/fonts/Inter-Regular.ttf', import.meta.url).href,
+  new URL('../../render/fonts/Inter-Bold.ttf', import.meta.url).href,
+  new URL('../../render/fonts/Literata-Regular.ttf', import.meta.url).href,
+  new URL('../../render/fonts/Literata-Bold.ttf', import.meta.url).href,
+  new URL('../../render/fonts/Manrope-Regular.ttf', import.meta.url).href,
+  new URL('../../render/fonts/Manrope-Bold.ttf', import.meta.url).href,
+]

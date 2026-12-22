@@ -6,11 +6,38 @@ import { fileNameFor } from './preview-source'
 
 export const EXAMPLE_PATH = 'Example letter.md'
 
-/** Templates that ship with Wisch, offered next to the workspace's own `templates/`. */
-export const BUNDLED_TEMPLATES = [
+/**
+ * Starter templates that ship with Wisch. They are never used directly: they
+ * are copied into the workspace's `templates/` folder, where they are ordinary
+ * files the user can edit, rename or delete like any template they saved.
+ */
+export const STARTER_TEMPLATES = [
   { id: 'letter', label: 'Letter', source: letter },
   { id: 'nda', label: 'Mutual NDA', source: nda },
 ] as const
+
+export type StarterTemplate = typeof STARTER_TEMPLATES[number]
+
+export function isStarterTemplateId(id: string): id is StarterTemplate['id'] {
+  return STARTER_TEMPLATES.some(starter => starter.id === id)
+}
+
+/** Copies one starter to `templates/<id>.md`, or `<id> 2.md` and so on if taken. Returns its path. */
+export function copyStarterTemplate(provider: StorageProvider, starter: StarterTemplate) {
+  return createDocument(provider, starter.source, `templates/${starter.id}.md`)
+}
+
+/** Writes every starter that `templates/` does not have yet; never replaces a file. Returns the added paths. */
+export async function addStarterTemplates(provider: StorageProvider) {
+  const added: string[] = []
+  for (const starter of STARTER_TEMPLATES) {
+    const path = `templates/${starter.id}.md`
+    const result = await writeText(provider, path, starter.source, null)
+    if (result.ok) added.push(path)
+    else if (result.error.code !== 'conflict') throw new Error(describe(result.error.code))
+  }
+  return added
+}
 
 /**
  * Writes `source` as a new document named after its label, adding " 2", " 3"

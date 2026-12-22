@@ -1,0 +1,14 @@
+{
+  "name": "Wisch",
+  "short_name": "Wisch",
+  "description": "Plain text. Proper paperwork. Markdown and plain text to properly typeset PDFs, in your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f9f5",
+  "theme_color": "#f8f9f5",
+  "lang": "en",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

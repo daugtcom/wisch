@@ -103,6 +103,9 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
     if (!host || !doc) return
     const desk = host.closest('.preview-desk')
     const controllers = new Map<Element, AbortController>()
+    const visible = new Set<Element>()
+    const targetWidth = () => Math.ceil(host.getBoundingClientRect().width * Math.max(2, window.devicePixelRatio))
+    let pixels = targetWidth()
 
     const release = (page: Element) => {
       const controller = controllers.get(page)
@@ -116,11 +119,11 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
 
     const paint = async (page: Element) => {
       const pageNumber = Number((page as HTMLElement).dataset.page)
-      if (!pageNumber || controllers.has(page) || page.querySelector('canvas')) return
+      if (!pageNumber || controllers.has(page) || !pixels) return
       const controller = new AbortController()
       controllers.set(page, controller)
       try {
-        const canvas = await doc.preview.renderPage(pageNumber, controller.signal)
+        const canvas = await doc.preview.renderPage(pageNumber, controller.signal, pixels)
         if (controller.signal.aborted || !page.isConnected || !page.closest('.pages')) return
         page.replaceChildren(canvas)
         page.setAttribute('data-painted', '')
@@ -134,14 +137,36 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
 
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.isIntersecting) void paint(entry.target)
-        else release(entry.target)
+        if (entry.isIntersecting) {
+          visible.add(entry.target)
+          void paint(entry.target)
+        } else {
+          visible.delete(entry.target)
+          release(entry.target)
+        }
       }
     }, { root: desk })
     for (const page of host.querySelectorAll('.page')) observer.observe(page)
 
+    // Keep the existing canvas visible until the sharper replacement is ready.
+    const resize = () => {
+      const next = targetWidth()
+      if (next === pixels) return
+      pixels = next
+      for (const page of visible) {
+        controllers.get(page)?.abort()
+        controllers.delete(page)
+        void paint(page)
+      }
+    }
+    const sizes = new ResizeObserver(resize)
+    sizes.observe(host)
+    window.addEventListener('resize', resize)
+
     return () => {
       observer.disconnect()
+      sizes.disconnect()
+      window.removeEventListener('resize', resize)
       for (const controller of controllers.values()) controller.abort()
       controllers.clear()
     }

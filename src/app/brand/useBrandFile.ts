@@ -191,5 +191,5 @@ export function useBrandFile(
     }
   }, [])
 
-  return { state, update }
+  return { state, update, flush: save }
 }

@@ -67,6 +67,8 @@ code {
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-title);
   font-weight: 560;
   font-size: 1.25rem;
@@ -81,6 +83,14 @@ a.wordmark:hover {
   color: var(--muted);
 }
 
+/* Mark and wordmark share a size; the gap follows the Figma top-bar lockup. */
+.wisch-mark {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+}
+
 /* Credit: "Provided by daugt", quiet enough to stay out of the way. */
 .credit {
   color: var(--faint);
@@ -89,6 +99,11 @@ a.wordmark:hover {
   text-decoration: none;
   white-space: nowrap;
   transition: color 150ms var(--ease-out);
+}
+
+.credit-mark svg {
+  margin-right: 2px;
+  vertical-align: -0.3em;
 }
 
 .credit-mark {
@@ -224,6 +239,15 @@ a.wordmark:hover {
   font-weight: 600;
 }
 
+.menu-note {
+  max-width: 28ch;
+  margin: 0;
+  padding: 7px 10px 4px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
@@ -235,8 +259,25 @@ a.wordmark:hover {
   user-select: none;
 }
 
+.menu-submenu-trigger {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.menu-submenu-trigger svg {
+  color: var(--faint);
+}
+
+.menu-item[data-popup-open] {
+  background: var(--hover);
+}
+
 .menu-item[data-inset] {
   padding-left: 32px;
+}
+
+.menu-item.menu-check-item {
+  padding-left: 10px;
 }
 
 .menu-check {
@@ -340,7 +381,7 @@ a.wordmark:hover {
 .dialog-textarea:focus-visible {
   border-color: var(--focus);
   outline: none;
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .dialog-field {
@@ -376,7 +417,7 @@ a.wordmark:hover {
 .dialog-input:focus-visible {
   border-color: var(--focus);
   outline: none;
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .dialog-date {

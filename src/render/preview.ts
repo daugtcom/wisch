@@ -12,12 +12,7 @@ export interface PageImageOptions {
   quality?: number
 }
 
-/**
- * Pages are rasterised at 1.5x so they stay crisp when the preview pane is
- * wide, matching the original fixed rendering scale. Page sizes in
- * `OpenedPreview.sizes` are in PDF points (scale 1) and placeholders reserve
- * the right aspect ratio before a page is drawn.
- */
+/** Stable text coordinates for source jumps, independent of raster resolution. */
 export const PREVIEW_SCALE = 1.5
 
 export interface PageSize {
@@ -50,7 +45,7 @@ export interface OpenedPreview {
   pageCount: number
   sizes: PageSize[]
   /** Paints `pageNumber` (1-based) into a fresh canvas; rejects with AbortError when `signal` aborts. */
-  renderPage(pageNumber: number, signal?: AbortSignal): Promise<HTMLCanvasElement>
+  renderPage(pageNumber: number, signal?: AbortSignal, pixelWidth?: number): Promise<HTMLCanvasElement>
   /** Text runs of `pageNumber` with positions, cached per page. */
   getTextLayout(pageNumber: number): Promise<PageTextLayout>
   destroy(): Promise<void>
@@ -87,14 +82,18 @@ export function createPreview() {
       }),
     )
 
-    async function renderPage(pageNumber: number, signal?: AbortSignal): Promise<HTMLCanvasElement> {
+    async function renderPage(pageNumber: number, signal?: AbortSignal, pixelWidth?: number): Promise<HTMLCanvasElement> {
       if (signal?.aborted) throw abortError()
       const page = await getPage(pageNumber)
       if (signal?.aborted) throw abortError()
-      const viewport = page.getViewport({ scale: PREVIEW_SCALE })
+      const { width, height } = sizes[pageNumber - 1]
+      // Bound backing-store memory for oversized sheets and high zoom.
+      const scale = Math.min(pixelWidth ? pixelWidth / width : PREVIEW_SCALE,
+        Math.sqrt(8_000_000 / (width * height)), 8192 / Math.max(width, height))
+      const viewport = page.getViewport({ scale })
       const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
       canvas.setAttribute('role', 'img')
       canvas.setAttribute('aria-label', `Page ${pageNumber}`)
       canvas.style.width = '100%'

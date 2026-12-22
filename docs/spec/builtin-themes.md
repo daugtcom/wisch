@@ -10,10 +10,10 @@ Status: implementation of [Theme JSON](theme.md). Wisch ships three printed them
 
 All three share the daugt ink palette: text `#1a1a1a`, accent `#263a2b`, muted `#526253`, no logo.
 
-| Id | h1 | h2 | h3 | Small | Bundled fonts |
-|---|---|---|---|---|---|
-| `classic` | 22 pt | 15 pt | 12.5 pt | 9 pt | Literata Regular, Bold |
-| `modern` | 23 pt | 15.5 pt | 12.5 pt | 9 pt | Manrope Regular, Bold; Literata Regular, Bold |
-| `compact` | 16 pt | 12 pt | 10.5 pt | 8 pt | Manrope Regular, Bold |
+| Id | h1 | h2 | h3 | Small |
+|---|---|---|---|---|
+| `classic` | 22 pt | 15 pt | 12.5 pt | 9 pt |
+| `modern` | 23 pt | 15.5 pt | 12.5 pt | 9 pt |
+| `compact` | 16 pt | 12 pt | 10.5 pt | 8 pt |
 
-Fonts are bundled static instances from the Google Fonts repository (`ofl/literata`, `ofl/manrope`) under the SIL Open Font License 1.1; licences ship next to the files in `src/render/fonts/`. `BUILTIN_THEME_FONT_FILES` in `src/core/theme/builtin.ts` maps each theme id to the same-origin asset URLs the renderer loads before compiling. Workspace themes still provide their own font files through `fonts.files`; the bundled `Atkinson Hyperlegible` remains available as the fallback family.
+Wisch bundles three base families as static Regular and Bold TTF files: Literata and Manrope from the Google Fonts repository (`ofl/literata`, `ofl/manrope`), and Inter 4.1 from the official release (`rsms/inter`, `extras/ttf`). All are under the SIL Open Font License 1.1; licences ship next to the files in `src/render/fonts/`. `BUNDLED_FONT_FILES` in `src/core/theme/builtin.ts` lists their same-origin asset URLs, and the Typst worker loads all of them for every compile, so workspace themes can use the same families as the built-in ones. Inter is the default family of new themes and the fallback. Workspace themes add their own families through `fonts.files`.

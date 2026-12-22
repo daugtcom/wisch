@@ -3,7 +3,7 @@ import type { Diagnostic } from '../core/diagnostics'
 import { parseDocument } from '../core/frontmatter'
 import { INVALID_LAYOUT_FIELDS_CODE } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
-import type { WorkspaceIndex } from '../core/workspace'
+import { classifyFile, type WorkspaceIndex } from '../core/workspace'
 import { frontmatterFieldLine, frontmatterTextOf } from './editor/frontmatter-lines'
 import { placeholderMarks, type PlaceholderMark } from './editor/liquid'
 import type { Problem } from './problems'
@@ -56,10 +56,14 @@ export async function analyzeEditorSource(
   source: string,
   locale = 'en',
 ): Promise<AnalyzedDocument> {
-  const result = await analyzeSource(provider, index, path, source, null, locale)
+  // The document pipeline reserves templates/. Preview the draft as a new
+  // root-level document, without creating it or adding a provenance line.
+  const filename = path.slice(path.lastIndexOf('/') + 1)
+  const previewPath = classifyFile(path).kind === 'template' ? filename : path
+  const result = await analyzeSource(provider, index, previewPath, source, null, locale)
   if (!result.ok) throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
   const analysis = result.value
-  const parsed = parseDocument(source, path.slice(path.lastIndexOf('/') + 1))
+  const parsed = parseDocument(source, filename)
   const frontmatterText = frontmatterTextOf(source)
   const themeFile = `themes/${analysis.theme.id}/theme.json`
   const layoutFile = `layouts/${analysis.layout.id}.typ`
@@ -88,7 +92,7 @@ export async function analyzeEditorSource(
       field = location.field
       if (diagnosticSource === 'theme') file = themeFile
     } else if (location && 'file' in location) {
-      if (diagnosticSource === 'frontmatter' && location.file === path && field) {
+      if (diagnosticSource === 'frontmatter' && location.file === previewPath && field) {
         // Reserved-field diagnostics carry the document path; locate the key below.
       } else {
         file = location.file

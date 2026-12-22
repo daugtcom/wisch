@@ -167,10 +167,10 @@ test.describe('desktop', () => {
     const panel = page.getByRole('dialog', { name: 'Problems' })
     const item = panel.locator('.problem-item[data-code="invalid-color"]')
     await expect(item).toContainText('theme')
-    await expect(item).toContainText('themes/acme/theme.json · colors.accent')
+    await expect(item).toContainText('themes/acme/theme.json, colors.accent')
     await item.click()
     await expect(panel).toBeHidden()
-    await expect(page.locator('select[data-field="theme"]')).toBeFocused()
+    await expect(page.getByRole('combobox', { name: 'Theme' })).toBeFocused()
   })
 })
 

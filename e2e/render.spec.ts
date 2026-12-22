@@ -28,6 +28,27 @@ const test = base.extend({
 // service worker answers from its cache in every browser.
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } })
 
+test('first preview reports progress across both compiler parts while editing stays available', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  await context.route('**/*.wasm.part1', async route => {
+    await hold
+    await route.continue()
+  })
+  try {
+    await page.goto('/')
+    await page.getByLabel('Paste text').fill('# Loading')
+    await page.getByRole('button', { name: 'Create document' }).click()
+    await expect(page.getByRole('progressbar', { name: 'PDF engine loading' })).toHaveAttribute('value', '50', { timeout: 15000 })
+    await expect(sourceEditor(page)).toBeEditable()
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+})
+
 /** Writes files into the browser workspace, then reloads so the app picks them up. */
 async function seedWorkspace(page: Page, files: Record<string, string | number[]>) {
   await page.goto('/')

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace, readText } from '../core/storage'
-import { createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, withTemplateField } from './documents'
+import { addStarterTemplates, copyStarterTemplate, createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, STARTER_TEMPLATES, withTemplateField } from './documents'
+import { classifyFile } from '../core/workspace'
+import { trackDocument } from '../core/sync'
 import { analyzeEditorSource, fileNameFor } from './preview-source'
 
 /** Analyses `source` as the editor does, in a workspace holding only `files`. */
@@ -35,6 +37,50 @@ describe('ensureExample', () => {
 })
 
 describe('templates', () => {
+  it('saves an editable copy with version checks and preserves a concurrent edit', async () => {
+    const workspace = new MemoryWorkspace()
+    const provider = workspace.open()
+    const path = await copyStarterTemplate(provider, STARTER_TEMPLATES[1])
+    const tracker = await trackDocument(provider, path)
+    try {
+      expect(await tracker.save('# Saved')).toMatchObject({ ok: true })
+      tracker.edit('# Local')
+      await workspace.outside.write(path, new TextEncoder().encode('# External'))
+      expect(await tracker.save('# Local')).toMatchObject({ ok: false, conflict: { externalSource: '# External' } })
+      expect(await readText(provider, path)).toMatchObject({ value: { text: '# External' } })
+    } finally {
+      tracker.dispose()
+    }
+  })
+
+  it('copies a starter into templates/ without replacing an existing template', async () => {
+    const provider = new MemoryWorkspace({ 'templates/letter.md': 'Private edits' }).open()
+    const letter = STARTER_TEMPLATES[0]
+    const path = await copyStarterTemplate(provider, letter)
+    expect(classifyFile(path)).toMatchObject({ kind: 'template', id: 'letter 2' })
+    expect(await readText(provider, path)).toMatchObject({ value: { text: letter.source } })
+    expect(await readText(provider, 'templates/letter.md')).toMatchObject({ value: { text: 'Private edits' } })
+  })
+
+  it('adds only the missing starters, so deleted ones come back and edited ones are kept', async () => {
+    const provider = new MemoryWorkspace({ 'templates/letter.md': 'Private edits' }).open()
+    expect(await addStarterTemplates(provider)).toEqual(['templates/nda.md'])
+    expect(await readText(provider, 'templates/letter.md')).toMatchObject({ value: { text: 'Private edits' } })
+    expect(await readText(provider, 'templates/nda.md')).toMatchObject({ value: { text: STARTER_TEMPLATES[1].source } })
+    expect(await addStarterTemplates(provider)).toEqual([])
+  })
+
+  it('previews unsaved edits to nested templates and uses the edited source in a separate document', async () => {
+    const path = 'templates/contracts/nda.md'
+    const provider = new MemoryWorkspace({ [path]: '# Original' }).open()
+    const source = '# Revised\n\nNew terms.'
+    const preview = await analyzeEditorSource(provider, undefined, path, source)
+    expect(preview.analysis.typst).toContain('New terms.')
+    const doc = await createFromTemplate(provider, { id: 'contracts/nda', source })
+    expect(await readText(provider, doc)).toMatchObject({ value: { text: `---\ntemplate: "contracts/nda"\n---\n${source}` } })
+    expect(await readText(provider, path)).toMatchObject({ value: { text: '# Original' } })
+  })
+
   it('adds the template name to the copy', async () => {
     const provider = new MemoryWorkspace().open()
     const path = await createFromTemplate(provider, { id: 'nda', source: '---\ntitle: Mutual NDA\n---\nBody\n' })

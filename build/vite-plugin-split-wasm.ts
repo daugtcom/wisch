@@ -35,16 +35,13 @@ export function splitWasmPlugin(): Plugin {
     },
     load(id) {
       if (id !== RESOLVED_VIRTUAL_MODULE_ID) return
-      if (!isBuild) {
-        return 'export default function typstWasmPartUrls(url) {\n  return [url]\n}\n'
-      }
       const bytes = statSync(wasmPath).size
-      const count = bytes > PAGES_FILE_LIMIT ? Math.ceil(bytes / PART_LIMIT) : 1
+      const count = isBuild && bytes > PAGES_FILE_LIMIT ? Math.ceil(bytes / PART_LIMIT) : 1
       const body =
         count === 1
           ? 'return [url]'
           : `return Array.from({ length: ${count} }, (_, index) => \`\${url}.part\${index}\`)`
-      return `export default function typstWasmPartUrls(url) {\n  ${body}\n}\n`
+      return `export const wasmSize = ${bytes}\nexport default function typstWasmPartUrls(url) {\n  ${body}\n}\n`
     },
     generateBundle(_options, bundle) {
       if (!isBuild) return

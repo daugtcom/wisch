@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 // so escaping bugs that only Typst would reveal (comments, smart dashes) are caught.
 it('prints prose literally through the real typst compiler', async () => {
   const wasm = readFileSync(require.resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm'))
-  const font = new Uint8Array(readFileSync('src/render/fonts/AtkinsonHyperlegible-Regular.ttf'))
+  const font = new Uint8Array(readFileSync('src/render/fonts/Inter-Regular.ttf'))
   const compiler = createTypstCompiler()
   await compiler.init({ getModule: () => wasm, beforeBuild: [loadFonts([font], { assets: false })] })
 

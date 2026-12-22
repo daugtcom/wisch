@@ -8,12 +8,13 @@ import { recordEntry, type HistoryEntry } from '../core/history'
 import { latestSentEntry } from '../core/history/compare'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
-import type { WorkspaceFile, WorkspaceIndex } from '../core/workspace'
+import { classifyFile, type WorkspaceFile, type WorkspaceIndex } from '../core/workspace'
 import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
 import { PreparedPdfButton, UndoAgentEditButton, useAgentBridge, type AgentBridgeView } from './agent'
 import { ConflictDialog } from './ConflictDialog'
 import { CopyMenu } from './CopyMenu'
-import { createDocument } from './documents'
+import { createDocument, createFromTemplate } from './documents'
+import { FlushDocument } from './DocumentActions'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
 import { changedRange } from './editor/diagnostics'
 import { focusFieldsControl } from './field-focus'
@@ -23,10 +24,13 @@ import { HistoryPanel } from './HistoryPanel'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
 import { MarkSentDialog, type MarkSentDialogInput, type MarkSentDialogOutcome } from './MarkSentDialog'
 import { PreviewPane } from './PreviewPane'
+import { useT } from './preferences'
 import { ProblemsPopover } from './ProblemsPopover'
 import { problemTarget, renderFailureProblem, type Problem } from './problems'
 import { forgetDocument, remember } from './recents'
 import { renderingWorkers } from './render'
+import { PaneGroup, PaneHandle, Panel, useFitPanel } from './resizable'
+import { useNamedHotkey } from './shortcuts'
 import { markSent, renderSentPdf } from './sent'
 import { StatusBar } from './StatusBar'
 import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
@@ -35,10 +39,12 @@ import { useDocument, type ReplaceResult } from './useDocument'
 import { useMediaQuery } from './useMediaQuery'
 import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
+import { WischMark } from './WischMark'
 import { BROWSER_WORKSPACE } from './workspaces'
 import type { PageTextLayout } from '../render/preview'
 
 const PHONE = '(max-width: 760px)'
+const CENTER_PANELS = ['fields', 'editor'] as const
 const NO_FIELDS: Record<string, LayoutField> = {}
 
 /** Follows `value` after it has been stable for `delay` ms; the first value arrives immediately. */
@@ -60,6 +66,7 @@ function useDebouncedValue<T>(value: T | undefined, delay: number): T | undefine
 
 /** The main screen: files | fields and editor | preview, with the status bar below. */
 export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
+  const t = useT()
   const workspace = useWorkspace(ws)
   if (workspace.status === 'ready' || workspace.status === 'private') {
     return (
@@ -77,26 +84,26 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   return (
     <Frame>
       <div className="notice">
-        {workspace.status === 'loading' && <p className="notice-text">Opening workspace…</p>}
+        {workspace.status === 'loading' && <p className="notice-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>}
         {workspace.status === 'needs-permission' && (
           <>
-            <h1 className="notice-title">Allow access to “{workspace.name}”</h1>
-            <p className="notice-text">The browser asks again after a restart before Wisch may read and save files in this folder.</p>
-            <button className="button" data-variant="primary" type="button" onClick={workspace.grant}>Allow access</button>
+            <h1 className="notice-title">{t(`Allow access to “${workspace.name}”`, `Zugriff auf „${workspace.name}“ erlauben`)}</h1>
+            <p className="notice-text">{t('The browser asks again after a restart before Wisch may read and save files in this folder.', 'Nach einem Neustart fragt der Browser erneut, ob Wisch Dateien in diesem Ordner lesen und speichern darf.')}</p>
+            <button className="button" data-variant="primary" type="button" onClick={workspace.grant}>{t('Allow access', 'Zugriff erlauben')}</button>
           </>
         )}
         {workspace.status === 'missing' && (
           <>
-            <h1 className="notice-title">This workspace is not available</h1>
-            <p className="notice-text">Wisch no longer knows this folder. Open it again from the start screen.</p>
-            <Link className="button" to="/start">Start screen</Link>
+            <h1 className="notice-title">{t('This workspace is not available', 'Dieser Arbeitsbereich ist nicht verfügbar')}</h1>
+            <p className="notice-text">{t('Wisch no longer knows this folder. Open it again from the start screen.', 'Wisch kennt diesen Ordner nicht mehr. Öffne ihn erneut über die Startseite.')}</p>
+            <Link className="button" to="/start">{t('Start screen', 'Startseite')}</Link>
           </>
         )}
         {workspace.status === 'error' && (
           <>
-            <h1 className="notice-title">The workspace could not be opened</h1>
+            <h1 className="notice-title">{t('The workspace could not be opened', 'Der Arbeitsbereich konnte nicht geöffnet werden')}</h1>
             <p className="notice-text">{workspace.message}</p>
-            <Link className="button" to="/start">Start screen</Link>
+            <Link className="button" to="/start">{t('Start screen', 'Startseite')}</Link>
           </>
         )}
       </div>
@@ -105,10 +112,11 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
 }
 
 function Frame({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+  const t = useT()
   return (
     <div className="workbench">
       <header className="topbar">
-        <Link className="wordmark" to="/start" title="Start screen">Wisch<span className="wordmark-dot" aria-hidden="true">.</span></Link>
+        <Link className="wordmark" to="/start" title={t('Start screen', 'Startseite')}><WischMark /><span className="wordmark-text">Wisch</span></Link>
         {title && <h1 className="doc-title">{title}</h1>}
         <div className="topbar-actions">{actions}</div>
       </header>
@@ -127,6 +135,7 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
   /** The private-window fallback cannot reopen documents after a reload. */
   rememberRecent: boolean
 }) {
+  const t = useT()
   const navigate = useNavigate()
   const phone = useMediaQuery(PHONE)
   const [filesOpen, setFilesOpen] = useState(false)
@@ -141,12 +150,16 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
     await navigate({ to: '/edit', search: { ws: workspace, doc: path } })
   }
 
+  useNamedHotkey('Mod+Alt+N', t('New document', 'Neues Dokument'), t('Workspace', 'Arbeitsbereich'), () => { void newDocument() })
+
   const filesPane = (
     <FilesPane
       workspace={workspace}
       workspaceName={name}
       provider={provider}
       files={files}
+      directories={index.directories}
+      refresh={() => index.refresh()}
       current={doc}
       onNewDocument={() => void newDocument()}
       onOpen={() => setFilesOpen(false)}
@@ -155,11 +168,11 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
 
   const filesButton = phone && (
     <Dialog.Root open={filesOpen} onOpenChange={setFilesOpen}>
-      <Dialog.Trigger className="button" data-variant="quiet"><ListIcon /> Files</Dialog.Trigger>
+      <Dialog.Trigger className="button topbar-files" data-variant="quiet"><ListIcon /><span className="topbar-files-label">{t('Files', 'Dateien')}</span></Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="sheet-backdrop" />
         <Dialog.Popup className="sheet">
-          <Dialog.Title className="visually-hidden">Files</Dialog.Title>
+          <Dialog.Title className="visually-hidden">{t('Files', 'Dateien')}</Dialog.Title>
           {filesPane}
         </Dialog.Popup>
       </Dialog.Portal>
@@ -173,12 +186,12 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
             <span className="notice-mark" aria-hidden="true"><SheetMark /></span>
-            <h1 className="notice-title">No document open</h1>
-            <p className="notice-text">Choose a document in Files, or start a new one.</p>
-            <button className="button" data-variant="primary" type="button" onClick={() => void newDocument()}>New document</button>
+            <h1 className="notice-title">{t('No document open', 'Kein Dokument geöffnet')}</h1>
+            <p className="notice-text">{t('Choose a document in Files, or start a new one.', 'Wähle unter „Dateien“ ein Dokument aus oder erstelle ein neues.')}</p>
+            <button className="button" data-variant="primary" type="button" onClick={() => void newDocument()}>{t('New document', 'Neues Dokument')}</button>
           </div>
         </div>
-        <StatusBar agent={agent} />
+        <StatusBar workspace={workspace} agent={agent} />
       </Frame>
     )
   }
@@ -217,7 +230,12 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   filesButton: ReactNode
   agent: AgentBridgeView
 }) {
+  const t = useT()
   const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, index)
+  const file = classifyFile(path)
+  const template = file.kind === 'template' ? file : undefined
+  const navigate = useNavigate()
+  const [creating, setCreating] = useState(false)
   const text = state.status === 'ready' ? state.text : undefined
   // Diagnostics and preview conversion wait for a pause in typing so large
   // documents stay responsive; the editor itself updates synchronously.
@@ -236,6 +254,9 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     [analyzed],
   )
   const [tab, setTab] = useState('edit')
+  // Like the original stacked layout, Fields takes the height it needs (up to
+  // 45% of the column) until the user drags the edge to a size of their own.
+  const fieldsFit = useFitPanel('workbench-center', CENTER_PANELS, 0.45, !phone)
   const [problemsSource, setProblemsSource] = useState<'status' | 'download' | null>(null)
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
@@ -244,8 +265,8 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyRevision, setHistoryRevision] = useState(0)
   const [sentOpen, setSentOpen] = useState(false)
-  const [sentNotice, setSentNotice] = useState<string>()
-  const sentNoticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [notice, setNotice] = useState<string>()
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   // The latest sent entry outlives reloads; read it from history on open.
   useEffect(() => {
@@ -256,7 +277,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     )
     return () => { cancelled = true }
   }, [provider, path])
-  useEffect(() => () => clearTimeout(sentNoticeTimer.current), [])
+  useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
   // Agent tool edits arrive through the bridge; once the editor text catches
   // up with the new source, highlight the changed range in draft blue.
@@ -366,10 +387,10 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     return result
   }
 
-  const announceSent = (message: string) => {
-    setSentNotice(message)
-    clearTimeout(sentNoticeTimer.current)
-    sentNoticeTimer.current = setTimeout(() => setSentNotice(undefined), 5000)
+  const announce = (message: string) => {
+    setNotice(message)
+    clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(undefined), 5000)
   }
 
   const markAsSent = async ({ note, date, savePdf }: MarkSentDialogInput): Promise<MarkSentDialogOutcome> => {
@@ -399,11 +420,25 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     })
     if (!result.ok) return { ok: false, message: result.message }
     setLatestSent(result.entry)
-    if (result.pdfPath) announceSent(`PDF saved as ${result.pdfPath}`)
+    if (result.pdfPath) announce(t(`PDF saved as ${result.pdfPath}`, `PDF gespeichert als ${result.pdfPath}`))
     return { ok: true }
   }
 
-  const label = analyzed?.label
+  const label = template ? t(`Template: ${template.id}`, `Vorlage: ${template.id}`) : analyzed?.label
+
+  async function startFromTemplate(id: string) {
+    setCreating(true)
+    try {
+      const saved = await flush()
+      if (!saved.ok) return announce(saved.message)
+      const doc = await createFromTemplate(provider, { id, source: saved.source })
+      await navigate({ to: '/edit', search: { ws: workspace, doc } })
+    } catch (error) {
+      announce(error instanceof Error ? error.message : String(error))
+    } finally {
+      setCreating(false)
+    }
+  }
   useEffect(() => {
     if (label && rememberRecent) remember({ kind: 'document', workspace, workspaceName, path, label, openedAt: Date.now() })
   }, [workspace, workspaceName, path, label, rememberRecent])
@@ -418,6 +453,8 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     [analyzed, preview],
   )
   const blockingCount = (analyzed?.blocking.length ?? 0) + (preview.status === 'failed' ? 1 : 0)
+  const currentPdf = preview.status === 'ready' && preview.analysis === analyzed?.analysis && preview.analysis.source === text
+    ? preview.pdf : undefined
 
   // Choosing a problem closes the list and moves focus to its source line, a
   // field in the form or the relevant Fields picker; on phones the matching
@@ -438,10 +475,10 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     <>
       {filesButton}
       {agent.preparedExport && agent.preparedExport.path === path && (
-        <PreparedPdfButton prepared={agent.preparedExport} label={label ?? 'document'} />
+        <PreparedPdfButton prepared={agent.preparedExport} label={label ?? t('document', 'Dokument')} />
       )}
       {agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}
-      {text !== undefined && (
+      {text !== undefined && !(template && phone) && (
         <CopyMenu
           provider={provider}
           files={files}
@@ -450,20 +487,27 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
           onReplace={replaceWithMark}
         />
       )}
-      {sentNotice && <span className="topbar-note" role="status">{sentNotice}</span>}
-      <button
-        className="button"
-        type="button"
-        aria-label="Mark as sent"
-        onClick={() => setSentOpen(true)}
-      >
-        <span className="label-wide">Mark as sent…</span>
-        <span className="label-narrow">Mark sent</span>
-      </button>
+      {notice && <span className="topbar-note" role="status">{notice}</span>}
+      {template ? (
+        <button className="button" type="button" disabled={creating || text === undefined}
+          onClick={() => void startFromTemplate(template.id)}>
+          {t('Use template', 'Vorlage verwenden')}
+        </button>
+      ) : (
+        <button
+          className="button"
+          type="button"
+          aria-label={t('Mark as sent', 'Als gesendet markieren')}
+          onClick={() => setSentOpen(true)}
+        >
+          <span className="label-wide">{t('Mark as sent…', 'Als gesendet markieren…')}</span>
+          <span className="label-narrow">{t('Mark sent', 'Gesendet…')}</span>
+        </button>
+      )}
       <DownloadButton
         // Only a PDF of the current text may be downloaded, never a stale one.
-        pdf={preview.status === 'ready' && preview.analysis === analyzed?.analysis ? preview.pdf : undefined}
-        label={label ?? 'document'}
+        pdf={currentPdf}
+        label={label ?? t('document', 'Dokument')}
         blocking={blockingCount}
         problems={problems ?? []}
         problemsOpen={problemsSource === 'download'}
@@ -484,6 +528,32 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     </>
   )
 
+  useNamedHotkey('Mod+S', t('Save document', 'Dokument speichern'), t('Document', 'Dokument'), () => { void flush() }, { enabled: state.status === 'ready' })
+  useNamedHotkey('Mod+Shift+E', t('Download PDF', 'PDF herunterladen'), t('Document', 'Dokument'), () => {
+    document.querySelector<HTMLButtonElement>('.topbar-actions [data-download]')?.click()
+  }, { enabled: state.status === 'ready' && Boolean(currentPdf) && blockingCount === 0 })
+  useNamedHotkey('Mod+Shift+M', t('Mark as sent', 'Als gesendet markieren'), t('Document', 'Dokument'), () => setSentOpen(true), { enabled: !template && state.status === 'ready' })
+  useNamedHotkey('Mod+Shift+H', t('Open history', 'Verlauf öffnen'), t('Document', 'Dokument'), () => setHistoryOpen(true), { enabled: state.status === 'ready' })
+  useNamedHotkey('Mod+Enter', t('Use template', 'Vorlage verwenden'), t('Document', 'Dokument'), () => {
+    if (template && text !== undefined) void startFromTemplate(template.id)
+  }, { enabled: Boolean(template) && state.status === 'ready' && text !== undefined })
+  useNamedHotkey('Mod+Alt+1', t('Focus files', 'Dateien fokussieren'), t('Navigation', 'Navigation'), () => {
+    if (phone) document.querySelector<HTMLButtonElement>('.topbar-files')?.click()
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>('.pane-files .workspace-trigger')?.focus())
+  })
+  useNamedHotkey('Mod+Alt+2', t('Focus fields', 'Felder fokussieren'), t('Navigation', 'Navigation'), () => {
+    if (phone) setTab('fields')
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.fields [role="combobox"], .fields button, .fields input, .fields textarea')?.focus()))
+  })
+  useNamedHotkey('Mod+Alt+3', t('Focus editor', 'Editor fokussieren'), t('Navigation', 'Navigation'), () => {
+    if (phone) setTab('edit')
+    requestAnimationFrame(() => requestAnimationFrame(() => editorRef.current?.focus()))
+  })
+  useNamedHotkey('Mod+Alt+4', t('Focus preview', 'Vorschau fokussieren'), t('Navigation', 'Navigation'), () => {
+    if (phone) setTab('preview')
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.preview-desk')?.focus()))
+  })
+
   if (state.status === 'missing') {
     const draft = state.draft
     return (
@@ -491,11 +561,11 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         <div className="layout" data-phone={phone ? '' : undefined}>
           {!phone && <aside className="pane pane-files">{filesPane}</aside>}
           <div className="notice">
-            <h1 className="notice-title">This document no longer exists</h1>
+            <h1 className="notice-title">{t('This document no longer exists', 'Dieses Dokument existiert nicht mehr')}</h1>
             <p className="notice-text">
               {draft !== undefined
-                ? `“${path}” was moved or deleted, but an unsaved draft is still in this browser.`
-                : `“${path}” was moved or deleted. Choose another document in Files.`}
+                ? t(`“${path}” was moved or deleted, but an unsaved draft is still in this browser.`, `„${path}“ wurde verschoben oder gelöscht. In diesem Browser gibt es noch einen ungespeicherten Entwurf.`)
+                : t(`“${path}” was moved or deleted. Choose another document in Files.`, `„${path}“ wurde verschoben oder gelöscht. Wähle unter „Dateien“ ein anderes Dokument aus.`)}
             </p>
             {draft !== undefined && (
               <button
@@ -507,12 +577,12 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
                   discardDraft()
                 }}
               >
-                Download draft
+                {t('Download draft', 'Entwurf herunterladen')}
               </button>
             )}
           </div>
         </div>
-        <StatusBar agent={agent} />
+        <StatusBar workspace={workspace} agent={agent} />
       </Frame>
     )
   }
@@ -540,16 +610,18 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
       onChange={edit}
     />
   )
-  const pages = <PreviewPane container={container} state={preview} onPageClick={handlePageClick} />
+  const pages = <PreviewPane container={container} state={preview} onPageClick={handlePageClick}
+    canOpenPdf={Boolean(currentPdf) && blockingCount === 0} lang={analyzed?.analysis.settings.locale} />
 
   return (
+    <FlushDocument.Provider value={flush}>
     <Frame title={label} actions={actions}>
       {phone ? (
         <Tabs.Root className="phone-tabs" value={tab} onValueChange={value => setTab(String(value))}>
-          <Tabs.List className="tabs" aria-label="View">
-            <Tabs.Tab className="tab" value="edit">Edit</Tabs.Tab>
-            <Tabs.Tab className="tab" value="fields">Fields</Tabs.Tab>
-            <Tabs.Tab className="tab" value="preview">Preview</Tabs.Tab>
+          <Tabs.List className="tabs" aria-label={t('View', 'Ansicht')}>
+            <Tabs.Tab className="tab" value="edit">{t('Edit', 'Bearbeiten')}</Tabs.Tab>
+            <Tabs.Tab className="tab" value="fields">{t('Fields', 'Felder')}</Tabs.Tab>
+            <Tabs.Tab className="tab" value="preview">{t('Preview', 'Vorschau')}</Tabs.Tab>
             <Tabs.Indicator className="tab-indicator" />
           </Tabs.List>
           <Tabs.Panel className="tab-panel pane-editor" value="edit" keepMounted>{editor}</Tabs.Panel>
@@ -557,16 +629,30 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
           <Tabs.Panel className="tab-panel pane-preview" value="preview" keepMounted>{pages}</Tabs.Panel>
         </Tabs.Root>
       ) : (
-        <div className="layout">
-          <aside className="pane pane-files">{filesPane}</aside>
-          <div className="pane pane-center">
-            <div className="pane-fields">{fields}</div>
-            <div className="pane-editor">{editor}</div>
-          </div>
-          <div className="pane pane-preview">{pages}</div>
-        </div>
+        <PaneGroup id="workbench" panels={['files', 'center', 'preview']} orientation="horizontal" className="layout pane-layout">
+          <Panel id="files" className="pane pane-files" defaultSize="248px" minSize={170} maxSize={420}>
+            {filesPane}
+          </Panel>
+          <PaneHandle label={t('Resize files pane', 'Dateien-Bereich skalieren')} />
+          <Panel id="center" className="pane-center-pane" defaultSize="36%" minSize={300} style={{ overflow: 'hidden' }}>
+            <PaneGroup id="workbench-center" panels={CENTER_PANELS} orientation="vertical" className="pane-center">
+              <Panel id="fields" panelRef={fieldsFit.panel} className="pane-fields" defaultSize="30%" minSize={92} maxSize="60%" style={{ overflow: 'auto' }}>
+                <div ref={fieldsFit.content}>{fields}</div>
+              </Panel>
+              <PaneHandle label={t('Resize fields and editor', 'Felder und Editor skalieren')} />
+              <Panel id="editor" className="pane-editor" minSize={120} style={{ overflow: 'hidden' }}>
+                {editor}
+              </Panel>
+            </PaneGroup>
+          </Panel>
+          <PaneHandle label={t('Resize preview pane', 'Vorschau-Bereich skalieren')} />
+          <Panel id="preview" className="pane pane-preview" defaultSize="46%" minSize={280} style={{ overflow: 'hidden' }}>
+            {pages}
+          </Panel>
+        </PaneGroup>
       )}
       <StatusBar
+        workspace={workspace}
         problems={problems}
         save={state.status === 'ready' ? state.save : undefined}
         sent={latestSent}
@@ -582,7 +668,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         provider={provider}
         path={path}
         flush={flush}
-        onMarkSent={() => setSentOpen(true)}
+        onMarkSent={template ? undefined : () => setSentOpen(true)}
         revision={historyRevision}
       />
       <MarkSentDialog
@@ -597,6 +683,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         <ConflictDialog conflict={state.conflict} path={path} onResolve={resolveConflict} />
       )}
     </Frame>
+    </FlushDocument.Provider>
   )
 }
 
@@ -634,7 +721,9 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
   onDownload?: () => void
 }) {
   const explanation = useId()
+  const t = useT()
   if (blocking > 0) {
+    const reason = t('Download is blocked until these problems are fixed.', 'Der Download ist erst möglich, wenn diese Probleme behoben sind.')
     return (
       <Popover.Root open={problemsOpen} onOpenChange={onProblemsOpenChange}>
         <Popover.Trigger
@@ -642,11 +731,11 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
           data-variant="primary"
           type="button"
           aria-describedby={explanation}
-          title="Download is blocked until these problems are fixed."
+          title={reason}
         >
           <DownloadIcon />
-          <span>Fix {blocking}<span className="label-wide">{blocking === 1 ? ' problem' : ' problems'}</span></span>
-          <span id={explanation} className="visually-hidden">Download is blocked until these problems are fixed.</span>
+          <span>{t('Fix ', '')}{blocking}<span className="label-wide">{blocking === 1 ? t(' problem', ' Problem') : t(' problems', ' Probleme')}</span>{t('', ' beheben')}</span>
+          <span id={explanation} className="visually-hidden">{reason}</span>
         </Popover.Trigger>
         <ProblemsPopover
           open={problemsOpen}
@@ -662,6 +751,7 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
     <button
       className="button"
       data-variant="primary"
+      data-download=""
       type="button"
       disabled={!pdf}
       onClick={() => {
@@ -673,7 +763,7 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
         onDownload?.()
       }}
     >
-      <DownloadIcon /><span>Download<span className="label-wide"> PDF</span></span>
+      <DownloadIcon /><span>{t('Download', 'PDF')}<span className="label-wide">{t(' PDF', ' herunterladen')}</span></span>
     </button>
   )
 }

@@ -26,7 +26,7 @@ export interface FieldSpec {
 }
 
 /** Top-level frontmatter keys that the pickers own instead of the generic form. */
-export const PICKER_KEYS = ['profile', 'theme', 'layout'] as const
+export const PICKER_KEYS = ['profile', 'theme', 'layout', 'locale'] as const
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 

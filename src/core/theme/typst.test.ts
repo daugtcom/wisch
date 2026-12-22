@@ -8,7 +8,7 @@ const fullTheme: Theme = {
   colors: { text: '#1f2937', accent: '#165949', muted: '#6b7280' },
   fonts: {
     body: 'Barlow',
-    heading: 'Atkinson Hyperlegible',
+    heading: 'Inter',
     files: ['fonts/Barlow-Regular.ttf'],
   },
   sizes: { body: 12, small: 9, h1: 28, h2: 18, h3: 14 },
@@ -21,7 +21,7 @@ describe('themeToTypst', () => {
       "#set page(margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))
       #set text(font: "Barlow", size: 12pt, fill: rgb("#1f2937"))
       #set par(spacing: 4mm)
-      #show heading: set text(font: "Atkinson Hyperlegible")
+      #show heading: set text(font: "Inter")
       #show heading.where(level: 1): set text(size: 28pt)
       #show heading.where(level: 2): set text(size: 18pt)
       #show heading.where(level: 3): set text(size: 14pt)
@@ -33,9 +33,9 @@ describe('themeToTypst', () => {
   it('renders a theme without a logo as none', () => {
     expect(themeToTypst(DEFAULT_THEME)).toMatchInlineSnapshot(`
       "#set page(margin: (top: 22mm, right: 22mm, bottom: 22mm, left: 22mm))
-      #set text(font: "Atkinson Hyperlegible", size: 11pt, fill: rgb("#1a1a1a"))
+      #set text(font: "Inter", size: 11pt, fill: rgb("#1a1a1a"))
       #set par(spacing: 3mm)
-      #show heading: set text(font: "Atkinson Hyperlegible")
+      #show heading: set text(font: "Inter")
       #show heading.where(level: 1): set text(size: 24pt)
       #show heading.where(level: 2): set text(size: 16pt)
       #show heading.where(level: 3): set text(size: 13pt)

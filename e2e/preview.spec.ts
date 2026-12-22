@@ -95,6 +95,45 @@ async function previewDeskScrollTop(page: Page) {
   return page.locator('.preview-desk').evaluate(desk => desk.scrollTop)
 }
 
+test('expand the preview and open the current PDF in a separate tab', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Browser PDF viewer and fullscreen support vary')
+  await pasteDocument(page, JUMP_DOCUMENT)
+  await page.getByRole('button', { name: 'View fullscreen' }).click()
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toBe('preview')
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull()
+  // Headless Chromium opens the tab but has no native PDF viewer. Check
+  // the actual URL handed to the browser as well as the new page event.
+  await page.evaluate(() => {
+    const open = window.open.bind(window)
+    window.open = (url, target, features) => {
+      document.body.dataset.openedPdf = String(url)
+      return open(url, target, features)
+    }
+  })
+  const opened = page.context().waitForEvent('page')
+  await page.getByRole('button', { name: 'Open PDF in new tab' }).click()
+  const tab = await opened
+  const header = await page.evaluate(async () => {
+    const blob = await (await fetch(document.body.dataset.openedPdf!)).blob()
+    return blob.slice(0, 5).text()
+  })
+  expect(header).toBe('%PDF-')
+  await tab.close()
+})
+
+test('zoom repaints the PDF at higher resolution and fit restores its width', async ({ page }) => {
+  await pasteDocument(page, JUMP_DOCUMENT)
+  const paper = page.getByRole('img', { name: 'Page 1', exact: true })
+  const pixels = () => paper.evaluate(canvas => (canvas as HTMLCanvasElement).width)
+  const initial = await pixels()
+  expect(initial).toBeGreaterThanOrEqual(await paper.evaluate(canvas => canvas.getBoundingClientRect().width * 2))
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect.poll(pixels).toBeGreaterThan(initial * 1.2)
+  await page.getByRole('button', { name: 'Fit to width' }).click()
+  await expect.poll(pixels).toBe(initial)
+})
+
 test('clicking text on page 2 jumps the editor to its source line and selects it', async ({ page }) => {
   await pasteDocument(page, JUMP_DOCUMENT)
   await expect(page.locator('.preview-meta')).toHaveText('2 pages')

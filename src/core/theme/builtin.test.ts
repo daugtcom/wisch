@@ -4,15 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { BUILTIN_THEMES } from '../settings/resolve'
 import {
   BUILTIN_THEME_DEFINITIONS,
-  BUILTIN_THEME_FONT_FILES,
   BUILTIN_THEME_IDS,
+  BUNDLED_FONT_FILES,
   CLASSIC_THEME,
   COMPACT_THEME,
   DEFAULT_BUILTIN_THEME,
   MODERN_THEME,
   isBuiltinTheme,
 } from './builtin'
-import { parseTheme } from './schema'
+import { BUILTIN_FONTS, parseTheme } from './schema'
 
 describe('built-in themes', () => {
   it('matches the built-in theme names in settings resolution', () => {
@@ -53,16 +53,27 @@ describe('built-in themes', () => {
     }
   })
 
-  it('lists bundled font files for every built-in theme', () => {
-    expect(Object.keys(BUILTIN_THEME_FONT_FILES).sort()).toEqual([...BUILTIN_THEME_IDS].sort())
-    expect(BUILTIN_THEME_FONT_FILES.classic).toHaveLength(2)
-    expect(BUILTIN_THEME_FONT_FILES.modern).toHaveLength(4)
-    expect(BUILTIN_THEME_FONT_FILES.compact).toHaveLength(2)
-    for (const urls of Object.values(BUILTIN_THEME_FONT_FILES)) {
-      for (const url of urls) {
-        expect(url).toMatch(/\.ttf$/)
-        if (url.startsWith('file:')) expect(existsSync(fileURLToPath(url))).toBe(true)
-      }
+  it('bundles regular and bold files for every base family, Inter first', () => {
+    expect(BUNDLED_FONT_FILES.map(url => url.split('/').pop())).toEqual([
+      'Inter-Regular.ttf',
+      'Inter-Bold.ttf',
+      'Literata-Regular.ttf',
+      'Literata-Bold.ttf',
+      'Manrope-Regular.ttf',
+      'Manrope-Bold.ttf',
+    ])
+    for (const family of BUILTIN_FONTS) {
+      expect(BUNDLED_FONT_FILES.some(url => url.endsWith(`/${family}-Regular.ttf`))).toBe(true)
+    }
+    for (const url of BUNDLED_FONT_FILES) {
+      if (url.startsWith('file:')) expect(existsSync(fileURLToPath(url))).toBe(true)
+    }
+  })
+
+  it('uses only bundled families in built-in themes', () => {
+    for (const theme of Object.values(BUILTIN_THEME_DEFINITIONS)) {
+      expect(BUILTIN_FONTS).toContain(theme.fonts.body)
+      expect(BUILTIN_FONTS).toContain(theme.fonts.heading)
     }
   })
 })

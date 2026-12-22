@@ -43,10 +43,10 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible()
         await expect(page.getByText('Documents and folders you open appear here.')).toBeVisible()
-        // Open folder shows wherever the File System Access API does: Chromium, not Firefox or WebKit.
+        // Open local folder shows wherever the File System Access API does: Chromium, not Firefox or WebKit.
         const folders = await page.evaluate(() => 'showDirectoryPicker' in window)
-        await expect(page.getByRole('button', { name: 'Open folder' })).toHaveCount(folders ? 1 : 0)
-        if (folders) await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Open local folder' })).toHaveCount(folders ? 1 : 0)
+        if (folders) await expect(page.getByRole('button', { name: 'Open local folder' })).toBeVisible()
         await expect(page.getByRole('link', { name: 'Provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
 
         await page.getByLabel('Paste text').fill(pasted)
@@ -119,18 +119,22 @@ test('the example opens the bundled letter and appears in files', async ({ page,
 test('a template copy names its template', async ({ page, errors }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'New from template' }).click()
-  await page.getByRole('menuitem', { name: 'Mutual NDA' }).click()
+  await expect(page.getByText('No templates in this workspace yet.')).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Add starter templates' }).click()
+  await page.getByRole('button', { name: 'New from template' }).click()
+  await expect(page.getByRole('menuitem', { name: 'letter', exact: true })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'nda', exact: true }).click()
   await expectEditorText(sourceEditor(page), /^---\ntemplate: "nda"\ntitle: Mutual NDA/)
   expect(errors).toEqual([])
 })
 
-test('Open folder is hidden where folders are not supported', async ({ page, errors }) => {
+test('Open local folder is hidden where folders are not supported', async ({ page, errors }) => {
   await page.addInitScript(() => {
     delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker
     delete (Window.prototype as { showDirectoryPicker?: unknown }).showDirectoryPicker
   })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open folder' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open local folder' })).toHaveCount(0)
   expect(errors).toEqual([])
 })

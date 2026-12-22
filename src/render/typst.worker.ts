@@ -1,8 +1,8 @@
 import { createTypstCompiler, loadFonts, type TypstCompiler } from '@myriaddreamin/typst.ts'
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url'
 import { expose, transfer } from 'comlink'
-import typstWasmPartUrls from 'virtual:wisch-typst-wasm'
-import font from './fonts/AtkinsonHyperlegible-Regular.ttf?url'
+import typstWasmPartUrls, { wasmSize } from 'virtual:wisch-typst-wasm'
+import { loadBundledFonts } from './builtin-fonts'
 
 let compiler: TypstCompiler | undefined
 let activeFonts: Uint8Array[] = []
@@ -14,11 +14,29 @@ function loadTypstWasm() {
     // Production splits the compiler WASM into parts below the host's file
     // limit. They are same-origin, immutable assets, so the browser caches
     // them; concatenate the bytes before instantiating.
+    // Streams expose decoded bytes, even when Content-Length is compressed.
+    let loaded = 0
+    let percent = -1
+    const report = (count: number) => {
+      loaded += count
+      const next = Math.floor(100 * loaded / wasmSize)
+      if (next === percent) return
+      percent = next
+      self.postMessage({ type: 'compiler-progress', percent })
+    }
+    report(0)
     const parts = await Promise.all(
       typstWasmPartUrls(wasmUrl).map(async url => {
         const response = await fetch(url)
         if (!response.ok) throw new Error(`Failed to fetch Typst compiler part ${url}: ${response.status}`)
-        return new Uint8Array(await response.arrayBuffer())
+        if (!response.body) throw new Error('Empty typesetter download')
+        const stream = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            report(chunk.byteLength)
+            controller.enqueue(chunk)
+          },
+        }))
+        return new Uint8Array(await new Response(stream).arrayBuffer())
       }),
     )
     const bytes = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0))
@@ -28,7 +46,10 @@ function loadTypstWasm() {
       offset += part.byteLength
     }
     return bytes
-  })()
+  })().catch(error => {
+    wasmBytes = undefined
+    throw error
+  })
   return wasmBytes
 }
 
@@ -47,13 +68,15 @@ function sameFonts(a: readonly Uint8Array[], b: readonly Uint8Array[]) {
 
 async function getCompiler(fonts: Uint8Array[]) {
   // typst.ts loads fonts only while init builds its font resolver, so a changed
-  // font set needs a fresh compiler. The bundled font is always loaded; extra
-  // fonts come from the workspace as bytes and nothing is fetched remotely.
+  // font set needs a fresh compiler. The bundled base families are always
+  // loaded, Inter first as the fallback; extra fonts come from the workspace
+  // as bytes and nothing is fetched remotely.
   if (!compiler || !sameFonts(fonts, activeFonts)) {
+    const [bundled] = await Promise.all([loadBundledFonts(), loadTypstWasm()])
     const next = createTypstCompiler()
     await next.init({
       getModule: () => loadTypstWasm(),
-      beforeBuild: [loadFonts([font, ...fonts], { assets: false })],
+      beforeBuild: [loadFonts([...bundled, ...fonts], { assets: false })],
     })
     compiler = next
     activeFonts = fonts
