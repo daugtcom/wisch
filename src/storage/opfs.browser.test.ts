@@ -6,7 +6,6 @@ import { describeStorageProvider } from '../core/storage/contract'
 import type { OutsideWriter } from '../core/storage/contract'
 import type { ChangeNotice } from './handles'
 import { openOpfsWorkspace, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
-import { MemoryWorkspace } from '../core/storage/memory'
 import { openWorkspace } from '../app/workspaces'
 import { BROWSER_WORKSPACE } from '../app/workspaces'
 

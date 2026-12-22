@@ -47,7 +47,9 @@ export async function openWorkspace(id: string): Promise<Opened> {
   if (id === BROWSER_WORKSPACE) {
     try {
       const provider = openOpfsWorkspace(OPFS_NAME)
-      await provider.list() // Surface storage-unavailable errors (e.g. private windows) at open time
+      // Providers report failures as results, not exceptions; surface them at open time.
+      const listed = await provider.list()
+      if (!listed.ok) throw new Error(listed.error.code)
       return { status: 'ready', provider, name: 'This browser' }
     } catch {
       // Private window or other context where the Origin Private File System
