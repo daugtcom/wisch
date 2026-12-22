@@ -1082,8 +1082,8 @@
   transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
-.pip-preview .pip-bar:hover,
-.pip-preview .pip-bar:focus-within {
+.pip-preview:hover .pip-bar,
+.pip-preview:focus-within .pip-bar {
   opacity: 1;
   transform: translate(-50%, 0);
 }
