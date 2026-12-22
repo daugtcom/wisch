@@ -13,7 +13,7 @@ Wisch lives in the daugt.com world and adds one signature of its own.
 
 ## Signature: still open
 
-The first "passt" stamp in the status bar was rejected on review (2026-12-21): it read as odd UI, not as character. The stamp is removed for now; Wisch's own signature is an open design question to be explored in the app itself (#63).
+The first "passt" stamp in the status bar was rejected on review (2026-12-21): it read as odd UI, not as character. The stamp is removed for now; Wisch's own signature is an open design question to be explored in the app itself (#64).
 
 ## Meaning of color
 
