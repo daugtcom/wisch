@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { compilerProgress } from './render'
-import type { PreviewState } from './usePreview'
-import { useDarkMode, useT } from './preferences'
+import type { PreviewDoc, PreviewState } from './usePreview'
+import { useDarkMode, usePreferences, useT } from './preferences'
 import { usePagePainter } from './usePagePainter'
 
 function PreviewLoading() {
@@ -21,6 +21,59 @@ function PreviewLoading() {
   )
 }
 
+type ZoomMode = 'width' | 'height' | 'manual'
+type PaperMode = 'paper' | 'dim' | 'dark'
+
+/** Fits pages to the desk height when asked, recalculating as the desk resizes. */
+function usePreviewZoom(desk: RefObject<HTMLDivElement | null>, doc: PreviewDoc | undefined, mode: ZoomMode, manual: number) {
+  const [fitHeight, setFitHeight] = useState(100)
+  useEffect(() => {
+    const host = desk.current
+    if (!host || !doc || mode !== 'height') return
+    const view = host.ownerDocument.defaultView ?? window
+    const measure = () => {
+      const style = view.getComputedStyle(host)
+      const width = host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      const height = host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      const ratio = Math.max(...doc.sizes.map(size => size.height / size.width))
+      if (width <= 0 || height <= 0 || !Number.isFinite(ratio) || ratio <= 0) return
+      setFitHeight(Math.max(10, Math.min(250, ((height - 1) / (width * ratio)) * 100)))
+    }
+    measure()
+    const observer = new (view.ResizeObserver ?? ResizeObserver)(measure)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [desk, doc, mode])
+  return mode === 'width' ? 100 : mode === 'height' ? fitHeight : manual
+}
+
+/** Zoom out, fit toggle and zoom in, shared by the main preview and the PiP window. */
+function ZoomButtons({ zoom, mode, onModeChange, onManualZoom }: {
+  zoom: number
+  mode: ZoomMode
+  onModeChange: (mode: ZoomMode) => void
+  onManualZoom: (zoom: number) => void
+}) {
+  const t = useT()
+  const label = mode === 'width' ? t('Width', 'Breite') : mode === 'height' ? t('Height', 'Höhe') : `${Math.round(zoom)}%`
+  const next = mode === 'width' ? t('Fit to height', 'An Höhe anpassen') : t('Fit to width', 'An Breite anpassen')
+  return (
+    <>
+      <button type="button" aria-label={t('Zoom out', 'Verkleinern')} disabled={zoom <= 50} onClick={() => {
+        onModeChange('manual')
+        onManualZoom(Math.min(250, Math.max(50, Math.floor((zoom - 25) / 25) * 25)))
+      }}>−</button>
+      <button type="button" aria-label={label} title={next} onClick={() => onModeChange(mode === 'width' ? 'height' : 'width')}>
+        {label}
+      </button>
+      <button type="button" aria-label={t('Zoom in', 'Vergrößern')} disabled={zoom >= 250} onClick={() => {
+        onModeChange('manual')
+        onManualZoom(Math.min(250, Math.max(50, Math.ceil((zoom + 25) / 25) * 25)))
+      }}>+</button>
+    </>
+  )
+}
+
 /** The paper-on-desk preview: pages, loading progress, error card and header. */
 export function PreviewPane({ container, state, title = 'Preview', onPageClick, canOpenPdf, lang }: {
   container: RefObject<HTMLDivElement | null>
@@ -32,7 +85,13 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
 }) {
   const t = useT()
   const dark = useDarkMode()
-  const [zoom, setZoom] = useState(100)
+  const { darkPdf } = usePreferences()
+  const [zoomMode, setZoomMode] = useState<ZoomMode>('width')
+  const [manualZoom, setManualZoom] = useState(100)
+  const desk = useRef<HTMLDivElement>(null)
+  const doc = 'doc' in state ? state.doc : undefined
+  const zoom = usePreviewZoom(desk, doc, zoomMode, manualZoom)
+  const paper: PaperMode = dark ? (darkPdf ? 'dark' : 'dim') : 'paper'
   const pane = useRef<HTMLElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenAvailable, setFullscreenAvailable] = useState(false)
@@ -108,7 +167,6 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
     const timer = setTimeout(() => setEntering(false), 380)
     return () => clearTimeout(timer)
   }, [state.status, entering])
-  const doc = 'doc' in state ? state.doc : undefined
   return (
     <>
     <section
@@ -117,18 +175,14 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
       lang={lang}
       aria-label={title === t('Preview', 'Vorschau') ? t('PDF preview', 'PDF-Vorschau') : t(`${title} PDF preview`, `${title} PDF-Vorschau`)}
       aria-busy={state.status === 'starting' || state.status === 'rendering'}
-      data-paper={dark ? 'dim' : 'paper'}
+      data-paper={paper}
     >
       <div className="preview-head">
         <h2 className="pane-title">{title === 'Preview' ? t('Preview', 'Vorschau') : title}</h2>
         {doc && (
           <div className="preview-tools">
             <span className="preview-meta">{doc.pageCount === 1 ? t('1 page', '1 Seite') : t(`${doc.pageCount} pages`, `${doc.pageCount} Seiten`)}</span>
-            <button type="button" aria-label={t('Zoom out', 'Verkleinern')} disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>−</button>
-            <button type="button" aria-label={t('Fit to width', 'An Breite anpassen')} title={t('Fit to width', 'An Breite anpassen')} onClick={() => setZoom(100)}>
-              {zoom === 100 ? t('Fit', 'Breite') : `${zoom}%`}
-            </button>
-            <button type="button" aria-label={t('Zoom in', 'Vergrößern')} disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
+            <ZoomButtons zoom={zoom} mode={zoomMode} onModeChange={setZoomMode} onManualZoom={setManualZoom} />
             {fullscreenAvailable && (
               <button type="button" title={fullscreenLabel} aria-label={fullscreenLabel} onClick={() => void toggleFullscreen()}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -156,8 +210,7 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
       </div>
       {/* Scrollable desk, focusable so keyboard users can scroll the pages. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="preview-desk" tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
+      <div className="preview-desk" ref={desk} tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}
         {state.status === 'failed' && (
           <div className="preview-error" role="alert">
@@ -187,7 +240,16 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
       </div>
     </section>
     {pipWindow && createPortal(
-      <PipPreview state={state} zoom={zoom} setZoom={setZoom} dark={dark} lang={lang} title={title} />,
+      <PipPreview
+        state={state}
+        zoomMode={zoomMode}
+        setZoomMode={setZoomMode}
+        manualZoom={manualZoom}
+        setManualZoom={setManualZoom}
+        paper={paper}
+        lang={lang}
+        title={title}
+      />,
       pipWindow.document.body,
     )}
     </>
@@ -241,17 +303,21 @@ async function copyStylesTo(target: Window) {
 }
 
 /** The same live preview, rendered into a Document Picture-in-Picture window. */
-function PipPreview({ state, zoom, setZoom, dark, lang, title }: {
+function PipPreview({ state, zoomMode, setZoomMode, manualZoom, setManualZoom, paper, lang, title }: {
   state: PreviewState
-  zoom: number
-  setZoom: (zoom: number) => void
-  dark: boolean
+  zoomMode: ZoomMode
+  setZoomMode: (mode: ZoomMode) => void
+  manualZoom: number
+  setManualZoom: (zoom: number) => void
+  paper: PaperMode
   lang?: string
   title: string
 }) {
   const t = useT()
   const container = useRef<HTMLDivElement>(null)
+  const desk = useRef<HTMLDivElement>(null)
   const doc = 'doc' in state ? state.doc : undefined
+  const zoom = usePreviewZoom(desk, doc, zoomMode, manualZoom)
   usePagePainter(container, doc)
   const heading = title === 'Preview' ? t('Preview', 'Vorschau') : title
   return (
@@ -260,23 +326,19 @@ function PipPreview({ state, zoom, setZoom, dark, lang, title }: {
       lang={lang}
       aria-label={t('PDF preview', 'PDF-Vorschau')}
       aria-busy={state.status === 'starting' || state.status === 'rendering'}
-      data-paper={dark ? 'dim' : 'paper'}
+      data-paper={paper}
     >
       <h2 className="visually-hidden">{heading}</h2>
       {doc && (
         <div className="preview-head pip-bar">
           <div className="preview-tools">
             <span className="preview-meta">{doc.pageCount === 1 ? t('1 page', '1 Seite') : t(`${doc.pageCount} pages`, `${doc.pageCount} Seiten`)}</span>
-            <button type="button" aria-label={t('Zoom out', 'Verkleinern')} disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>−</button>
-            <button type="button" aria-label={t('Fit to width', 'An Breite anpassen')} title={t('Fit to width', 'An Breite anpassen')} onClick={() => setZoom(100)}>
-              {zoom === 100 ? t('Fit', 'Breite') : `${zoom}%`}
-            </button>
-            <button type="button" aria-label={t('Zoom in', 'Vergrößern')} disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
+            <ZoomButtons zoom={zoom} mode={zoomMode} onModeChange={setZoomMode} onManualZoom={setManualZoom} />
           </div>
         </div>
       )}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="preview-desk" tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
+      <div className="preview-desk" ref={desk} tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}
         {state.status === 'failed' && (
           <div className="preview-error" role="alert">

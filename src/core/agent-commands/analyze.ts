@@ -11,6 +11,7 @@ import { computeFormulas } from '../formulas'
 import { parseDocument } from '../frontmatter'
 import { BUILTIN_LAYOUTS, parseLayoutFields, validateAgainstLayout, type BuiltinLayoutId, type LayoutDeclaration } from '../layouts'
 import { markdownToTypst } from '../markdown'
+import { DEFAULT_PAPER_FORMAT, isPaperFormat } from '../paper'
 import { fillPlaceholders } from '../placeholders'
 import { BUILTIN_THEMES, resolveSettings } from '../settings/resolve'
 import { normalizePath, readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
@@ -327,7 +328,10 @@ export async function analyzeSource(
     browserLocale,
   })
 
-  const settings = resolved.settings
+  const settings = {
+    ...resolved.settings,
+    paper: isPaperFormat(workspaceSettings?.paper) ? workspaceSettings.paper : DEFAULT_PAPER_FORMAT,
+  }
   const settingsDiagnostics: Diagnostic[] = resolved.diagnostics.map(diagnostic => ({
     severity: diagnostic.severity,
     code: diagnostic.code,

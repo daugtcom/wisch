@@ -5,6 +5,7 @@ import type { RenderAssets } from '../assets'
 import type { Theme } from '../theme'
 import type { HistoryEntry } from '../history'
 import type { VersionTag } from '../storage/provider'
+import type { PaperFormat } from '../paper'
 
 /** Every tool exposed to agents; see docs/spec/agents.md and docs/spec/agent-commands.md. */
 export type AgentCommandName =
@@ -144,6 +145,7 @@ export interface DocumentAnalysis {
     theme: string
     layout: string
     locale: string
+    paper: PaperFormat
   }
   profile: { id: string; data: Record<string, unknown> } | null
   theme: { id: string; theme: Theme | null; source: string | null }

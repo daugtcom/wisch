@@ -12,7 +12,7 @@ All notable changes to Wisch are documented here. The format follows Keep a Chan
 - Three built-in themes: Classic, Modern and Compact.
 - Templates managed in Settings: read-only starter templates (Letter and Mutual NDA) that can be copied into `templates/` as ordinary editable, deletable files, new template creation, alongside workspace templates with previews, editing, duplication, rename, delete and direct use. Built-in groups in the Settings sidebar start collapsed.
 - Reusable profiles, themes, layouts and templates managed together in Settings, with visible built-in layouts and themes that can be previewed and copied into the workspace.
-- Workspace defaults for profile, theme, layout and document language in `wisch.json`.
+- Workspace defaults for profile, theme, layout, paper format (A4 or US Letter) and document language in `wisch.json`; the paper format applies to preview and PDF export.
 - Version history with compare, whole-version restore and field or text-change restore.
 - Mark as sent with an optional note, date and saved PDF.
 - AI assistant workflows: Copy for AI, Paste from AI, AGENTS.md for folder workspaces and a WebMCP bridge with 12 version-checked tools.
@@ -20,7 +20,8 @@ All notable changes to Wisch are documented here. The format follows Keep a Chan
 - Resizable editor and settings panes with remembered sizes.
 - Keyboard shortcuts with a live searchable reference (open with `?` or `Mod+/`); `Mod+,` opens Settings and `Mod+Alt+,` opens Preferences.
 - Documents can be dragged between folders and back to the workspace root in the Files sidebar. Templates stay visible there; profiles, themes and layouts are hidden by default and can be shown from the workspace menu, with their real editing in Settings.
-- Fullscreen preview, floating Document Picture-in-Picture preview where the browser supports it with full-bleed pages and a bottom control bar that reveals while the cursor is in the PiP window or when focused, zoom controls and opening the rendered PDF in a new tab.
+- Fullscreen preview, floating Document Picture-in-Picture preview where the browser supports it with full-bleed pages and a bottom control bar that reveals while the cursor is in the PiP window or when focused, zoom controls, fit-to-width and fit-to-height toggle, and opening the rendered PDF in a new tab.
+- Optional dark PDF preview in Preferences; exports stay unchanged.
 - Interface languages: English, German, French, Spanish and Italian.
 - Separate document language with built-in locales and user-added BCP 47 tags.
 - Preferences for appearance, language and local storage, including a request for persistent browser storage.

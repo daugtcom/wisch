@@ -65,6 +65,12 @@ describe('render pipeline', () => {
     expect(text(project.files['body.typ'])).toContain('Dear Alex,')
   })
 
+  it('uses the workspace paper format for the rendered document', async () => {
+    const { provider, index, render, projects } = await setup({ 'wisch.json': '{"paper":"letter"}' })
+    await renderDocument({ provider, index, path: 'letter.md', render, mode: 'export' })
+    expect(projects[0].main).toContain('#set page(paper: "us-letter",')
+  })
+
   it('uses the modern theme fonts and fills signature placeholders for the proposal', async () => {
     const { provider, index, render, loadBuiltinFonts, projects } = await setup()
     await renderDocument({ provider, index, path: 'proposal.md', render, loadBuiltinFonts, mode: 'export' })

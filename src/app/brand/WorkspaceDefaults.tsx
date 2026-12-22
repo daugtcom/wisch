@@ -12,10 +12,11 @@ export interface DefaultValues {
   theme: string
   layout: string
   locale: string
+  paper: 'a4' | 'letter'
 }
 
 const KEYS = ['profile', 'theme', 'layout', 'locale'] as const
-const EMPTY: DefaultValues = { profile: '', theme: '', layout: '', locale: '' }
+const EMPTY: DefaultValues = { profile: '', theme: '', layout: '', locale: '', paper: 'a4' }
 
 function valuesFrom(data: Record<string, unknown>): DefaultValues {
   return {
@@ -23,11 +24,12 @@ function valuesFrom(data: Record<string, unknown>): DefaultValues {
     theme: typeof data.theme === 'string' ? data.theme : '',
     layout: typeof data.layout === 'string' ? data.layout : '',
     locale: typeof data.locale === 'string' ? data.locale : '',
+    paper: data.paper === 'letter' ? 'letter' : 'a4',
   }
 }
 
 function sameValues(a: DefaultValues, b: DefaultValues) {
-  return KEYS.every(key => a[key] === b[key])
+  return KEYS.every(key => a[key] === b[key]) && a.paper === b.paper
 }
 
 export interface WorkspaceDefaultsState {
@@ -111,6 +113,8 @@ export function useWorkspaceDefaults(provider: StorageProvider, refresh: () => P
         if (values[key] === '') delete next[key]
         else next[key] = values[key]
       }
+      if (values.paper === 'letter') next.paper = 'letter'
+      else if ('paper' in next) next.paper = 'a4'
       const bytes = new TextEncoder().encode(`${JSON.stringify(next, null, 2)}\n`)
       const written = await provider.write('wisch.json', bytes, tag)
       if (!written.ok) {
@@ -160,6 +164,10 @@ export function WorkspaceDefaultsPanel({ defaults, files, workspaceName }: {
     { value: '', label: t('Default', 'Standard'), optionLabel: t('Plain (built in)', 'Plain (mitgeliefert)') },
     ...options.layouts.map(layout => ({ value: layout, label: layout })),
   ]
+  const paperItems = [
+    { value: 'a4', label: 'A4', optionLabel: 'A4 (210 × 297 mm)' },
+    { value: 'letter', label: 'US Letter', optionLabel: t('US Letter (8.5 × 11 in)', 'US Letter (8,5 × 11 Zoll)') },
+  ]
   const localeMissing = values.locale !== '' && !languages.some(language => language.tag.toLowerCase() === values.locale.toLowerCase())
   const localeItems = [
     { value: '', label: t('Browser', 'Browser'), optionLabel: t('Follow the browser language', 'Browser-Sprache verwenden') },
@@ -186,6 +194,11 @@ export function WorkspaceDefaultsPanel({ defaults, files, workspaceName }: {
           </DefaultField>
           <DefaultField id="workspace-layout" label={t('Default layout', 'Standardlayout')} help={t('Page structure for new and unstyled documents.', 'Seitenaufbau für neue und noch nicht gestaltete Dokumente.')}>
             <PickerSelect id="workspace-layout" aria-label={t('Default layout', 'Standardlayout')} value={values.layout} items={layoutItems} disabled={disabled} onChange={value => update('layout', value)} />
+          </DefaultField>
+        </BrandSection>
+        <BrandSection legend={t('Paper', 'Papier')}>
+          <DefaultField id="workspace-paper" label={t('Paper format', 'Papierformat')} help={t('Page size for every document in this workspace, in preview and PDF export. Built-in and workspace layouts use it automatically.', 'Seitengröße für alle Dokumente in diesem Arbeitsbereich, in Vorschau und PDF-Export. Mitgelieferte und eigene Layouts verwenden sie automatisch.')}>
+            <PickerSelect id="workspace-paper" aria-label={t('Paper format', 'Papierformat')} value={values.paper} items={paperItems} disabled={disabled} onChange={value => update('paper', value)} />
           </DefaultField>
         </BrandSection>
         <BrandSection legend={t('Language', 'Sprache')}>

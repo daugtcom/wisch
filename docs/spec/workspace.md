@@ -8,7 +8,7 @@ A workspace is a folder of plain files. The browser workspace, a local folder an
 
 ```text
 daugt-docs/
-├── wisch.json                 workspace defaults: profile, theme, layout, locale
+├── wisch.json                 workspace defaults: profile, theme, layout, locale, paper
 ├── profiles/daugt.json
 ├── themes/daugt/theme.json    plus logo and font files
 ├── layouts/tender-response.typ

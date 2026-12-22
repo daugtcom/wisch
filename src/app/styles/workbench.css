@@ -997,6 +997,33 @@
 .preview:fullscreen {
   background: var(--desk);
 }
+/* Optional dark PDF preview: invert paper and ink, then tint toward the dark green desk. */
+.preview[data-paper='dark'] {
+  --paper: #1b271d;
+  --paper-filter: invert(0.88) hue-rotate(180deg);
+}
+
+.preview[data-paper='dark'] .page {
+  isolation: isolate;
+}
+
+.preview[data-paper='dark'] .page:not([data-painted]) {
+  filter: none;
+}
+
+.preview[data-paper='dark'] .page canvas {
+  background: #ffffff;
+}
+
+.preview[data-paper='dark'] .page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #6d9176;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
 
 @container (max-width: 365px) {
   .preview .preview-meta {

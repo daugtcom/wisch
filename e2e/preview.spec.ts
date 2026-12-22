@@ -201,7 +201,7 @@ test('opens the live preview in a Document Picture-in-Picture window', async ({ 
   await expect(page.getByRole('button', { name: 'Open in picture-in-picture' })).toBeVisible()
 })
 
-test('zoom repaints the PDF at higher resolution and fit restores its width', async ({ page }) => {
+test('zoom repaints the PDF at higher resolution and fit toggles between width and height', async ({ page }) => {
   await pasteDocument(page, JUMP_DOCUMENT)
   const paper = page.getByRole('img', { name: 'Page 1', exact: true })
   const pixels = () => paper.evaluate(canvas => (canvas as HTMLCanvasElement).width)
@@ -209,8 +209,56 @@ test('zoom repaints the PDF at higher resolution and fit restores its width', as
   expect(initial).toBeGreaterThanOrEqual(await paper.evaluate(canvas => canvas.getBoundingClientRect().width * 2))
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await expect.poll(pixels).toBeGreaterThan(initial * 1.2)
-  await page.getByRole('button', { name: 'Fit to width' }).click()
+  await page.getByRole('button', { name: /%$/ }).click()
   await expect.poll(pixels).toBe(initial)
+
+  // Pressing the fit button again sizes the page to the desk height.
+  await page.getByRole('button', { name: 'Width' }).click()
+  await expect(page.getByRole('button', { name: 'Height' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => {
+    const desk = document.querySelector('.preview-desk')!
+    const style = getComputedStyle(desk)
+    const available = desk.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    return Math.abs(available - document.querySelector('.page')!.getBoundingClientRect().height)
+  })).toBeLessThan(3)
+  await page.getByRole('button', { name: 'Height' }).click()
+  await expect(page.getByRole('button', { name: 'Width' })).toBeVisible()
+  await expect.poll(pixels).toBe(initial)
+})
+
+test('dark appearance can switch the PDF preview to dark paper without changing light mode', async ({ page }) => {
+  await pasteDocument(page, JUMP_DOCUMENT)
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'paper')
+
+  await page.getByRole('button', { name: 'Preferences', exact: true }).click()
+  let prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await prefs.getByRole('radio', { name: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'dim')
+
+  const darkSwitch = prefs.getByRole('switch', { name: 'Dark PDF preview' })
+  await expect(darkSwitch).toHaveAttribute('aria-checked', 'false')
+  await darkSwitch.click()
+  await expect(darkSwitch).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'dark')
+  await expect.poll(() => page.evaluate(() => {
+    const canvas = document.querySelector('.preview .page canvas')
+    return canvas ? getComputedStyle(canvas).filter : 'not painted'
+  })).toContain('invert')
+  await prefs.getByRole('button', { name: 'Done' }).click()
+
+  await page.reload()
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'dark')
+
+  // Turning appearance back to light always uses normal paper.
+  await page.getByRole('button', { name: 'Preferences', exact: true }).click()
+  prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await prefs.getByRole('radio', { name: 'Light' }).click()
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'paper')
+  await prefs.getByRole('radio', { name: 'Dark' }).click()
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'dark')
+  await prefs.getByRole('switch', { name: 'Dark PDF preview' }).click()
+  await expect(page.locator('.preview-desk').locator('..')).toHaveAttribute('data-paper', 'dim')
 })
 
 test('clicking text on page 2 jumps the editor to its source line and selects it', async ({ page }) => {

@@ -22,7 +22,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/11)). Visua
 - **Files:** documents, templates, folders and other workspace files. Profiles, themes and layouts are hidden by default and edited in Settings; the workspace menu's "Show profiles, themes and layouts" checkbox reveals them as plain files. Documents and templates can be dragged into folders or onto empty sidebar space to move them back to the workspace root.
 - **Fields:** a form built from the layout's field declarations, plus any extra frontmatter fields. Profile, theme and layout pickers sit at the top. "Edit as YAML" switches to the raw frontmatter; both edit the same file.
 - **Code editor:** a code editor with syntax highlighting for Markdown, YAML, Liquid and directives. Placeholders, agent edits and problems are highlighted inline.
-- **PDF preview:** re-renders after a pause in typing. Clicking text in the PDF jumps to its source line, and scrolling stays in sync.
+- **PDF preview:** re-renders after a pause in typing. Clicking text in the PDF jumps to its source line, and scrolling stays in sync. Zoom cycles between fit-to-width, fit-to-height and manual zoom, and can be shown fullscreen or in a Document Picture-in-Picture window where supported.
 - **Status bar:** problem count, save state, and "Agent connected".
 
 Live-styled Markdown, where headings look like headings while editing, is a later feature.
@@ -56,11 +56,11 @@ A copy menu next to Download offers:
 Two places, split by where a choice is stored:
 
 - **Settings** (`/settings?ws=…`) hold everything stored in the workspace. One screen with a sidebar: **Workspace › Defaults**, then **Profiles**, **Themes**, **Layouts** and **Templates**. Open it from the workspace menu in Files ("Settings…"), the Settings link at the foot of the Files sidebar, or Preferences. `tab=defaults|profiles|themes|layouts|templates`, `id` and `builtin` deep-link to a section and item; without a tab it opens Defaults. The old `/brand` path redirects here with its search intact.
-  - **Defaults:** default profile, theme, layout and document language in `wisch.json`, edited inline with an explicit "Save defaults". Saving keeps keys Wisch does not edit and refuses to overwrite a file that changed outside Wisch. The preview shows a new document with the unsaved choices.
+  - **Defaults:** default profile, theme, layout, paper format (A4 or US Letter) and document language in `wisch.json`, edited inline with an explicit "Save defaults". Saving keeps keys Wisch does not edit and refuses to overwrite a file that changed outside Wisch. The preview shows a new document with the unsaved choices.
   - **Profiles and themes:** forms (logo upload, colors, fonts, address and other fields) and a live sample letter. Built-in themes are listed read-only and can be copied into the workspace. "Edit as JSON" for power users and agents.
   - **Layouts:** built-in layouts are listed read-only with a live preview and can be copied into the workspace; workspace layouts open in the code editor with a live preview.
   - **Templates:** starter templates are listed read-only with previews; workspace templates are ordinary files in `templates/` that can be opened, previewed, used for a new document, edited in the editor, renamed, duplicated or deleted. "Add starter templates" copies the two starters into `templates/`, and "New" creates a template file directly. Built-in themes, layouts and starters are collapsed in the sidebar by default.
-- **Preferences** (the side sheet) hold choices for this browser only: appearance, interface language and storage. It links to Settings for everything stored in the workspace.
+- **Preferences** (the side sheet) hold choices for this browser only: appearance, an optional dark PDF preview that applies in dark appearance, interface language and storage. Exported PDFs are never tinted. It links to Settings for everything stored in the workspace.
 
 ## Phones
 

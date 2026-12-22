@@ -18,7 +18,7 @@ const fullTheme: Theme = {
 describe('themeToTypst', () => {
   it('renders a full theme as a Typst preamble', () => {
     expect(themeToTypst(fullTheme)).toMatchInlineSnapshot(`
-      "#set page(margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))
+      "#set page(paper: "a4", margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))
       #set text(font: "Barlow", size: 12pt, fill: rgb("#1f2937"))
       #set par(spacing: 4mm)
       #show heading: set text(font: "Inter")
@@ -30,9 +30,13 @@ describe('themeToTypst', () => {
     `)
   })
 
+  it('uses US Letter paper when the workspace asks for it', () => {
+    expect(themeToTypst(fullTheme, 'letter').split('\n')[0]).toBe('#set page(paper: "us-letter", margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))')
+  })
+
   it('renders a theme without a logo as none', () => {
     expect(themeToTypst(DEFAULT_THEME)).toMatchInlineSnapshot(`
-      "#set page(margin: (top: 22mm, right: 22mm, bottom: 22mm, left: 22mm))
+      "#set page(paper: "a4", margin: (top: 22mm, right: 22mm, bottom: 22mm, left: 22mm))
       #set text(font: "Inter", size: 11pt, fill: rgb("#1a1a1a"))
       #set par(spacing: 3mm)
       #show heading: set text(font: "Inter")
@@ -62,7 +66,7 @@ describe('themeToTypst', () => {
     // The injected newlines are escaped, so values never start a new Typst line.
     expect(preamble.trimEnd().split('\n')).toHaveLength(8)
     expect(preamble).toMatchInlineSnapshot(`
-      "#set page(margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))
+      "#set page(paper: "a4", margin: (top: 20mm, right: 18mm, bottom: 24mm, left: 16mm))
       #set text(font: "Body\\"\\\\Family", size: 12pt, fill: rgb("#111111"))
       #set par(spacing: 4mm)
       #show heading: set text(font: "Head\\n#panic")

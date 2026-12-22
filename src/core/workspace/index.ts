@@ -1,5 +1,6 @@
 import type { StorageEvent, StorageProvider, Unsubscribe } from '../storage/provider'
 import { readText } from '../storage/provider'
+import { isPaperFormat, type PaperFormat } from '../paper'
 
 /**
  * A file in a workspace, classified by the workspace index.
@@ -69,6 +70,7 @@ export interface WorkspaceSettings {
   theme?: string
   layout?: string
   locale?: string
+  paper?: PaperFormat
 }
 
 /**
@@ -201,6 +203,16 @@ export async function createWorkspaceIndex(
         next.layout = v
       } else {
         diagnostics = [settingsError('The layout setting must be a string.')]
+      }
+    }
+
+    // paper: 'a4' | 'letter'
+    if ('paper' in parsedObj) {
+      const v = parsedObj.paper
+      if (isPaperFormat(v)) {
+        next.paper = v
+      } else {
+        diagnostics = [settingsError("The paper setting must be 'a4' or 'letter'.")]
       }
     }
 

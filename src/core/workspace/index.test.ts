@@ -246,8 +246,14 @@ describe('workspace index', () => {
 
   describe('settings and ordering', () => {
     it('exposes parsed wisch.json settings', async () => {
-      const index = await createWorkspaceIndex(files({ 'wisch.json': '{"profile":"daugt","layout":"letter"}' }).open())
-      expect(index.settings).toEqual({ profile: 'daugt', layout: 'letter' })
+      const index = await createWorkspaceIndex(files({ 'wisch.json': '{"profile":"daugt","layout":"letter","paper":"letter"}' }).open())
+      expect(index.settings).toEqual({ profile: 'daugt', layout: 'letter', paper: 'letter' })
+    })
+
+    it('diagnoses an unsupported paper format in wisch.json', async () => {
+      const index = await createWorkspaceIndex(files({ 'wisch.json': '{"paper":"tabloid"}' }).open())
+      expect(index.settings).toEqual({})
+      expect(index.diagnostics).toEqual([expect.objectContaining({ code: 'invalid-workspace-settings', message: "The paper setting must be 'a4' or 'letter'." })])
     })
 
     it('rejects a wisch.json that is not an object', async () => {

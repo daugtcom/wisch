@@ -102,6 +102,8 @@ export const translationsFr: Record<string, string> = {
   "You can keep editing.": "Vous pouvez continuer à écrire.",
   "Exit fullscreen": "Quitter le plein écran",
   "View fullscreen": "Afficher en plein écran",
+  "Dark PDF preview": "Aperçu PDF sombre",
+  "Invert paper in dark mode. The exported PDF stays unchanged.": "Inverser le papier en mode sombre. Le PDF exporté reste inchangé.",
   "Open in picture-in-picture": "Ouvrir en incrustation",
   "Close picture-in-picture": "Fermer l’incrustation",
   "Preview": "Aperçu",
@@ -109,7 +111,10 @@ export const translationsFr: Record<string, string> = {
   "1 page": "1 page",
   "Zoom out": "Zoom arrière",
   "Fit to width": "Ajuster à la largeur",
+  "Fit to height": "Ajuster à la hauteur",
   "Fit": "Largeur",
+  "Width": "Largeur",
+  "Height": "Hauteur",
   "Zoom in": "Zoom avant",
   "Open PDF in new tab": "Ouvrir le PDF dans un nouvel onglet",
   "Preview pages": "Pages de l’aperçu",
@@ -496,6 +501,8 @@ export const translationsEs: Record<string, string> = {
   "You can keep editing.": "Puedes seguir editando.",
   "Exit fullscreen": "Salir de pantalla completa",
   "View fullscreen": "Ver en pantalla completa",
+  "Dark PDF preview": "Vista previa PDF oscura",
+  "Invert paper in dark mode. The exported PDF stays unchanged.": "Invierte el papel en modo oscuro. El PDF exportado no cambia.",
   "Open in picture-in-picture": "Abrir en ventana flotante",
   "Close picture-in-picture": "Cerrar ventana flotante",
   "Preview": "Vista previa",
@@ -503,7 +510,10 @@ export const translationsEs: Record<string, string> = {
   "1 page": "1 página",
   "Zoom out": "Alejar",
   "Fit to width": "Ajustar al ancho",
+  "Fit to height": "Ajustar al alto",
   "Fit": "Ancho",
+  "Width": "Ancho",
+  "Height": "Alto",
   "Zoom in": "Acercar",
   "Open PDF in new tab": "Abrir PDF en una pestaña nueva",
   "Preview pages": "Páginas de la vista previa",
@@ -890,6 +900,8 @@ export const translationsIt: Record<string, string> = {
   "You can keep editing.": "Puoi continuare a scrivere.",
   "Exit fullscreen": "Esci da schermo intero",
   "View fullscreen": "Mostra a schermo intero",
+  "Dark PDF preview": "Anteprima PDF scura",
+  "Invert paper in dark mode. The exported PDF stays unchanged.": "Inverti la carta in modalità scura. Il PDF esportato resta invariato.",
   "Open in picture-in-picture": "Apri in picture-in-picture",
   "Close picture-in-picture": "Chiudi picture-in-picture",
   "Preview": "Anteprima",
@@ -897,7 +909,10 @@ export const translationsIt: Record<string, string> = {
   "1 page": "1 pagina",
   "Zoom out": "Riduci",
   "Fit to width": "Adatta alla larghezza",
+  "Fit to height": "Adatta all’altezza",
   "Fit": "Larghezza",
+  "Width": "Larghezza",
+  "Height": "Altezza",
   "Zoom in": "Ingrandisci",
   "Open PDF in new tab": "Apri PDF in una nuova scheda",
   "Preview pages": "Pagine dell’anteprima",
@@ -1615,4 +1630,25 @@ Object.assign(translationsIt, {
   "It no longer exists in this workspace.": "Non esiste più in quest’area di lavoro.",
   "Could not find a free id for the copy.": "Nessun identificativo libero trovato per la copia.",
   "Some files could not be deleted. Check the workspace and try again.": "Alcuni file non sono stati eliminati. Controlla l’area di lavoro e riprova.",
+})
+
+Object.assign(translationsFr, {
+  "Paper": "Papier",
+  "Paper format": "Format du papier",
+  "Page size for every document in this workspace, in preview and PDF export. Built-in and workspace layouts use it automatically.": "Format de page pour tous les documents de cet espace de travail, dans l’aperçu et l’export PDF. Les mises en page intégrées et personnalisées l’utilisent automatiquement.",
+  "US Letter (8.5 × 11 in)": "US Letter (8,5 × 11 po)",
+})
+
+Object.assign(translationsEs, {
+  "Paper": "Papel",
+  "Paper format": "Formato del papel",
+  "Page size for every document in this workspace, in preview and PDF export. Built-in and workspace layouts use it automatically.": "Tamaño de página para todos los documentos de este espacio de trabajo, en la vista previa y la exportación a PDF. Las maquetas integradas y propias lo usan automáticamente.",
+  "US Letter (8.5 × 11 in)": "US Letter (8,5 × 11 pulg.)",
+})
+
+Object.assign(translationsIt, {
+  "Paper": "Carta",
+  "Paper format": "Formato carta",
+  "Page size for every document in this workspace, in preview and PDF export. Built-in and workspace layouts use it automatically.": "Dimensione della pagina per tutti i documenti di quest’area di lavoro, nell’anteprima e nell’esportazione PDF. Le impaginazioni incluse e personalizzate la usano automaticamente.",
+  "US Letter (8.5 × 11 in)": "US Letter (8,5 × 11 poll.)",
 })

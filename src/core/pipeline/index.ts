@@ -144,7 +144,7 @@ export async function composeTypst(
   const doc = { ...analysis.computed, locale: analysis.settings.locale }
   const layout = analysis.layout.source ?? BUILTIN_LAYOUTS.plain.source
   const main = [
-    themeToTypst(mapped),
+    themeToTypst(mapped, analysis.settings.paper),
     `#let doc = ${typstValue(doc)}\n`,
     `#let profile = ${typstValue(analysis.profile?.data ?? {})}\n`,
     layout,

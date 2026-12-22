@@ -16,7 +16,7 @@ const LANGUAGES: readonly { value: Language; label: string }[] = [
   { value: 'it', label: 'Italiano' },
 ]
 export type Appearance = 'system' | 'light' | 'dark'
-export interface Preferences { language: Language; appearance: Appearance }
+export interface Preferences { language: Language; appearance: Appearance; darkPdf: boolean }
 
 const KEY = 'wisch:preferences'
 const listeners = new Set<() => void>()
@@ -28,9 +28,10 @@ function read(): Preferences {
     return {
       language: LANGUAGES.some(entry => entry.value === value.language) ? value.language as Language : 'en',
       appearance: value.appearance === 'light' || value.appearance === 'dark' ? value.appearance : 'system',
+      darkPdf: value.darkPdf === true,
     }
   } catch {
-    return { language: 'en', appearance: 'system' }
+    return { language: 'en', appearance: 'system', darkPdf: false }
   }
 }
 
@@ -101,7 +102,7 @@ export function useT() {
 /** Settings are stored per browser and apply immediately across screens. */
 export function Preferences({ compact = false, workspace = BROWSER_WORKSPACE }: { compact?: boolean; workspace?: string }) {
   const t = useT()
-  const { language, appearance } = usePreferences()
+  const { language, appearance, darkPdf } = usePreferences()
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const listener = () => setOpen(true)
@@ -142,6 +143,22 @@ export function Preferences({ compact = false, workspace = BROWSER_WORKSPACE }: 
                     <span><strong>{label}</strong><small>{note}</small></span>
                   </button>
                 ))}
+              </div>
+              <div className="preference-switch-row">
+                <span>
+                  <strong>{t('Dark PDF preview', 'Dunkle PDF-Vorschau')}</strong>
+                  <small>{t('Invert paper in dark mode. The exported PDF stays unchanged.', 'Papier im dunklen Modus invertieren. Das exportierte PDF bleibt unverändert.')}</small>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  className="preference-switch"
+                  aria-checked={darkPdf}
+                  aria-label={t('Dark PDF preview', 'Dunkle PDF-Vorschau')}
+                  onClick={() => updatePreferences({ darkPdf: !darkPdf })}
+                >
+                  <span className="preference-switch-thumb" />
+                </button>
               </div>
             </section>
             <section className="preferences-section preferences-language">

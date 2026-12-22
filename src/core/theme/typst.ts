@@ -1,4 +1,5 @@
 import type { Theme } from './schema'
+import { DEFAULT_PAPER_FORMAT, typstPaper, type PaperFormat } from '../paper'
 
 /** Escapes a value as a Typst string literal, including quotes, backslashes and control characters. */
 export function typstString(value: string): string {
@@ -33,12 +34,12 @@ function number(value: number): string {
 }
 
 /** Converts a theme into a Typst preamble that sets page, text, heading and paragraph styles. */
-export function themeToTypst(theme: Theme): string {
+export function themeToTypst(theme: Theme, paper: PaperFormat = DEFAULT_PAPER_FORMAT): string {
   const { colors, fonts, sizes, spacing } = theme
   const margin = spacing.margin
   const logo = theme.logo === undefined ? 'none' : typstString(theme.logo)
   return [
-    `#set page(margin: (top: ${number(margin.top)}mm, right: ${number(margin.right)}mm, bottom: ${number(margin.bottom)}mm, left: ${number(margin.left)}mm))`,
+    `#set page(paper: ${typstString(typstPaper(paper))}, margin: (top: ${number(margin.top)}mm, right: ${number(margin.right)}mm, bottom: ${number(margin.bottom)}mm, left: ${number(margin.left)}mm))`,
     `#set text(font: ${typstString(fonts.body)}, size: ${number(sizes.body)}pt, fill: rgb(${typstString(colors.text)}))`,
     `#set par(spacing: ${number(spacing.paragraph)}mm)`,
     `#show heading: set text(font: ${typstString(fonts.heading)})`,

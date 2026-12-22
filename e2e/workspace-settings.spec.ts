@@ -47,6 +47,8 @@ test('workspace defaults are saved inline on Settings and apply to new documents
   await page.getByRole('option', { name: 'modern' }).click()
   await panel.getByRole('combobox', { name: 'Default layout' }).click()
   await page.getByRole('option', { name: 'letter' }).click()
+  await panel.getByRole('combobox', { name: 'Paper format' }).click()
+  await page.getByRole('option', { name: 'US Letter (8.5 × 11 in)' }).click()
   await panel.getByRole('combobox', { name: 'Default document language' }).click()
   await page.getByRole('option', { name: 'Deutsch (Österreich)' }).click()
   await expect(panel.getByRole('status')).toHaveText('Unsaved changes')
@@ -58,7 +60,7 @@ test('workspace defaults are saved inline on Settings and apply to new documents
   await expect.poll(async () => {
     const text = await readWorkspaceFile(page, 'wisch.json')
     return text ? JSON.parse(text) : null
-  }).toEqual({ custom: { keep: true }, theme: 'modern', layout: 'letter', locale: 'de-AT' })
+  }).toEqual({ custom: { keep: true }, theme: 'modern', layout: 'letter', locale: 'de-AT', paper: 'letter' })
 
   await page.getByRole('link', { name: /Editor/ }).click()
   await page.getByRole('button', { name: 'New', exact: true }).click()
@@ -72,6 +74,7 @@ test('workspace defaults are saved inline on Settings and apply to new documents
   await page.goto('/settings?ws=browser&tab=defaults')
   await expect(panel.getByRole('combobox', { name: 'Default theme' })).toContainText('modern')
   await expect(panel.getByRole('combobox', { name: 'Default layout' })).toContainText('letter')
+  await expect(panel.getByRole('combobox', { name: 'Paper format' })).toContainText('US Letter')
   await expect(panel.getByRole('combobox', { name: 'Default document language' })).toContainText('Deutsch (Österreich)')
 })
 
