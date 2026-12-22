@@ -487,13 +487,21 @@ function renderBlockquote(node: Blockquote, ctx: Context): string {
   return `#quote(block: true)[\n${content}\n]`
 }
 
+/**
+ * Directive attributes are not parsed as Markdown, so backslash escapes (such
+ * as the ones placeholders add around `&` or `*`) are resolved here.
+ */
+function unescapeAttribute(value: string): string {
+  return value.replace(/\\([!-/:-@[-`{-~])/g, '$1')
+}
+
 function renderSignature(node: LeafDirective): string {
   const attributes = node.attributes ?? {}
   const keys = ['party', 'name', 'role'] as const
   const fields = keys.map(key => {
     const value = attributes[key]
     const rendered =
-      value === undefined || value === null ? 'none' : typstString(value)
+      value === undefined || value === null ? 'none' : typstString(unescapeAttribute(value))
     return `${key}: ${rendered}`
   })
   return `(${fields.join(', ')})`
