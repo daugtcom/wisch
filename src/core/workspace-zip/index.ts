@@ -28,14 +28,11 @@ function splitFilePath(path: StoragePath): { dir: StoragePath; base: string; ext
 }
 
 /** The keep-both path for `path`: `<name> (imported).<ext>`. */
-function keepBothPath(path: StoragePath): StoragePath {
+function keepBothPath(path: StoragePath, attempt: number): StoragePath {
   const { dir, base, ext } = splitFilePath(path)
-  if (!ext) {
-    const fileName = dir ? `${dir}/${base}` : base
-    return `${fileName} (imported)`
-  }
   const fileName = dir ? `${dir}/${base}` : base
-  return `${fileName} (imported)${ext}`
+  const suffix = attempt === 1 ? ' (imported)' : ` (imported ${attempt})`
+  return `${fileName}${suffix}${ext}`
 }
 
 /** Options for `importWorkspaceZip`. */
@@ -176,13 +173,16 @@ export async function importWorkspaceZip(
       // If the file already exists, write it as `<name> (imported).<ext>`.
       const readResult = await provider.read(path)
       if (readResult.ok) {
-        const keepPath = keepBothPath(path)
-        const writeResult = await provider.write(keepPath, bytes)
-        if (writeResult.ok) {
-          written.push(keepPath)
-        } else {
-          conflicts.push({ path })
+        // Never overwrite: take the first free "(imported N)" name.
+        let keepPath: StoragePath | undefined
+        for (let attempt = 1; attempt <= 100 && !keepPath; attempt++) {
+          const candidate = keepBothPath(path, attempt)
+          const writeResult = await provider.write(candidate, bytes, null)
+          if (writeResult.ok) keepPath = candidate
+          else if (writeResult.error.code !== 'conflict') break
         }
+        if (keepPath) written.push(keepPath)
+        else conflicts.push({ path })
       } else {
         // The file does not exist: create it at its original path.
         const writeResult = await provider.write(path, bytes, null)

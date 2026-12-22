@@ -209,4 +209,14 @@ describe('exportWorkspaceZip / importWorkspaceZip round-trip', () => {
       expect(result.error).toBeDefined()
     }
   })
+
+  it('never overwrites an earlier keep-both import', async () => {
+    const target = new MemoryWorkspace({ 'a.md': 'original' })
+    const provider = target.open()
+    await importWorkspaceZip(provider, makeZip({ 'a.md': 'first' }), { onExisting: 'keep-both' })
+    const second = await importWorkspaceZip(provider, makeZip({ 'a.md': 'second' }), { onExisting: 'keep-both' })
+    expect(second.ok && second.written).toEqual(['a (imported 2).md'])
+    const texts = await Promise.all(['a.md', 'a (imported).md', 'a (imported 2).md'].map(p => readText(provider, p)))
+    expect(texts.map(r => (r.ok ? r.value.text : null))).toEqual(['original', 'first', 'second'])
+  })
 })
