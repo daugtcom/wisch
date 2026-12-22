@@ -4,6 +4,7 @@ import { renderAnalysis } from '../core/pipeline'
 import type { OpenedPreview, PageSize } from '../render/preview'
 import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
 import { renderingWorkers } from './render'
+import { usePagePainter } from './usePagePainter'
 
 /** A PDF open for lazy page drawing and text lookup. */
 export interface PreviewDoc {
@@ -95,83 +96,8 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
     if (doc) void doc.preview.destroy().catch(() => {})
   }, [])
 
-  // Draw pages only while their placeholder is in the preview viewport, and
-  // release canvases that scroll away so long documents stay light.
   const doc = 'doc' in state ? state.doc : undefined
-  useEffect(() => {
-    const host = container.current
-    if (!host || !doc) return
-    const desk = host.closest('.preview-desk')
-    const controllers = new Map<Element, AbortController>()
-    const visible = new Set<Element>()
-    const targetWidth = () => Math.ceil(host.getBoundingClientRect().width * Math.max(2, window.devicePixelRatio))
-    let pixels = targetWidth()
-
-    const release = (page: Element) => {
-      const controller = controllers.get(page)
-      if (controller) {
-        controller.abort()
-        controllers.delete(page)
-      }
-      page.querySelector('canvas')?.remove()
-      page.removeAttribute('data-painted')
-    }
-
-    const paint = async (page: Element) => {
-      const pageNumber = Number((page as HTMLElement).dataset.page)
-      if (!pageNumber || controllers.has(page) || !pixels) return
-      const controller = new AbortController()
-      controllers.set(page, controller)
-      try {
-        const canvas = await doc.preview.renderPage(pageNumber, controller.signal, pixels)
-        if (controller.signal.aborted || !page.isConnected || !page.closest('.pages')) return
-        page.replaceChildren(canvas)
-        page.setAttribute('data-painted', '')
-      } catch (error) {
-        const aborted = error instanceof DOMException && error.name === 'AbortError'
-        if (!controller.signal.aborted && !aborted) console.warn('Wisch could not draw a preview page.', error)
-      } finally {
-        if (controllers.get(page) === controller) controllers.delete(page)
-      }
-    }
-
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          visible.add(entry.target)
-          void paint(entry.target)
-        } else {
-          visible.delete(entry.target)
-          release(entry.target)
-        }
-      }
-    }, { root: desk })
-    for (const page of host.querySelectorAll('.page')) observer.observe(page)
-
-    // Keep the existing canvas visible until the sharper replacement is ready.
-    const resize = () => {
-      const next = targetWidth()
-      if (next === pixels) return
-      pixels = next
-      for (const page of visible) {
-        controllers.get(page)?.abort()
-        controllers.delete(page)
-        void paint(page)
-      }
-    }
-    const sizes = new ResizeObserver(resize)
-    sizes.observe(host)
-    window.addEventListener('resize', resize)
-
-    return () => {
-      observer.disconnect()
-      sizes.disconnect()
-      window.removeEventListener('resize', resize)
-      for (const controller of controllers.values()) controller.abort()
-      controllers.clear()
-    }
-  }, [doc])
-
+  usePagePainter(container, doc)
   return { container, state }
 }
 

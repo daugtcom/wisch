@@ -122,6 +122,49 @@ test('expand the preview and open the current PDF in a separate tab', async ({ p
   await tab.close()
 })
 
+test('opens the live preview in a Document Picture-in-Picture window', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Document Picture-in-Picture is Chromium-only')
+  await pasteDocument(page, JUMP_DOCUMENT)
+  await expect(page.locator('.preview-meta')).toHaveText('2 pages')
+
+  await page.getByRole('button', { name: 'Open in picture-in-picture' }).click()
+  const pipState = () => page.evaluate(() => {
+    const win = window.documentPictureInPicture.window
+    if (!win) return null
+    const doc = win.document
+    return {
+      title: doc.title,
+      theme: doc.documentElement.dataset.theme,
+      pages: doc.querySelectorAll('.page').length,
+      painted: doc.querySelectorAll('.page[data-painted]').length,
+      display: win.getComputedStyle(doc.querySelector('.pip-preview')!).display,
+    }
+  })
+  await expect.poll(pipState).toMatchObject({ title: 'Preview · Wisch', theme: 'light', pages: 2, display: 'flex' })
+  await expect.poll(async () => (await pipState())?.painted ?? 0).toBeGreaterThan(0)
+
+  // Edits in the main window keep flowing into the floating preview.
+  const editor = sourceEditor(page)
+  await editor.click()
+  await editor.press('ControlOrMeta+End')
+  await page.keyboard.type('\n::pagebreak\n\n## Third page\n')
+  await expect.poll(async () => (await pipState())?.pages, { timeout: 10000 }).toBe(3)
+
+  // The PiP window has its own scroll desk and lazily paints the last page.
+  await page.evaluate(() => {
+    const desk = window.documentPictureInPicture.window!.document.querySelector<HTMLElement>('.pip-preview .preview-desk')!
+    desk.scrollTop = desk.scrollHeight
+  })
+  await expect.poll(() => page.evaluate(() => {
+    const last = window.documentPictureInPicture.window?.document.querySelector('.pip-preview .page[data-page="3"]')
+    return last?.hasAttribute('data-painted') ?? false
+  })).toBe(true)
+
+  await page.getByRole('button', { name: 'Close picture-in-picture' }).click()
+  await expect.poll(() => page.evaluate(() => window.documentPictureInPicture.window === null)).toBe(true)
+  await expect(page.getByRole('button', { name: 'Open in picture-in-picture' })).toBeVisible()
+})
+
 test('zoom repaints the PDF at higher resolution and fit restores its width', async ({ page }) => {
   await pasteDocument(page, JUMP_DOCUMENT)
   const paper = page.getByRole('img', { name: 'Page 1', exact: true })

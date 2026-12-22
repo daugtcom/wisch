@@ -1038,6 +1038,17 @@
   background: var(--hover);
 }
 
+.preview-tools button[aria-pressed='true'] {
+  background: var(--selected);
+}
+
+/* Document Picture-in-Picture: the preview alone fills the floating window. */
+.pip-preview {
+  flex: none;
+  height: 100vh;
+  background: var(--desk);
+}
+
 .preview-tools button:disabled {
   opacity: 0.4;
   cursor: default;

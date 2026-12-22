@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { compilerProgress } from './render'
 import type { PreviewState } from './usePreview'
 import { useDarkMode, useT } from './preferences'
+import { usePagePainter } from './usePagePainter'
 
 function PreviewLoading() {
   const t = useT()
@@ -49,6 +51,47 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
       setFullscreenAvailable(false)
     }
   }
+  const [pipWindow, setPipWindow] = useState<Window | null>(null)
+  const [pipAvailable, setPipAvailable] = useState(false)
+  const pipRef = useRef<Window | null>(null)
+  useEffect(() => {
+    setPipAvailable(typeof window !== 'undefined' && 'documentPictureInPicture' in window)
+    return () => {
+      try { pipRef.current?.close() } catch { /* already closed */ }
+      pipRef.current = null
+    }
+  }, [])
+  const heading = title === 'Preview' ? t('Preview', 'Vorschau') : title
+  const pipLabel = pipWindow ? t('Close picture-in-picture', 'Bild-im-Bild schließen') : t('Open in picture-in-picture', 'In Bild-im-Bild öffnen')
+  useEffect(() => {
+    const pip = pipWindow
+    if (!pip || pip.closed) return
+    const sync = () => syncPipDocument(pip, heading)
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'lang', 'style'] })
+    return () => observer.disconnect()
+  }, [pipWindow, dark, heading])
+  async function togglePip() {
+    const open = pipRef.current
+    if (open && !open.closed) {
+      open.close()
+      return
+    }
+    try {
+      const pip = await window.documentPictureInPicture!.requestWindow({ width: 700, height: 900 })
+      copyStylesTo(pip)
+      pip.addEventListener('pagehide', () => {
+        if (pipRef.current !== pip) return
+        pipRef.current = null
+        setPipWindow(null)
+      }, { once: true })
+      pipRef.current = pip
+      setPipWindow(pip)
+    } catch {
+      // Document PiP is a progressive enhancement; a refusal leaves the preview as it was.
+    }
+  }
   function openPdf() {
     if (!canOpenPdf || state.status !== 'ready') return
     const url = URL.createObjectURL(new Blob([state.pdf.slice()], { type: 'application/pdf' }))
@@ -65,6 +108,7 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
   }, [state.status, entering])
   const doc = 'doc' in state ? state.doc : undefined
   return (
+    <>
     <section
       ref={pane}
       className="preview"
@@ -90,6 +134,14 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
                 </svg>
               </button>
             )}
+            {pipAvailable && (
+              <button type="button" title={pipLabel} aria-label={pipLabel} aria-pressed={pipWindow !== null} onClick={() => void togglePip()}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5v7A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5z" />
+                  <path d="M7.5 7.5h4a.75.75 0 0 1 .75.75v2.5a.75.75 0 0 1-.75.75h-4a.75.75 0 0 1-.75-.75v-2.5a.75.75 0 0 1 .75-.75z" />
+                </svg>
+              </button>
+            )}
             {canOpenPdf !== undefined && (
               <button type="button" title={t('Open PDF in new tab', 'PDF in neuem Tab öffnen')} aria-label={t('Open PDF in new tab', 'PDF in neuem Tab öffnen')} disabled={!canOpenPdf} onClick={openPdf}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -101,6 +153,7 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
         )}
       </div>
       {/* Scrollable desk, focusable so keyboard users can scroll the pages. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="preview-desk" tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}
@@ -120,6 +173,102 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
           data-enter={entering && state.status === 'ready' ? '' : undefined}
           data-stale={state.status === 'failed' ? '' : undefined}
         >
+          {doc?.sizes.map((size, index) => (
+            <div
+              key={`${doc.id}:${index}`}
+              className="page"
+              data-page={index + 1}
+              style={{ aspectRatio: `${size.width} / ${size.height}` }}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+    {pipWindow && createPortal(
+      <PipPreview state={state} zoom={zoom} setZoom={setZoom} dark={dark} lang={lang} title={title} />,
+      pipWindow.document.body,
+    )}
+    </>
+  )
+}
+
+function syncPipDocument(pip: Window, heading: string) {
+  if (pip.closed) return
+  const root = pip.document.documentElement
+  const main = document.documentElement
+  if (main.dataset.theme) root.dataset.theme = main.dataset.theme
+  else delete root.dataset.theme
+  root.lang = main.lang
+  root.style.colorScheme = main.style.colorScheme
+  pip.document.title = `${heading} · Wisch`
+}
+
+/** Copies stylesheets into the separate PiP document; links stay absolute through a base URL. */
+function copyStylesTo(target: Window) {
+  const doc = target.document
+  const base = doc.createElement('base')
+  base.href = document.baseURI
+  doc.head.append(base)
+  for (const sheet of Array.from(document.styleSheets)) {
+    const owner = sheet.ownerNode
+    if (owner instanceof HTMLLinkElement || owner instanceof HTMLStyleElement) {
+      doc.head.append(owner.cloneNode(true))
+      continue
+    }
+    try {
+      const style = doc.createElement('style')
+      style.textContent = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n')
+      doc.head.append(style)
+    } catch {
+      // Cross-origin stylesheets cannot be read; they do not style the preview.
+    }
+  }
+}
+
+/** The same live preview, rendered into a Document Picture-in-Picture window. */
+function PipPreview({ state, zoom, setZoom, dark, lang, title }: {
+  state: PreviewState
+  zoom: number
+  setZoom: (zoom: number) => void
+  dark: boolean
+  lang?: string
+  title: string
+}) {
+  const t = useT()
+  const container = useRef<HTMLDivElement>(null)
+  const doc = 'doc' in state ? state.doc : undefined
+  usePagePainter(container, doc)
+  const heading = title === 'Preview' ? t('Preview', 'Vorschau') : title
+  return (
+    <section
+      className="preview pip-preview"
+      lang={lang}
+      aria-label={t('PDF preview', 'PDF-Vorschau')}
+      aria-busy={state.status === 'starting' || state.status === 'rendering'}
+      data-paper={dark ? 'dim' : 'paper'}
+    >
+      <div className="preview-head">
+        <h2 className="pane-title">{heading}</h2>
+        {doc && (
+          <div className="preview-tools">
+            <span className="preview-meta">{doc.pageCount === 1 ? t('1 page', '1 Seite') : t(`${doc.pageCount} pages`, `${doc.pageCount} Seiten`)}</span>
+            <button type="button" aria-label={t('Zoom out', 'Verkleinern')} disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>−</button>
+            <button type="button" aria-label={t('Fit to width', 'An Breite anpassen')} title={t('Fit to width', 'An Breite anpassen')} onClick={() => setZoom(100)}>
+              {zoom === 100 ? t('Fit', 'Breite') : `${zoom}%`}
+            </button>
+            <button type="button" aria-label={t('Zoom in', 'Vergrößern')} disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
+          </div>
+        )}
+      </div>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="preview-desk" tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
+        {state.status === 'starting' && <PreviewLoading />}
+        {state.status === 'failed' && (
+          <div className="preview-error" role="alert">
+            <strong>{t('The preview could not be updated.', 'Die Vorschau konnte nicht aktualisiert werden.')}</strong> {state.message}
+          </div>
+        )}
+        <div className="pages" style={{ width: `${zoom}%` }} ref={container} role="presentation" data-stale={state.status === 'failed' ? '' : undefined}>
           {doc?.sizes.map((size, index) => (
             <div
               key={`${doc.id}:${index}`}
