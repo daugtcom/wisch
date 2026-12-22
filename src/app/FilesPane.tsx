@@ -77,8 +77,8 @@ export function FilesPane({ workspace, workspaceName, provider, files, current, 
             name={workspaceName}
             onSetUpForAgents={() => void setUpForAgents()}
           />
-          <button className="icon-button" type="button" onClick={onNewDocument} aria-label="New document" title="New document">
-            <PlusIcon />
+          <button className="button files-new" data-variant="quiet" data-size="small" type="button" onClick={onNewDocument} aria-label="New document" title="New document">
+            <PlusIcon /><span>New</span>
           </button>
         </div>
         {empty ? (

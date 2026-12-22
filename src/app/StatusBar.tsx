@@ -17,19 +17,22 @@ export function StatusBar({ problems, save }: { problems?: readonly Problem[]; s
   const count = problems?.length ?? 0
   return (
     <footer className="statusbar">
-      <div className="status-problems" role="status">
+      <div className="status-left">
+        <span className="status-save" role="status" data-state={save}>
+          {save ? SAVE_LABEL[save] : ''}
+        </span>
         {problems !== undefined && count > 0 && (
-          <span className="status-count" data-severity={errors ? 'error' : 'warning'} title={problems.map(p => p.message).join('\n')}>
+          <span className="status-count" role="status" data-severity={errors ? 'error' : 'warning'} title={problems.map(p => p.message).join('\n')}>
             <span className="status-dot" aria-hidden="true" />
             {count === 1 ? '1 problem' : `${count} problems`}
           </span>
         )}
       </div>
-      <span className="status-save" role="status" data-state={save}>
-        {save ? SAVE_LABEL[save] : ''}
-      </span>
-      <span className="status-agent">No agent connected</span>
-      <Credit />
+      <div className="status-right">
+        <span className="status-agent">No agent connected</span>
+        <span className="status-divider" aria-hidden="true" />
+        <Credit />
+      </div>
     </footer>
   )
 }

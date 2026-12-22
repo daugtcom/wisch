@@ -71,6 +71,11 @@ code {
   line-height: 1;
   color: var(--ink);
   text-decoration: none;
+  transition: color 150ms var(--ease-out);
+}
+
+a.wordmark:hover {
+  color: var(--muted);
 }
 
 /* Credit: "Provided by daugt", quiet enough to stay out of the way. */
@@ -104,7 +109,7 @@ code {
   text-underline-offset: 2px;
 }
 
-/* Buttons: ink is the primary action, as on daugt.com; blue is kept for focus and the stamp. */
+/* Buttons: ink is the primary action, as on daugt.com; blue is kept for focus and agent edits. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -151,6 +156,13 @@ code {
 .button[data-variant='quiet'] {
   border-color: transparent;
   background: transparent;
+}
+
+.button[data-size='small'] {
+  height: 28px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: var(--text-xs);
 }
 
 .button[data-popup-open] {
@@ -325,7 +337,7 @@ code {
 .dialog-textarea:focus-visible {
   border-color: var(--focus);
   outline: none;
-  box-shadow: 0 0 0 2px var(--stamp-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .dialog-hint {
