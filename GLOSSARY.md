@@ -34,6 +34,9 @@ _Avoid_: Bot, AI
 **Format guide**:
 The instructions that teach an agent how to write Wisch documents, templates, profiles, themes and layouts.
 
+**Stamp**:
+The "passt" mark Wisch shows when a document has no problems and presses onto it on export.
+
 **Workspace defaults**:
 The profile, theme, layout and locale used when a document has no selection of its own.
 

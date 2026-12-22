@@ -14,7 +14,7 @@ Settled decisions live in `docs/spec/`. Open questions live on the [Wayfinder ma
 | [History](docs/spec/history.md) | Settled |
 | [Agents](docs/spec/agents.md) | Settled |
 | [Editor](docs/spec/editor.md) | Settled |
-| Visual direction | Open |
+| [Visual direction](docs/spec/visual.md) | Settled |
 
 ## Technical direction
 
