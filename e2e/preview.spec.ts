@@ -1,0 +1,184 @@
+import { readFile } from 'node:fs/promises'
+import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { sourceEditor } from './editor'
+import { expect, test as base, type Page } from './test'
+
+const test = base.extend<{ errors: string[] }>({
+  errors: async ({ page }, use) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    await use(errors)
+    expect(errors).toEqual([])
+  },
+})
+
+test.use({ viewport: { width: 1440, height: 1000 } })
+
+const JUMP_DOCUMENT = [
+  '---',
+  'title: Preview jump',
+  '---',
+  '# First page',
+  '',
+  'Intro paragraph on the first page.',
+  '',
+  '::pagebreak',
+  '',
+  '## Second page heading',
+  '',
+  'Text on the second page for jumping.',
+  '',
+  '## Third section',
+  '',
+  'More text on the second page.',
+  '',
+].join('\n')
+
+function twentyPages(): string {
+  const sections = Array.from({ length: 20 }, (_, index) =>
+    `# Section ${index + 1}\n\nParagraph for page ${index + 1} with enough words to fill a line or two of the page.`,
+  )
+  return `${sections.join('\n\n::pagebreak\n\n')}\n`
+}
+
+async function pasteDocument(page: Page, source: string) {
+  await page.goto('/')
+  await page.getByLabel('Paste text').fill(source)
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page).toHaveURL(/\/edit\?/)
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
+}
+
+async function downloadPdf(page: Page) {
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled({ timeout: 10000 })
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  return readFile(await (await saved).path())
+}
+
+/** Viewport position (fractions of the page) of a text run containing `needle` on a PDF page. */
+async function textPointInPdf(pdf: Buffer, pageNumber: number, needle: string) {
+  const task = getDocument({ data: new Uint8Array(pdf), useSystemFonts: false })
+  const document = await task.promise
+  const page = await document.getPage(pageNumber)
+  const viewport = page.getViewport({ scale: 1 })
+  const { items } = await page.getTextContent()
+  let found: { x: number; y: number } | undefined
+  for (const item of items) {
+    if (!('str' in item) || !item.str.includes(needle)) continue
+    const tx = Util.transform(viewport.transform, item.transform)
+    const height = Math.hypot(tx[2], tx[3]) || item.height
+    const x = tx[4] + (item.width * viewport.scale) / 2
+    const y = tx[5] - height * 0.3
+    found = { x: x / viewport.width, y: y / viewport.height }
+    break
+  }
+  await task.destroy()
+  if (!found) throw new Error(`No text "${needle}" on PDF page ${pageNumber}`)
+  return found
+}
+
+/** Scrolls the preview desk so `pageNumber` starts near the top. */
+async function scrollPreviewToPage(page: Page, pageNumber: number) {
+  await page.locator('.preview-desk').evaluate((desk, number) => {
+    const target = desk.querySelector<HTMLElement>(`.page[data-page="${number}"]`)
+    if (!target) return
+    const deskRect = desk.getBoundingClientRect()
+    desk.scrollTop += target.getBoundingClientRect().top - deskRect.top - 8
+  }, pageNumber)
+}
+
+async function previewDeskScrollTop(page: Page) {
+  return page.locator('.preview-desk').evaluate(desk => desk.scrollTop)
+}
+
+test('clicking text on page 2 jumps the editor to its source line and selects it', async ({ page }) => {
+  await pasteDocument(page, JUMP_DOCUMENT)
+  await expect(page.locator('.preview-meta')).toHaveText('2 pages')
+
+  const point = await textPointInPdf(await downloadPdf(page), 2, 'Text on the second page')
+  await scrollPreviewToPage(page, 2)
+  const page2 = page.locator('.page[data-page="2"]')
+  await expect(page2.locator('canvas')).toBeVisible({ timeout: 10000 })
+
+  const box = await page2.boundingBox()
+  if (!box) throw new Error('Page 2 is not laid out')
+  await page.mouse.click(box.x + point.x * box.width, box.y + point.y * box.height)
+
+  // Line 12 of the source is the paragraph clicked on page 2.
+  await expect(page.locator('.code-editor')).toHaveAttribute('data-cursor-line', '12')
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('Text on the second page for jumping.')
+})
+
+test('moving the editor cursor to a section on page 2 scrolls the preview to page 2', async ({ page }) => {
+  await pasteDocument(page, JUMP_DOCUMENT)
+  await expect(page.locator('.preview-meta')).toHaveText('2 pages')
+  expect(await previewDeskScrollTop(page)).toBe(0)
+
+  const editor = sourceEditor(page)
+  await editor.locator('.cm-line').filter({ hasText: '## Third section' }).click()
+  await expect(page.locator('.code-editor')).toHaveAttribute('data-cursor-line', '14')
+
+  await expect.poll(() => previewDeskScrollTop(page), { timeout: 10000 }).toBeGreaterThan(0)
+  await expect(page.locator('.page[data-page="2"] canvas')).toBeVisible({ timeout: 10000 })
+  const page2InView = await page.evaluate(() => {
+    const desk = document.querySelector('.preview-desk')!.getBoundingClientRect()
+    const page2 = document.querySelector('.page[data-page="2"]')!.getBoundingClientRect()
+    return page2.bottom > desk.top + 1 && page2.top < desk.bottom - 1
+  })
+  expect(page2InView).toBe(true)
+})
+
+test('a 20-page document draws only the pages in the preview viewport', async ({ page }) => {
+  await pasteDocument(page, twentyPages())
+  await expect(page.locator('.page')).toHaveCount(20)
+  await expect(page.locator('.preview-meta')).toHaveText('20 pages')
+
+  // Only the page(s) on screen have canvases; far pages keep cheap placeholders.
+  const drawn = async () => page.locator('.page').evaluateAll(pages =>
+    pages.filter(entry => entry.querySelector('canvas')).map(entry => Number((entry as HTMLElement).dataset.page)),
+  )
+  await expect.poll(drawn).toContain(1)
+  const initial = await drawn()
+  expect(initial.length).toBeLessThanOrEqual(3)
+  expect(initial.every(number => number <= 3)).toBe(true)
+  await expect(page.getByRole('img', { name: 'Page 20' })).toHaveCount(0)
+
+  // Scrolling to the end draws page 20 and releases the first page's canvas.
+  await page.locator('.preview-desk').evaluate(desk => { desk.scrollTop = desk.scrollHeight })
+  await expect(page.getByRole('img', { name: 'Page 20' })).toBeVisible({ timeout: 10000 })
+  await expect(page.locator('.page[data-page="1"] canvas')).toHaveCount(0)
+  const later = await drawn()
+  expect(later.length).toBeLessThanOrEqual(3)
+  expect(later.every(number => number >= 18)).toBe(true)
+})
+
+test('typing in a 20-page document keeps every main-thread task under 50 ms', async ({ page }) => {
+  await pasteDocument(page, twentyPages())
+  await expect(page.locator('.page')).toHaveCount(20)
+
+  await page.evaluate(() => {
+    const tasks: number[] = []
+    Object.assign(window, { __wischLongTasks: tasks })
+    if (!PerformanceObserver.supportedEntryTypes?.includes('longtask')) return
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) tasks.push(entry.duration)
+    }).observe({ entryTypes: ['longtask'] })
+  })
+
+  const editor = sourceEditor(page)
+  await editor.click()
+  await editor.press('ControlOrMeta+Home')
+  const before = await page.evaluate(() => performance.getEntriesByName('wisch:render').length)
+  await page.keyboard.type('test', { delay: 400 })
+  await expect.poll(
+    () => page.evaluate(() => performance.getEntriesByName('wisch:render').length),
+    { timeout: 20000 },
+  ).toBeGreaterThanOrEqual(before + 4)
+
+  const longTasks = await page.evaluate(() => (window as unknown as { __wischLongTasks: number[] }).__wischLongTasks)
+  expect(longTasks.filter(duration => duration > 50)).toEqual([])
+})

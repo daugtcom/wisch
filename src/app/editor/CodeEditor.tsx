@@ -256,6 +256,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
             }
             if (!syncingRef.current && (update.selectionSet || update.docChanged)) {
               const line = update.state.doc.lineAt(update.state.selection.main.head).number
+              hostRef.current?.setAttribute('data-cursor-line', String(line))
               if (line !== lastLineRef.current) {
                 lastLineRef.current = line
                 onCursorLineRef.current?.(line)
@@ -266,6 +267,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       }),
     })
     viewRef.current = view
+    host.setAttribute('data-cursor-line', '1')
     return () => {
       viewRef.current = null
       view.destroy()
