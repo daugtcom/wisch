@@ -185,11 +185,14 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
   }
 
   async function setUpForAgents() {
-    const content = agentsMdContent(files)
+    const content = agentsMdContent()
     const result = await writeAgentsMd(provider, content)
     switch (result.status) {
       case 'written':
-        setAgentsMessage(t('Wrote AGENTS.md to this folder. Coding agents now find the Wisch format guide and this workspace’s files there.', 'AGENTS.md wurde in diesen Ordner geschrieben. Programmier-Agenten finden dort jetzt die Wisch-Formatbeschreibung und die Dateien dieses Arbeitsbereichs.'))
+        setAgentsMessage(t('Wrote AGENTS.md to this folder. Coding agents can now read the Wisch format guide and inspect the workspace folders directly.', 'AGENTS.md wurde in diesen Ordner geschrieben. Programmier-Agenten können jetzt die Wisch-Formatbeschreibung lesen und die Ordner des Arbeitsbereichs direkt prüfen.'))
+        break
+      case 'updated':
+        setAgentsMessage(t('Updated AGENTS.md to the current Wisch format guide.', 'AGENTS.md wurde auf die aktuelle Wisch-Formatbeschreibung aktualisiert.'))
         break
       case 'unchanged':
         setAgentsMessage(t('AGENTS.md already exists with the same content. Nothing changed.', 'AGENTS.md existiert bereits mit demselben Inhalt. Nichts wurde geändert.'))

@@ -15,7 +15,7 @@ All notable changes to Wisch are documented here. The format follows Keep a Chan
 - Workspace defaults for profile, theme, layout, paper format (A4 or US Letter) and document language in `wisch.json`; the paper format applies to preview and PDF export.
 - Version history with compare, whole-version restore and field or text-change restore.
 - Mark as sent with an optional note, date and saved PDF.
-- AI assistant workflows: Copy for AI, Paste from AI, AGENTS.md for folder workspaces and a WebMCP bridge with 12 version-checked tools.
+- AI assistant workflows: Copy for AI, Paste from AI, an AGENTS.md format guide that tells folder-workspace agents to inspect profiles, templates, layouts, themes and wisch.json directly, and a WebMCP bridge with 12 version-checked tools.
 - Browser workspace in private storage, local folder workspaces in Chrome and Edge, and an in-memory fallback for private windows.
 - Resizable editor and settings panes with remembered sizes.
 - Keyboard shortcuts with a live searchable reference (open with `?` or `Mod+/`); `Mod+,` opens Settings and `Mod+Alt+,` opens Preferences.

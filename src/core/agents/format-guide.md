@@ -24,10 +24,23 @@ my-workspace/
 - Every other `.md` file is a document, organized however the user likes. Dot-folders and `node_modules` are ignored.
 - A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path. Files carry no hidden IDs.
 - Images and other media use paths relative to the document. Nothing is fetched from the internet.
-- `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout` and `locale`; a fresh workspace has no profile, a built-in theme, the `plain` layout and the browser locale.
+- `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`; it sets the page size for every document in preview and export); a fresh workspace has no profile, a built-in theme, the `plain` layout, A4 paper and the browser locale.
 - A document without its own selection uses the workspace defaults. On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter; only missing settings are filled and explicit choices win. Changing workspace defaults affects new documents only.
 - Selected profiles, themes and layouts are live: editing one updates every draft that uses it. Wisch never silently substitutes a different profile.
 - Label a document by its `title`, then its first heading, then its filename.
+
+## Read the current workspace first
+
+This guide deliberately does not list workspace files; a list would go stale as soon as someone adds or renames one. Before writing, inspect the workspace root and use the files that are actually there:
+
+- `wisch.json` for the live workspace defaults (`profile`, `theme`, `layout`, `locale`, `paper`).
+- `profiles/*.json` for profile IDs and sender facts.
+- `templates/**/*.md` for template IDs (the path under `templates/` without `.md`).
+- `themes/*/theme.json` for theme IDs, plus the logo and fonts beside each file.
+- `layouts/*.typ` for custom workspace layout IDs.
+- Every other `.md` file outside reserved folders is a document.
+
+Built-in themes (`classic`, `modern`, `compact`) and built-in layouts (`plain`, `letter`, `proposal`, `agreement`, `invoice`) need no files. Create a profile, theme, layout or template only when the task needs one, using the folder and naming rules below. There is no registry file to update after adding or renaming one.
 
 ## Document frontmatter
 

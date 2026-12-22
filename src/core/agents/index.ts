@@ -10,6 +10,7 @@ export {
 export { extractMarkdownFromAiAnswer } from './paste-from-ai'
 export {
   AGENTS_MD_PATH,
+  AGENTS_MD_MARKER,
   agentsMdContent,
   writeAgentsMd,
   type WriteAgentsMdResult,

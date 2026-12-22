@@ -43,4 +43,4 @@ The assistant decides what to write. Wisch carries out its tool calls predictabl
 ## Without WebMCP
 
 - "Copy for AI" puts the format guide, the current document and its fields on the clipboard. The user pastes the assistant's answer back into Wisch.
-- "Set up for agents" writes an `AGENTS.md` with the format guide into a folder workspace, only when the user clicks it. Coding agents then work directly on the files.
+- "Set up for agents" writes an `AGENTS.md` with the static format guide into a folder workspace, only when the user clicks it. The guide tells coding agents to inspect `wisch.json`, `profiles/`, `templates/`, `layouts/` and `themes/` directly instead of listing files, so it stays valid as the workspace changes. Wisch marks the file as managed and refreshes it when the guide changes; a user-authored `AGENTS.md` is never overwritten.
