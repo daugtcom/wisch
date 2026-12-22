@@ -67,7 +67,23 @@ describe('parseDocument', () => {
       const result = parseDocument('---\nkey: "unterminated\n---\n# Heading', 'malformed.md')
       expect(result.diagnostics.length).toBeGreaterThan(0)
       expect(result.diagnostics.some(d => d.code === 'malformed-yaml')).toBe(true)
-      expect(result.diagnostics.find(d => d.code === 'malformed-yaml')?.line).toBe(2)
+    })
+
+    it('maps the error to the file line', () => {
+      const result = parseDocument('---\ntitle: a\ntitle: b\n---\nBody', 'dup.md')
+      expect(result.diagnostics.find(d => d.code === 'malformed-yaml')?.line).toBe(3)
+    })
+
+    it('keeps the source when YAML is malformed', () => {
+      const source = '---\ntitle: [unclosed\n---\nBody'
+      const result = parseDocument(source, 'bad.md')
+      expect(result.diagnostics.some(d => d.code === 'malformed-yaml')).toBe(true)
+      expect(result.body).toBe('Body')
+    })
+
+    it('rejects frontmatter that is not a mapping', () => {
+      const result = parseDocument('---\n- a\n- b\n---\nBody', 'list.md')
+      expect(result.diagnostics.some(d => d.code === 'frontmatter-not-mapping')).toBe(true)
     })
   })
 
