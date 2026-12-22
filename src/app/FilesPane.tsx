@@ -1,6 +1,9 @@
+import { Dialog } from '@base-ui/react/dialog'
 import { Menu } from '@base-ui/react/menu'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
+import { agentsMdContent, writeAgentsMd } from '../core/agents'
+import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile } from '../core/workspace'
 import { CheckIcon, ChevronDown, ChevronRight, FileIcon, PlusIcon } from './icons'
 import { readRecents, remember } from './recents'
@@ -30,9 +33,10 @@ function buildTree(files: readonly WorkspaceFile[]): Folder {
   return root
 }
 
-export function FilesPane({ workspace, workspaceName, files, current, onNewDocument, onOpen }: {
+export function FilesPane({ workspace, workspaceName, provider, files, current, onNewDocument, onOpen }: {
   workspace: string
   workspaceName: string
+  provider: StorageProvider
   files: readonly WorkspaceFile[]
   current?: string
   onNewDocument: () => void
@@ -41,20 +45,61 @@ export function FilesPane({ workspace, workspaceName, files, current, onNewDocum
 }) {
   const tree = useMemo(() => buildTree(files), [files])
   const empty = !files.some(file => file.kind !== 'ignored')
+  const [agentsOpen, setAgentsOpen] = useState(false)
+  const [agentsMessage, setAgentsMessage] = useState('')
+
+  async function setUpForAgents() {
+    const content = agentsMdContent(files)
+    const result = await writeAgentsMd(provider, content)
+    switch (result.status) {
+      case 'written':
+        setAgentsMessage('Wrote AGENTS.md to this folder. Coding agents now find the Wisch format guide and this workspace’s files there.')
+        break
+      case 'unchanged':
+        setAgentsMessage('AGENTS.md already exists with the same content. Nothing changed.')
+        break
+      case 'exists-different':
+        setAgentsMessage('AGENTS.md already exists with different content. Wisch did not overwrite it; edit or remove the existing file first.')
+        break
+      case 'failed':
+        setAgentsMessage(result.message)
+        break
+    }
+    setAgentsOpen(true)
+  }
+
   return (
-    <nav className="files" aria-label="Files">
-      <div className="files-head">
-        <WorkspaceMenu workspace={workspace} name={workspaceName} />
-        <button className="icon-button" type="button" onClick={onNewDocument} aria-label="New document" title="New document">
-          <PlusIcon />
-        </button>
-      </div>
-      {empty ? (
-        <p className="files-empty">No files yet. Start a new document with the + button.</p>
-      ) : (
-        <FolderList folder={tree} workspace={workspace} current={current} onOpen={onOpen} />
-      )}
-    </nav>
+    <>
+      <nav className="files" aria-label="Files">
+        <div className="files-head">
+          <WorkspaceMenu
+            workspace={workspace}
+            name={workspaceName}
+            onSetUpForAgents={() => void setUpForAgents()}
+          />
+          <button className="icon-button" type="button" onClick={onNewDocument} aria-label="New document" title="New document">
+            <PlusIcon />
+          </button>
+        </div>
+        {empty ? (
+          <p className="files-empty">No files yet. Start a new document with the + button.</p>
+        ) : (
+          <FolderList folder={tree} workspace={workspace} current={current} onOpen={onOpen} />
+        )}
+      </nav>
+      <Dialog.Root open={agentsOpen} onOpenChange={setAgentsOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="dialog-backdrop" />
+          <Dialog.Popup className="dialog dialog-narrow" aria-labelledby="set-up-for-agents-title">
+            <Dialog.Title className="dialog-title" id="set-up-for-agents-title">Set up for agents</Dialog.Title>
+            <Dialog.Description className="dialog-text">{agentsMessage}</Dialog.Description>
+            <div className="dialog-actions">
+              <Dialog.Close className="button" data-variant="primary">Close</Dialog.Close>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
 }
 
@@ -128,7 +173,11 @@ function kindLabel(file: WorkspaceFile) {
 }
 
 /** Switches between this browser's workspace and folders opened before. */
-function WorkspaceMenu({ workspace, name }: { workspace: string; name: string }) {
+function WorkspaceMenu({ workspace, name, onSetUpForAgents }: {
+  workspace: string
+  name: string
+  onSetUpForAgents: () => void
+}) {
   const navigate = useNavigate()
   const folders = readRecents().filter(item => item.kind === 'folder')
   if (workspace !== BROWSER_WORKSPACE && !folders.some(item => item.workspace === workspace)) {
@@ -169,6 +218,9 @@ function WorkspaceMenu({ workspace, name }: { workspace: string; name: string })
             </Menu.RadioGroup>
             {canOpenFolders() && (
               <Menu.Item className="menu-item" data-inset="" onClick={() => void openFolder()}>Open folder…</Menu.Item>
+            )}
+            {workspace !== BROWSER_WORKSPACE && (
+              <Menu.Item className="menu-item" data-inset="" onClick={onSetUpForAgents}>Set up for agents</Menu.Item>
             )}
             <Menu.Separator className="menu-separator" />
             <Menu.Item className="menu-item" data-inset="" onClick={() => navigate({ to: '/start' })}>Start screen</Menu.Item>

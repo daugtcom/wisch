@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile } from '../core/workspace'
+import { CopyMenu } from './CopyMenu'
 import { createDocument } from './documents'
 import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
@@ -98,6 +99,7 @@ function Ready({ workspace, name, provider, files, doc }: {
     <FilesPane
       workspace={workspace}
       workspaceName={name}
+      provider={provider}
       files={files}
       current={doc}
       onNewDocument={() => void newDocument()}
@@ -140,6 +142,7 @@ function Ready({ workspace, name, provider, files, doc }: {
       workspace={workspace}
       workspaceName={name}
       provider={provider}
+      files={files}
       path={doc}
       phone={phone}
       filesPane={filesPane}
@@ -148,16 +151,17 @@ function Ready({ workspace, name, provider, files, doc }: {
   )
 }
 
-function Document({ workspace, workspaceName, provider, path, phone, filesPane, filesButton }: {
+function Document({ workspace, workspaceName, provider, files, path, phone, filesPane, filesButton }: {
   workspace: string
   workspaceName: string
   provider: StorageProvider
+  files: readonly WorkspaceFile[]
   path: string
   phone: boolean
   filesPane: ReactNode
   filesButton: ReactNode
 }) {
-  const { state, edit } = useDocument(provider, path)
+  const { state, edit, replace } = useDocument(provider, path)
   const text = state.status === 'ready' ? state.text : undefined
   const analyzed = useMemo(() => (text === undefined ? undefined : analyzeDocument(text, path)), [text, path])
   const { container, state: preview } = usePreview(analyzed?.typst)
@@ -178,6 +182,15 @@ function Document({ workspace, workspaceName, provider, path, phone, filesPane, 
   const actions = (
     <>
       {filesButton}
+      {text !== undefined && (
+        <CopyMenu
+          provider={provider}
+          files={files}
+          path={path}
+          source={text}
+          onReplace={replace}
+        />
+      )}
       <DownloadButton preview={preview} label={label ?? 'document'} />
     </>
   )

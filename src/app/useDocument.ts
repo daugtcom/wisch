@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { recordEntry } from '../core/history'
 import { readText, writeText, type StorageProvider, type VersionTag } from '../core/storage'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'updated-outside' | 'conflict' | 'deleted' | 'failed'
@@ -107,5 +108,59 @@ export function useDocument(provider: StorageProvider, path: string) {
     session.timer = setTimeout(() => void save(session), AUTOSAVE_MS)
   }, [])
 
-  return { state, edit }
+  /**
+   * Replaces the whole document (for example with a pasted AI answer) after
+   * saving pending edits. Records a "Before agent edit" history entry first.
+   */
+  const replace = useCallback(async (next: string): Promise<ReplaceResult> => {
+    const session = current.current
+    if (!session || session.closed) return { ok: false, message: 'The document is not open.' }
+    clearTimeout(session.timer)
+    await session.saving
+    if (session.dirty) await save(session)
+    if (session.dirty || session.tag === null) {
+      return { ok: false, message: 'The document could not be saved first. Try again.' }
+    }
+
+    let result: ReplaceResult = { ok: true }
+    session.show('saving')
+    const operation = (async () => {
+      const recorded = await recordEntry(session.provider, session.path, session.text, {
+        kind: 'agent-edit',
+        now: new Date(),
+      })
+      if (!recorded.ok) {
+        result = {
+          ok: false,
+          message: recorded.error.code === 'permission-lost'
+            ? 'Wisch lost access to this folder.'
+            : 'The history entry could not be saved.',
+        }
+        return
+      }
+      const written = await writeText(session.provider, session.path, next, session.tag)
+      if (!written.ok) {
+        result = {
+          ok: false,
+          message: written.error.code === 'conflict'
+            ? 'The file changed outside Wisch.'
+            : 'The document could not be saved.',
+        }
+        return
+      }
+      session.text = next
+      session.tag = written.value
+      session.dirty = false
+      session.show('saved')
+    })()
+    session.saving = operation
+    await operation
+    session.saving = undefined
+    if (!result.ok) session.show(session.dirty ? 'unsaved' : 'saved')
+    return result
+  }, [])
+
+  return { state, edit, replace }
 }
+
+export type ReplaceResult = { ok: true } | { ok: false; message: string }
