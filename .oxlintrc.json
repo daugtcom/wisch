@@ -94,14 +94,6 @@
     },
     {
       "files": [
-        "src/routes/spike.*.tsx"
-      ],
-      "rules": {
-        "react/set-state-in-effect": "off"
-      }
-    },
-    {
-      "files": [
         "src/app/**"
       ],
       "rules": {

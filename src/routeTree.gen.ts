@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EditRouteImport } from './routes/edit'
 import { Route as StartRouteImport } from './routes/start'
-import { Route as SpikeTypstRouteImport } from './routes/spike.typst'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,44 +28,35 @@ const StartRoute = StartRouteImport.update({
   path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SpikeTypstRoute = SpikeTypstRouteImport.update({
-  id: '/spike/typst',
-  path: '/spike/typst',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/edit': typeof EditRoute
   '/start': typeof StartRoute
-  '/spike/typst': typeof SpikeTypstRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/edit': typeof EditRoute
   '/start': typeof StartRoute
-  '/spike/typst': typeof SpikeTypstRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/edit': typeof EditRoute
   '/start': typeof StartRoute
-  '/spike/typst': typeof SpikeTypstRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/edit' | '/start' | '/spike/typst'
+  fullPaths: '/' | '/edit' | '/start'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/edit' | '/start' | '/spike/typst'
-  id: '__root__' | '/' | '/edit' | '/start' | '/spike/typst'
+  to: '/' | '/edit' | '/start'
+  id: '__root__' | '/' | '/edit' | '/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EditRoute: typeof EditRoute
   StartRoute: typeof StartRoute
-  SpikeTypstRoute: typeof SpikeTypstRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -92,13 +82,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/spike/typst': {
-      id: '/spike/typst'
-      path: '/spike/typst'
-      fullPath: '/spike/typst'
-      preLoaderRoute: typeof SpikeTypstRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -106,7 +89,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EditRoute: EditRoute,
   StartRoute: StartRoute,
-  SpikeTypstRoute: SpikeTypstRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
