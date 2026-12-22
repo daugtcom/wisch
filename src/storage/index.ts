@@ -1,3 +1,7 @@
 export { openHandleWorkspace } from './handles'
-export type { ChangeNotice, HandleWorkspaceOptions } from './handles'
+export type { ChangeNotice, HandleWorkspaceOptions, OutsideChangeOptions } from './handles'
 export { openOpfsWorkspace } from './opfs'
+export { isFolderWorkspaceSupported, openFolderWorkspace, pickFolderWorkspace, reopenFolderWorkspace } from './folder'
+export type { FolderWorkspace } from './folder'
+export { forgetFolder, listRecentFolders } from './recent'
+export type { RecentFolder } from './recent'
