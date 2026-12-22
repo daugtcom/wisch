@@ -19,6 +19,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomm
 
 - Settings only, no code. Editable through a form or by an agent.
 - Holds the brand: logo, colors and fonts.
+- File format, defaults and diagnostics: [Theme JSON](theme.md).
 
 ## Layout
 

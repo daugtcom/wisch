@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { parseTheme, themeToTypst, type Theme } from '../src/core/theme'
 
 async function pageTexts(path: string) {
   const task = getDocument({ data: new Uint8Array(await readFile(path)) })
@@ -59,4 +60,50 @@ test('compiles, previews and downloads a multi-page PDF offline', async ({ conte
 
   expect(external).toEqual([])
   expect(errors).toEqual([])
+})
+
+async function renderThemedPdf(page: Page, theme: Theme) {
+  await page.goto('/spike/typst')
+  const download = page.getByRole('link', { name: 'Download PDF' })
+  await expect(download).toBeVisible({ timeout: 20000 })
+  const original = await download.getAttribute('href')
+  const source = `${themeToTypst(theme)}
+#image(wisch-theme.logo, width: 18mm)
+
+= Theme probe
+
+A paragraph in #text(fill: wisch-theme.accent)[accent].
+
+Second paragraph with normal text.
+`
+  await page.getByRole('textbox', { name: 'Typst source' }).fill(source)
+  await expect(download).toBeVisible({ timeout: 20000 })
+  await expect(download).not.toHaveAttribute('href', original!)
+  const saved = page.waitForEvent('download')
+  await download.click()
+  const path = await (await saved).path()
+  return readFile(path)
+}
+
+test('switching theme changes the rendered PDF without touching the document', async ({ page }) => {
+  const calm = parseTheme({
+    name: 'Calm',
+    logo: 'logo.svg',
+    colors: { accent: '#165949' },
+    sizes: { body: 11, h1: 20 },
+    spacing: { paragraph: 2, margin: { top: 15 } },
+  }).theme
+  const bold = parseTheme({
+    name: 'Bold',
+    logo: 'logo.svg',
+    colors: { accent: '#b91c1c' },
+    sizes: { body: 14, h1: 30 },
+    spacing: { paragraph: 6, margin: { top: 30 } },
+  }).theme
+
+  const first = await renderThemedPdf(page, calm)
+  const second = await renderThemedPdf(page, bold)
+  expect(first.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(second.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(Buffer.compare(first, second)).not.toBe(0)
 })
