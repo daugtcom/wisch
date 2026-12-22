@@ -7,10 +7,10 @@ import type { SaveState } from './useDocument'
 
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: 'Saved',
-  unsaved: 'Edited',
+  unsaved: 'Unsaved',
   saving: 'Saving…',
   'updated-outside': 'Updated outside Wisch',
-  conflict: 'Changed outside Wisch, not saved',
+  conflict: 'Conflict',
   deleted: 'Deleted outside Wisch',
   failed: 'Not saved',
 }

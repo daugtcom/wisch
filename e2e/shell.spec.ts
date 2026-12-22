@@ -99,7 +99,11 @@ test('edits autosave and survive a reload', async ({ page, errors }) => {
   await source.pressSequentially('Second line.')
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await page.reload()
-  await expectEditorText(source, '# Draft\n\nFirst line.\nSecond line.')
+  const locale = await page.evaluate(() => navigator.language)
+  await expectEditorText(
+    source,
+    `---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: ${locale}\n---\n# Draft\n\nFirst line.\nSecond line.`,
+  )
   expect(errors).toEqual([])
 })
 
