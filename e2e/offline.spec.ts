@@ -50,7 +50,7 @@ test('after one visit, the app previews and downloads a PDF offline', async ({ b
 
   const saved = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download PDF' }).click()
-  expect((await saved).suggestedFilename()).toBe(downloadName('Offline letter.pdf', browserName))
+  expect(downloadName(await saved, browserName)).toBe('Offline letter.pdf')
   const pdf = await readFile((await (await saved).path())!)
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(errors).toEqual([])

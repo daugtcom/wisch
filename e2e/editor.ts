@@ -18,10 +18,8 @@ export async function editorText(locator: Locator): Promise<string> {
 }
 
 export async function expectEditorText(locator: Locator, expected: string | RegExp, timeout = 5000) {
-  await expect.poll(async () => {
-    const text = await editorText(locator)
-    return typeof expected === 'string' ? text === expected : expected.test(text)
-  }, { timeout }).toBe(true)
+  const text = expect.poll(() => editorText(locator), { timeout })
+  await (typeof expected === 'string' ? text.toBe(expected) : text.toMatch(expected))
 }
 
 /**
