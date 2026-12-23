@@ -14,6 +14,7 @@ import { PreparedPdfButton, UndoAgentEditButton, useAgentBridge, type AgentBridg
 import { ConflictDialog } from './ConflictDialog'
 import { CopyMenu } from './CopyMenu'
 import { createDocument, createFromTemplate } from './documents'
+import { downloadFile, downloadPdf } from './download'
 import { FlushDocument } from './DocumentActions'
 import { CodeEditor, type CodeEditorHandle } from './editor/CodeEditor'
 import { changedRange } from './editor/diagnostics'
@@ -694,10 +695,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
 /** Downloads `source` as a recovered copy of `path`. */
 function downloadSource(path: string, source: string) {
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/markdown' }))
-  const link = Object.assign(document.createElement('a'), { href: url, download: `${name} (recovered).md` })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(`${name} (recovered).md`, source, 'text/markdown')
 }
 
 /** Scrolls `desk` so the given vertical position on `pageEl` is visible; does nothing when it already is. */
@@ -760,10 +758,7 @@ function DownloadButton({ pdf, label, blocking, problems, problemsOpen, onProble
       disabled={!pdf}
       onClick={() => {
         if (!pdf) return
-        const url = URL.createObjectURL(new Blob([pdf.slice()], { type: 'application/pdf' }))
-        const link = Object.assign(document.createElement('a'), { href: url, download: `${label.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'}.pdf` })
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        downloadPdf(pdf, label)
         onDownload?.()
       }}
     >

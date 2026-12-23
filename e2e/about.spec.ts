@@ -49,6 +49,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['ph
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       await page.goto('/about')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       await page.evaluate(() => document.fonts.ready)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       const results = await new AxeBuilder({ page })

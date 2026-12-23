@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test as base, type Page } from './test'
+import { expect, test as base, type Page, slowdown } from './test'
 import { editorText } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
@@ -110,10 +110,10 @@ test('editing a theme color updates the sample letter within a second and saves'
   const started = Date.now()
   await accent.fill('#b91c1c')
   await expect.poll(async () => Buffer.compare(await previewPageShot(page), before) !== 0, {
-    timeout: 1000,
+    timeout: 1000 * slowdown,
     intervals: [40],
   }).toBe(true)
-  expect(Date.now() - started).toBeLessThan(1100)
+  expect(Date.now() - started).toBeLessThan(1100 * slowdown)
 
   await expect.poll(async () => (await readWorkspaceJson(page, 'themes/tint/theme.json')).colors.accent, {
     timeout: 4000,

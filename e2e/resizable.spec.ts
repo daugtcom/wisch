@@ -1,8 +1,9 @@
+import { fillPasteBox } from './editor'
 import { expect, test, type Page } from './test'
 
 async function createDocument(page: Page) {
   await page.goto('/start')
-  await page.getByLabel('Paste text').fill('# Resizable\n\nHello')
+  await fillPasteBox(page, '# Resizable\n\nHello')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.locator('.statusbar')).toBeVisible()
 }

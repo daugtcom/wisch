@@ -1,4 +1,4 @@
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { test as base, expect, type Page } from './test'
 
 const test = base.extend<{ errors: string[] }>({
@@ -25,7 +25,7 @@ async function readWorkspaceFile(page: Page, path: string): Promise<string> {
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
 }

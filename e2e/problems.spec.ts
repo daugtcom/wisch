@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from './test'
-import { sourceEditor } from './editor'
+import { fillPasteBox, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -15,7 +15,7 @@ const test = base.extend<{ errors: string[] }>({
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
 }

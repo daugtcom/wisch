@@ -1,4 +1,4 @@
-import { editorText, expectEditorText, sourceEditor } from './editor'
+import { editorText, expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { test as base, expect, type Page } from './test'
 
 const test = base.extend<{ errors: string[] }>({
@@ -29,7 +29,7 @@ const EDITED = SOURCE.replace('term_months: 12', 'term_months: 24').replace('Hel
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
 }

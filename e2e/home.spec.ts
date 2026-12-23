@@ -1,3 +1,4 @@
+import { fillPasteBox } from './editor'
 import { test as base, expect } from './test'
 
 const test = base.extend({
@@ -43,10 +44,12 @@ test.describe('private-window fallback', () => {
   // Wait for the private-window fallback notice to surface before interacting.
   await page.locator('.start-private').waitFor()
   await expect(page.getByLabel('Paste text')).toBeVisible()
-  await page.getByLabel('Paste text').fill('# Private window test')
+  await fillPasteBox(page, '# Private window test')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
   await expect(page.getByRole('heading', { name: 'Private window test' })).toBeVisible()
+  // Leaving while the preview still loads its worker logs an error in WebKit.
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
   // Go back to start and notice persists
   await page.goto('/')
     await expect(

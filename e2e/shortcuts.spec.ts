@@ -1,8 +1,8 @@
 import { expect, test } from './test'
 
-const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
-
-test('keyboard shortcuts open help, preferences, settings and create a document', async ({ page }) => {
+test('keyboard shortcuts open help, preferences, settings and create a document', async ({ browserName, page }) => {
+  // Playwright's WebKit presents itself as Safari on a Mac on every system.
+  const MOD = process.platform === 'darwin' || browserName === 'webkit' ? 'Meta' : 'Control'
   await page.goto('/start')
   await expect(page.getByLabel('Paste text')).toBeVisible()
 

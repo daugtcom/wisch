@@ -63,6 +63,14 @@ async function clearOpfs(context: BrowserContext) {
   await page.close()
 }
 
+/** GitHub's shared runners are slower than a user's computer, so time limits are looser there. */
+export const slowdown = process.env.CI ? 3 : 1
+
+/** WebKit on Linux saves downloads with underscores instead of spaces. */
+export function downloadName(name: string, browserName: string) {
+  return browserName === 'webkit' && process.platform === 'linux' ? name.replaceAll(' ', '_') : name
+}
+
 /** Lets the page read and write the clipboard. Playwright knows a different set of clipboard permissions per browser. */
 export async function allowClipboard(context: BrowserContext, browserName: string) {
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])

@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from './test'
-import { editorText } from './editor'
+import { editorText, fillPasteBox } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -94,7 +94,7 @@ test('templates are ordinary workspace files: add starters, use, delete and rest
 
 test('the editor creates documents from workspace templates through New', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill('# Draft')
+  await fillPasteBox(page, '# Draft')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.locator('.statusbar')).toBeVisible()
 

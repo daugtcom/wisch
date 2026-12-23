@@ -1,5 +1,5 @@
 import { expect, test } from './test'
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 
 // Design review captures, not assertions: SCREENSHOTS=1 npm run test:e2e -- screenshots
 test.skip(!process.env.SCREENSHOTS, 'Set SCREENSHOTS=1 to capture review screenshots.')
@@ -200,7 +200,7 @@ for (const width of [1440, 390]) {
 
       // Code editor with YAML, Markdown, Liquid, directives, blank placeholder and inline problems.
       await page.goto('/start')
-      await page.getByLabel('Paste text').fill(editorSample)
+      await fillPasteBox(page, editorSample)
       await page.getByRole('button', { name: 'Create document' }).click()
       await expect(page).toHaveURL(/\/edit\?/)
       if (phone) await page.getByRole('tab', { name: 'Edit' }).click()
@@ -231,7 +231,7 @@ for (const width of [1440, 390]) {
         await writable.close()
       }, fieldsLayout)
       await page.goto('/start')
-      await page.getByLabel('Paste text').fill(fieldsSample)
+      await fillPasteBox(page, fieldsSample)
       await page.getByRole('button', { name: 'Create document' }).click()
       await expect(page).toHaveURL(/\/edit\?/)
       if (phone) await page.getByRole('tab', { name: 'Fields' }).click()
@@ -266,7 +266,7 @@ for (const width of [1440, 390]) {
       ].join('\n')
 
       await page.goto('/')
-      await page.getByLabel('Paste text').fill(source)
+      await fillPasteBox(page, source)
       await page.getByRole('button', { name: 'Create document' }).click()
       await expect(page).toHaveURL(/\/edit\?/)
       if (phone) await page.getByRole('tab', { name: 'Edit' }).click()

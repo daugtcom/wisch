@@ -1,3 +1,4 @@
+import { fillPasteBox } from './editor'
 import { expect, test } from './test'
 
 test('appearance and language apply immediately and survive a reload', async ({ page }) => {
@@ -88,7 +89,7 @@ test('language picker offers more than English and German', async ({ page }) => 
 
 test('document language is separate from UI language and accepts custom tags', async ({ page }) => {
   await page.goto('/start')
-  await page.getByLabel('Paste text').fill('# Hello\n\nWorld')
+  await fillPasteBox(page, '# Hello\n\nWorld')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.locator('.statusbar')).toBeVisible()
   await page.getByRole('button', { name: 'Preferences', exact: true }).click()

@@ -1,4 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright'
+import { fillPasteBox } from './editor'
 import { test as base, expect, type Page } from './test'
 
 const test = base.extend<{ errors: string[] }>({
@@ -58,7 +59,7 @@ Thank you for your time.
 
 async function openEditor(page: Page) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(SAMPLE)
+  await fillPasteBox(page, SAMPLE)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 40000 })
@@ -213,6 +214,8 @@ test('keyboard-only walkthrough: start screen, editor, menus and download', asyn
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Paste from AI' })
   await expect(dialog).toBeVisible()
+  // Focus moves in once the dialog has opened.
+  await expect(dialog.locator(':focus')).toHaveCount(1)
   for (let index = 0; index < 8; index++) {
     await page.keyboard.press(key)
     const inside = await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))
