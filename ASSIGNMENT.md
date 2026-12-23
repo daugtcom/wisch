@@ -75,4 +75,8 @@ npm run test:e2e -- folder-preview preview
 | [folder-preview.spec.ts](e2e/folder-preview.spec.ts) | A change from outside reaches the floating preview |
 | [preview.spec.ts](e2e/preview.spec.ts) | Opening, updating and closing the floating window |
 
+## Also worth a look
+
+**WebMCP** is not one of the two course APIs above, but it fits the theme: in browsers that support this experimental API, an AI agent can read, edit and check the open document through tools the page offers ([bridge.ts](src/app/agent/bridge.ts)). Its edits appear in the editor and the floating preview like any other change.
+
 Everything else in the repository, such as layouts, formulas, history and the agent tools, belongs to the app around these two features. [README.md](README.md) has the overview.
