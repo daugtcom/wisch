@@ -1,0 +1,343 @@
+//! Source-preserving edits to a fenced YAML mapping. Offsets are UTF-8 bytes.
+use serde_json::{Value, json};
+use yaml_edit::{Document, YamlNode};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("unclosed frontmatter")]
+    Unclosed,
+    #[error("expected a mapping")]
+    NotMapping,
+    #[error("{message}")]
+    Syntax {
+        message: String,
+        line: usize,
+        column: usize,
+    },
+    #[error("cannot safely edit this path")]
+    Unsupported,
+}
+
+#[derive(Debug, Default)]
+pub struct Region {
+    pub start: usize,
+    pub end: usize,
+    pub body: usize,
+    pub body_line: usize,
+}
+
+pub fn region(source: &str) -> Result<Option<Region>, Error> {
+    let mut lines = source.split_inclusive('\n');
+    let first = lines.next().unwrap_or_default();
+    if first.trim() != "---" {
+        return Ok(None);
+    }
+    let mut end = first.len();
+    for (i, line) in lines.enumerate() {
+        if line.trim() == "---" {
+            return Ok(Some(Region {
+                start: first.len(),
+                end,
+                body: end + line.len(),
+                body_line: i + 3,
+            }));
+        }
+        end += line.len();
+    }
+    Err(Error::Unclosed)
+}
+
+pub fn mapping(yaml: &str) -> Result<Value, Error> {
+    let data: Value = serde_yaml_bw::from_str(yaml).map_err(|e| {
+        let loc = e.location();
+        Error::Syntax {
+            message: e.to_string(),
+            line: loc.as_ref().map_or(1, |l| l.line()),
+            column: loc.map_or(1, |l| l.column()),
+        }
+    })?;
+    match data {
+        Value::Null => Ok(json!({})),
+        Value::Object(_) => Ok(data),
+        _ => Err(Error::NotMapping),
+    }
+}
+
+pub fn read(source: &str) -> Result<Value, Error> {
+    match region(source)? {
+        Some(r) => mapping(&source[r.start..r.end]),
+        None => Ok(json!({})),
+    }
+}
+
+fn newline(source: &str) -> &str {
+    if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
+pub fn replace(source: &str, yaml: &str) -> Result<String, Error> {
+    let nl = newline(source);
+    let text = if yaml.trim().is_empty() {
+        String::new()
+    } else if yaml.ends_with('\n') {
+        yaml.to_owned()
+    } else {
+        format!("{yaml}{nl}")
+    };
+    match region(source)? {
+        Some(r) => Ok(format!(
+            "{}{}{}",
+            &source[..r.start],
+            text,
+            &source[r.end..]
+        )),
+        None if text.is_empty() => Ok(source.to_owned()),
+        None => Ok(format!("---{nl}{text}---{nl}{source}")),
+    }
+}
+
+pub fn scalar(v: &Value) -> String {
+    let Some(s) = v.as_str() else {
+        return v.to_string();
+    };
+    if s.trim() != s
+        || s.is_empty()
+        || s.chars().any(char::is_control)
+        || s.starts_with([
+            '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%',
+            '@', '`',
+        ])
+        || s.ends_with(':')
+        || s.contains(": ")
+        || s.contains(" #")
+        || s.starts_with("...")
+        || matches!(
+            s.to_ascii_lowercase().as_str(),
+            "true"
+                | "false"
+                | "null"
+                | "~"
+                | "yes"
+                | "no"
+                | "on"
+                | "off"
+                | "y"
+                | "n"
+                | ".inf"
+                | ".nan"
+                | "+.inf"
+        )
+        || s.replace('_', "").parse::<f64>().is_ok()
+        || ["0x", "0o", "0b"]
+            .iter()
+            .any(|prefix| s.to_ascii_lowercase().starts_with(prefix))
+    {
+        return v.to_string();
+    }
+    s.to_owned()
+}
+
+pub fn get<'a>(mut data: &'a Value, path: &[Value]) -> Option<&'a Value> {
+    for key in path {
+        data = if let Some(name) = key.as_str() {
+            data.get(name)?
+        } else {
+            data.get(usize::try_from(key.as_u64()?).ok()?)?
+        }
+    }
+    Some(data)
+}
+
+fn render(v: &Value, indent: usize, nl: &str) -> String {
+    let pad = " ".repeat(indent);
+    let mut lines = Vec::new();
+    if let Some(map) = v.as_object() {
+        for (k, child) in map {
+            let key = if k
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c))
+            {
+                scalar(&json!(k))
+            } else {
+                json!(k).to_string()
+            };
+            lines.push(format!("{pad}{key}:{}", suffix(child, indent, nl)));
+        }
+    } else if let Some(list) = v.as_array() {
+        for child in list {
+            let part = suffix(child, indent, nl);
+            if child.is_object() {
+                lines.push(format!("{pad}- {}", part.trim_start()))
+            } else {
+                lines.push(format!("{pad}-{part}"))
+            }
+        }
+    }
+    lines.join(nl)
+}
+
+fn suffix(v: &Value, indent: usize, nl: &str) -> String {
+    if v.as_array().is_some_and(|a| !a.is_empty()) || v.as_object().is_some_and(|m| !m.is_empty()) {
+        format!("{nl}{}", render(v, indent + 2, nl))
+    } else {
+        format!(" {}", scalar(v))
+    }
+}
+
+fn change(data: &mut Value, path: &[Value], value: Option<&Value>) -> Result<(), Error> {
+    let Some((head, tail)) = path.split_first() else {
+        *data = value.ok_or(Error::Unsupported)?.clone();
+        return Ok(());
+    };
+    if let Some(key) = head.as_str() {
+        if data.is_null() {
+            *data = json!({})
+        }
+        let map = data.as_object_mut().ok_or(Error::Unsupported)?;
+        if tail.is_empty() && value.is_none() {
+            map.shift_remove(key);
+            return Ok(());
+        }
+        change(map.entry(key).or_insert(Value::Null), tail, value)
+    } else {
+        let i = head.as_u64().ok_or(Error::Unsupported)? as usize;
+        if data.is_null() {
+            *data = json!([])
+        }
+        let list = data.as_array_mut().ok_or(Error::Unsupported)?;
+        if tail.is_empty() && value.is_none() {
+            if i < list.len() {
+                list.remove(i);
+            }
+            return Ok(());
+        }
+        if i == list.len() {
+            list.push(Value::Null)
+        }
+        change(list.get_mut(i).ok_or(Error::Unsupported)?, tail, value)
+    }
+}
+
+fn start_line(text: &str, pos: usize) -> usize {
+    text[..pos].rfind('\n').map_or(0, |p| p + 1)
+}
+fn after_line(text: &str, pos: usize) -> usize {
+    text[pos..].find('\n').map_or(text.len(), |i| pos + i + 1)
+}
+
+fn patch(text: &str, node: YamlNode, path: &[Value], updated: &Value, nl: &str) -> Option<String> {
+    let (head, tail) = path.split_first()?;
+    let range = node.byte_range();
+    let start = range.start as usize;
+    let end = range.end as usize;
+    let fragment = text.get(start..end)?;
+    if fragment.trim_start().starts_with(['{', '[']) {
+        return None;
+    }
+    let mut out = text.to_owned();
+    if let Some(map) = node.as_mapping() {
+        let key = head.as_str()?;
+        let Some(entry) = map.entries().find(|e| e.key_matches(key)) else {
+            let value = updated.get(key)?;
+            let indent = map.keys().next().map_or(0, |k| {
+                let at = k.byte_range().start as usize;
+                at - start_line(text, at)
+            });
+            let at = after_line(text, start + fragment.trim_end().len());
+            out.insert_str(
+                at,
+                &format!("{}{nl}", render(&json!({(key):value}), indent, nl)),
+            );
+            return Some(out);
+        };
+        let key_range = entry.key_node()?.byte_range();
+        let key_start = key_range.start as usize;
+        let line = start_line(text, key_start);
+        let colon = key_range.end as usize;
+        let colon = colon + text.get(colon..)?.find(':')? + 1;
+        let child = entry.value_node();
+        let child_range = child.as_ref().map(YamlNode::byte_range);
+        let a = child_range.as_ref().map_or(colon, |r| r.start as usize);
+        let b = child_range.map_or(colon, |r| r.end as usize);
+        let old = text.get(a..b)?.trim_end();
+        let Some(value) = updated.get(key) else {
+            out.replace_range(line..after_line(text, a + old.len()), "");
+            return Some(out);
+        };
+        if !tail.is_empty()
+            && let Some(n) = child
+            && let Some(result) = patch(text, n, tail, value, nl)
+        {
+            return Some(result);
+        }
+        if !old.is_empty() && !old.contains('\n') && !value.is_object() && !value.is_array() {
+            out.replace_range(a..a + old.len(), &scalar(value));
+        } else {
+            if old.contains('#') {
+                return None;
+            }
+            out.replace_range(colon..a + old.len(), &suffix(value, key_start - line, nl));
+        }
+    } else {
+        let seq = node.as_sequence()?;
+        let i = head.as_u64()? as usize;
+        let list = updated.as_array()?;
+        let indent = start - start_line(text, start);
+        if let Some(item) = seq.get(i) {
+            if !tail.is_empty() {
+                return patch(text, item, tail, list.get(i)?, nl);
+            }
+            if list.is_empty() {
+                return None;
+            }
+            let r = item.byte_range();
+            let at = r.start as usize;
+            let last = at + text.get(at..r.end as usize)?.trim_end().len();
+            let replacement = if list.len() < seq.values().count() {
+                String::new()
+            } else {
+                format!("{}{nl}", render(&json!([list.get(i)?]), indent, nl))
+            };
+            out.replace_range(start_line(text, at)..after_line(text, last), &replacement);
+        } else {
+            let at = after_line(text, start + fragment.trim_end().len());
+            out.insert_str(
+                at,
+                &format!("{}{nl}", render(&json!([list.get(i)?]), indent, nl)),
+            );
+        }
+    }
+    Some(out)
+}
+
+/// `None` removes the field. Reparse the result before returning it so a
+/// syntax-tree ambiguity can never silently modify an unrelated value.
+pub fn set(source: &str, path: &[Value], value: Option<&Value>) -> Result<String, Error> {
+    if path.is_empty() || path.len() > 64 {
+        return Err(Error::Unsupported);
+    }
+    let text = region(source)?.map_or("", |r| &source[r.start..r.end]);
+    let mut data = mapping(text)?;
+    if get(&data, path) == value {
+        return Ok(source.to_owned());
+    }
+    change(&mut data, path, value)?;
+    let nl = newline(source);
+    let next = if text
+        .lines()
+        .all(|l| l.trim().is_empty() || l.trim_start().starts_with('#'))
+    {
+        format!("{text}{}{nl}", render(&data, 0, nl))
+    } else {
+        let doc = text.parse::<Document>().map_err(|_| Error::Unsupported)?;
+        let root = YamlNode::Mapping(doc.as_mapping().ok_or(Error::Unsupported)?);
+        patch(text, root, path, &data, nl).ok_or(Error::Unsupported)?
+    };
+    if mapping(&next)? != data {
+        return Err(Error::Unsupported);
+    }
+    replace(source, &next)
+}

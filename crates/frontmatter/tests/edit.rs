@@ -1,0 +1,41 @@
+use frontmatter::{get, region, replace, scalar, set};
+use serde_json::{Value, json};
+
+#[test]
+fn edits() -> Result<(), serde_json::Error> {
+    let mut failures = 0;
+    for line in include_str!("../../../fixtures/core/calls.jsonl").lines() {
+        let case: Value = serde_json::from_str(line)?;
+        let args = &case["inputs"];
+        let source = args[0].as_str().unwrap_or_default();
+        let path = args[1].as_array().map(Vec::as_slice).unwrap_or_default();
+        let result = match case["name"].as_str().unwrap_or_default() {
+            "getFieldValue" => json!(get(&args[0], path)),
+            "frontmatterRegion" => match region(source) {
+                Ok(Some(r)) => {
+                    json!({"status":"open","start":source[..r.start].encode_utf16().count(),"end":source[..r.end].encode_utf16().count(),"text":&source[r.start..r.end]})
+                }
+                other => {
+                    json!({"status":if other.is_err(){"unclosed"}else{"none"},"start":0,"end":0,"text":""})
+                }
+            },
+            "formatScalar" => json!(scalar(&args[0])),
+            "setFieldValue" | "replaceFrontmatterText" => {
+                let next = if case["name"] == "setFieldValue" {
+                    set(source, path, args.get(2))
+                } else {
+                    replace(source, args[1].as_str().unwrap_or_default())
+                }
+                .unwrap_or_else(|_| source.to_owned());
+                json!({"changed":source!=next,"source":next})
+            }
+            _ => continue,
+        };
+        if result != case["expected"] {
+            eprintln!("{case}\nactual: {result}");
+            failures += 1;
+        }
+    }
+    assert_eq!(failures, 0);
+    Ok(())
+}
