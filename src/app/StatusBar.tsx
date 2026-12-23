@@ -57,7 +57,7 @@ function AgentStatusView({ agent }: { agent?: AgentStatus }) {
             {connected ? (
               <>
                 <Dialog.Description className="dialog-text">
-                  {t('Connected through WebMCP. Every edit is recorded in history and can be undone.', 'Über WebMCP verbunden. Jede Änderung landet im Verlauf und kann rückgängig gemacht werden.')}
+                  {t('Connected through WebMCP. Edits are recorded in history and can be undone.', 'Über WebMCP verbunden. Änderungen landen im Verlauf und lassen sich rückgängig machen.')}
                 </Dialog.Description>
                 <AgentRunStats activity={agent?.activity ?? []} />
                 <section className="agent-dialog-section">
@@ -70,24 +70,24 @@ function AgentStatusView({ agent }: { agent?: AgentStatus }) {
             ) : (
               <>
                 <Dialog.Description className="dialog-text">
-                  {t('Wisch can work with AI assistants in two ways. Nothing is uploaded either way.', 'Wisch kann auf zwei Arten mit KI-Assistenten zusammenarbeiten. In beiden Fällen wird nichts hochgeladen.')}
+                  {t('Two ways to work with AI assistants. Nothing is uploaded.', 'Zwei Wege, mit KI-Assistenten zu arbeiten. Nichts wird hochgeladen.')}
                 </Dialog.Description>
                 <section className="agent-dialog-section">
                   <h3>{t('In this tab with WebMCP', 'In diesem Tab mit WebMCP')}</h3>
                   <p>
-                    {t('Open Wisch in a browser or extension that supports WebMCP and ask your assistant to use the tools offered by this tab. It can read and edit the workspace files with 12 version-checked tools. Every action appears here, and edits can be undone.', 'Öffne Wisch in einem Browser oder einer Erweiterung mit WebMCP und bitte deinen Assistenten, die Werkzeuge dieses Tabs zu verwenden. Er kann die Dateien des Arbeitsbereichs mit 12 versionsgeprüften Werkzeugen lesen und bearbeiten. Jede Aktion erscheint hier, und Änderungen lassen sich rückgängig machen.')}
+                    {t("In a browser or extension with WebMCP, ask your assistant to use this tab's tools. It can read and edit workspace files; every action appears here and can be undone.", 'Bitte deinen Assistenten in einem Browser oder einer Erweiterung mit WebMCP, die Werkzeuge dieses Tabs zu nutzen. Er kann Dateien des Arbeitsbereichs lesen und bearbeiten; jede Aktion erscheint hier und lässt sich rückgängig machen.')}
                   </p>
                 </section>
                 <section className="agent-dialog-section">
                   <h3>{t('In a local folder (Chromium only)', 'In einem lokalen Ordner (nur Chromium)')}</h3>
                   <p>
-                    {t('This is the best setup for coding agents: the plain Markdown files live on disk, so the assistant can read the whole workspace directly and has the full context. Set up for agents writes an AGENTS.md with the Wisch format guide and tells the assistant to inspect profiles, templates, layouts, themes and wisch.json directly, so the file stays valid as the workspace changes. Opening local folders uses the File System Access API, which currently works only in Chromium browsers such as Chrome and Edge.', 'Das ist die beste Umgebung für Programmier-Agenten: Die einfachen Markdown-Dateien liegen auf der Festplatte, sodass der Assistent den ganzen Arbeitsbereich direkt lesen und den vollen Kontext nutzen kann. „Für Agenten einrichten“ schreibt eine AGENTS.md mit der Wisch-Formatbeschreibung und weist den Assistenten an, Profile, Vorlagen, Layouts, Designs und wisch.json direkt zu prüfen, damit die Datei gültig bleibt, wenn sich der Arbeitsbereich ändert. Das Öffnen lokaler Ordner nutzt die File System Access API, die derzeit nur in Chromium-Browsern wie Chrome und Edge funktioniert.')}
+                    {t('Open a local folder, then choose Set up for agents. It writes AGENTS.md so coding agents can work with the files directly. Local folders need Chromium.', 'Öffne einen lokalen Ordner und wähle „Für Agenten einrichten“. Es schreibt eine AGENTS.md, damit Programmier-Agenten direkt mit den Dateien arbeiten können. Lokale Ordner brauchen Chromium.')}
                   </p>
                 </section>
                 <section className="agent-dialog-section">
                   <h3>{t('Copy for AI and Paste from AI', 'Für KI kopieren und von KI einfügen')}</h3>
                   <p>
-                    {t('Works in every browser: Copy for AI hands the document, its fields and the format guide to any assistant, and Paste from AI brings the answer back after validation.', 'Funktioniert in jedem Browser: „Für KI kopieren“ übergibt Dokument, Felder und Formatbeschreibung an jeden Assistenten, und „Von KI einfügen“ holt die Antwort nach der Prüfung zurück.')}
+                    {t('Works in every browser: Copy for AI hands the document to any assistant, and Paste from AI brings the answer back.', 'Funktioniert in jedem Browser: „Für KI kopieren“ übergibt das Dokument an jeden Assistenten, „Von KI einfügen“ holt die Antwort zurück.')}
                   </p>
                 </section>
               </>
