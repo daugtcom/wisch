@@ -151,9 +151,14 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
   const theme = page.getByRole('combobox', { name: 'Theme' })
   await theme.press('Enter')
   await expect(page.getByRole('option')).toHaveText(['Workspace default', 'classic', 'modern', 'compact'])
-  await expect(page.locator('[role="option"][data-highlighted]')).toHaveCount(1)
+  const highlighted = page.locator('[role="option"][data-highlighted]')
+  await expect(highlighted).toHaveText('Workspace default')
+  // Arrow keys only work once the list has keyboard focus.
+  await expect(highlighted).toBeFocused()
   await page.keyboard.press('ArrowDown')
+  await expect(highlighted).toHaveText('classic')
   await page.keyboard.press('ArrowDown')
+  await expect(highlighted).toHaveText('modern')
   await page.keyboard.press('Enter')
   // The first save records the other settings, so wait for it before changing them.
   const locale = await page.evaluate(() => navigator.language)
