@@ -1,0 +1,29 @@
+// npx vitest run --config scripts/fixtures.config.mjs
+// Instrument the reference functions only for this run, never the app bundle.
+import { defineConfig } from 'vitest/config'
+import { mkdirSync, rmSync } from 'node:fs'
+const dir = 'fixtures/core'
+mkdirSync(dir, { recursive: true })
+rmSync(`${dir}/calls.jsonl`, { force: true })
+const names = new Set(`parseDocument recordSettings setFieldValue getFieldValue replaceFrontmatterText
+  formatScalar frontmatterRegion computeFormulas markdownToTypst fillPlaceholders escapeMarkdown parseTheme
+  themeToTypst typstString parseLayoutFields validateAgainstLayout resolveSettings collectMediaReferences
+  rewriteTypstImagePaths resolveRenderAssets fromFrontmatter fromMarkdown fromTheme fromWorkspace collect
+  canExport isBlocking typstValue`.split(/\s+/))
+export default defineConfig({
+  test: {
+    include: ['src/core/{assets,diagnostics,formulas,frontmatter,layouts,markdown,pipeline,placeholders,settings,theme}/**/*.test.ts', 'scripts/samples.test.mjs'],
+    fileParallelism: false,
+    setupFiles: ['scripts/record.mjs'],
+  },
+  plugins: [{
+    name: 'record-reference',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('/src/core/') || !id.endsWith('.ts') || id.endsWith('.test.ts')) return
+      return code.replace(/export (async )?function (\w+)\(/g, (original, async, name) =>
+        names.has(name) ? `export function ${name}(...args) {return globalThis.recordCall('${name}', original_${name}, args)}
+          ${async ?? ''}function original_${name}(` : original)
+    },
+  }],
+})
