@@ -2,6 +2,7 @@
 use serde_json::{Value, json};
 pub mod diagnostics;
 pub mod document;
+pub mod formulas;
 pub mod settings;
 
 fn text(v: &Value) -> &str {
