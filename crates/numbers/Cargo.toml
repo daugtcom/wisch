@@ -1,0 +1,18 @@
+[package]
+name = "numbers"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bigdecimal = "0.4"
+fixed_decimal = "0.7"
+icu_datetime = "2.4"
+icu_decimal = "2.4"
+icu_experimental = "0.7"
+icu_locale = "2.4"
+time = { version = "0.3", features = ["parsing"] }
+thiserror = "2"
