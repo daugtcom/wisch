@@ -151,6 +151,33 @@ A template is reusable wording: an ordinary `.md` file in `templates/` that rend
 - **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in the workspace and can be written and previewed by agents. Each layout declares the document fields and profile fields it reads, with types and whether each is required; see the layout's field declarations. Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The invoice layout ships to prove the format; there are no invoicing features beyond it. Calculations such as invoice totals and tax come from frontmatter formulas.
 - A missing profile, theme or layout blocks export. A rename outside Wisch shows the reference as missing, with a "did you mean" hint, and blocks export.
 
+### Layout fields
+
+When writing a workspace layout, declare its inputs at the start of the `.typ` file. Wisch builds the Fields form and validates values from this declaration. Copy for AI and `get_layout_fields` provide the selected layout's declaration to the assistant.
+
+Put `// ---` on the first line and again at the end of the YAML block. Prefix every line with `//`. Wisch strips the prefix and one following space, preserving further indentation.
+
+```typst
+// ---
+// fields:
+//   recipient.name: { type: string, required: true, label: Recipient }
+//   currency: { type: string, help: Three-letter code, default: EUR }
+//   items:
+//     type: list
+//     of:
+//       description: string
+//       quantity: number
+//   billing:
+//     type: object
+//     fields:
+//       address: text
+// profile:
+//   name: { type: string, required: true }
+// ---
+```
+
+`fields:` describes document data; `profile:` describes sender facts. Use `string`, `text`, `number`, `date`, `boolean`, `list` or `object`. A bare type declares an optional field. Add `required`, `label`, `help` or `default` alongside `type` as needed. Use dotted names for nested values, `of:` for list item fields and `fields:` for object members.
+
 ## What blocks PDF export
 
 Wisch explains each problem and blocks PDF export until it is fixed:

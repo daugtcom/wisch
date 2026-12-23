@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseLayoutFields } from '../layouts'
 import { formatGuide } from './format-guide'
 
 describe('format guide', () => {
@@ -26,6 +27,19 @@ describe('format guide', () => {
     ]) {
       expect(formatGuide).toContain(text)
     }
+  })
+
+  it('shows a valid layout declaration for document, list item and profile fields', () => {
+    const example = formatGuide.match(/```typst\n([\s\S]*?)\n```/)?.[1] ?? ''
+    expect(example).toContain('// fields:')
+    expect(example).toContain('of:')
+    expect(example).toContain('// profile:')
+    const { declaration, diagnostics } = parseLayoutFields(example)
+    expect(diagnostics).toEqual([])
+    expect(declaration).toMatchObject({
+      fields: { items: { type: 'list', of: { quantity: { type: 'number' } } } },
+      profile: { name: { required: true } },
+    })
   })
 
   it('is under 2,500 words', () => {
