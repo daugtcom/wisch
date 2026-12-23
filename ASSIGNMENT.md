@@ -26,10 +26,7 @@ Open the address it prints, usually <http://localhost:5173/start>.
 | 5. Change `Letter.md` in another program, such as VS Code or TextEdit (as plain text), and save | **The floating PDF updates by itself** |
 | 6. Type in Wisch instead | The floating PDF follows, and the file on disk is saved after about a second |
 
-Two more things worth trying:
-
-- **Conflict:** type in Wisch and, before it saves, save a different change in the other program. Wisch shows both versions instead of overwriting one.
-- **Unsupported browser:** open the same address in Firefox or Safari. The two buttons are hidden and the rest still works.
+To see the fallback, open the same address in Firefox or Safari. Opening local folders and the floating preview are not offered there, because those browsers lack the APIs. Everything else still works.
 
 If a change does not show up, click into the Wisch tab once. It checks the folder again when it gets focus.
 
@@ -58,7 +55,7 @@ If a change does not show up, click into the Wisch tab once. It checks the folde
 
 ## Without these APIs
 
-Both are progressive enhancements. In Firefox and Safari the two buttons are hidden; documents live in the browser's private storage and the normal preview still works.
+Both features are progressive enhancements. Firefox and Safari support neither API, so Wisch does not offer local folders or the floating preview there. Documents live in the browser's private storage instead, and the normal preview works as usual.
 
 ## How it was tested
 
