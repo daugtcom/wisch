@@ -1,5 +1,5 @@
 import { test as base, expect } from './test'
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -49,7 +49,7 @@ for (const { name, viewport, phone } of viewports) {
         if (folders) await expect(page.getByRole('button', { name: 'Open local folder' })).toBeVisible()
         await expect(page.getByRole('link', { name: 'Provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
 
-        await page.getByLabel('Paste text').fill(pasted)
+        await fillPasteBox(page, pasted)
         await page.getByRole('button', { name: 'Create document' }).click()
 
         await expect(page).toHaveURL(/\/edit\?/)
@@ -91,7 +91,7 @@ for (const { name, viewport, phone } of viewports) {
 
 test('edits autosave and survive a reload', async ({ page, errors }) => {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill('# Draft\n\nFirst line.\n')
+  await fillPasteBox(page, '# Draft\n\nFirst line.\n')
   await page.getByRole('button', { name: 'Create document' }).click()
   const source = sourceEditor(page)
   await expectEditorText(source, '# Draft\n\nFirst line.\n')

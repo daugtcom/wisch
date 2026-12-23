@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { test as base, expect, type Page } from './test'
-import { expectEditorText, sourceEditor } from './editor'
+import { test as base, expect, type Page, downloadName } from './test'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -16,7 +16,7 @@ const test = base.extend<{ errors: string[] }>({
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
 }
@@ -84,8 +84,10 @@ test('autosave saves after typing and records settings on the first valid save',
 
   await editor.click()
   await editor.press('ControlOrMeta+End')
+  // The state lasts about a second, so start watching before typing.
+  const unsaved = page.getByText('Unsaved', { exact: true }).waitFor()
   await page.keyboard.type('x')
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible()
+  await unsaved
   await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 5000 })
 
   const locale = await page.evaluate(() => navigator.language)
@@ -159,6 +161,7 @@ test('an outside change while dirty shows both versions and keeps both as a copy
 })
 
 test('an unsaved draft survives a reload and opens in the conflict view', async ({ page }) => {
+  await page.clock.install()
   await pasteDocument(page, '# Recovery\n\nOriginal.\n')
   const editor = sourceEditor(page)
   await expectEditorText(editor, '# Recovery\n\nOriginal.\n')
@@ -166,9 +169,12 @@ test('an unsaved draft survives a reload and opens in the conflict view', async 
 
   await editor.click()
   await editor.press('ControlOrMeta+End')
+  // Stop the clock, so autosave cannot write the file before the reload.
+  await page.clock.pauseAt(Date.now() + 1000)
   await page.keyboard.type('draft')
-  // Reload before the one-second autosave fires: the draft is kept in browser storage.
+  // The draft is kept in browser storage.
   await page.reload()
+  await page.clock.resume()
 
   const dialog = page.getByRole('dialog', { name: 'Unsaved draft found' })
   await expect(dialog).toBeVisible()
@@ -185,7 +191,8 @@ test('an unsaved draft survives a reload and opens in the conflict view', async 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('wisch:recovery:Recovery.md'))).toBeNull()
 })
 
-test('a draft whose file is gone can be downloaded', async ({ page }) => {
+test('a draft whose file is gone can be downloaded', async ({ browserName, page }) => {
+  await page.clock.install()
   await pasteDocument(page, '# Gone\n\nOriginal.\n')
   const editor = sourceEditor(page)
   await expectEditorText(editor, '# Gone\n\nOriginal.\n')
@@ -193,16 +200,19 @@ test('a draft whose file is gone can be downloaded', async ({ page }) => {
 
   await editor.click()
   await editor.press('ControlOrMeta+End')
+  // Stop the clock, so autosave cannot write the file before the reload.
+  await page.clock.pauseAt(Date.now() + 1000)
   await page.keyboard.type('draft')
   // Keep the draft as a tab close would, then remove the file.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
   await removeOpfsFile(page, 'Gone.md')
   await page.reload()
+  await page.clock.resume()
 
   await expect(page.getByRole('heading', { name: 'This document no longer exists' })).toBeVisible()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download draft' }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('Gone (recovered).md')
+  expect(download.suggestedFilename()).toBe(downloadName('Gone (recovered).md', browserName))
   expect(await readFile((await download.path())!, 'utf8')).toBe('# Gone\n\nOriginal.\ndraft')
 })

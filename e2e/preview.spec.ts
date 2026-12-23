@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { sourceEditor } from './editor'
+import { fillPasteBox, sourceEditor } from './editor'
 import { expect, test as base, type Page } from './test'
 
 const test = base.extend<{ errors: string[] }>({
@@ -46,7 +46,7 @@ function twentyPages(): string {
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })

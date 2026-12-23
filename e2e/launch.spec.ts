@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { allowClipboard, test as base, expect, type Page } from './test'
 
 /** Fails the test on page errors and console errors. */
@@ -102,7 +102,7 @@ async function seedProfile(page: Page) {
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 40000 })

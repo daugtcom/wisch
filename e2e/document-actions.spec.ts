@@ -1,4 +1,4 @@
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test, type Page } from './test'
 
 async function choose(page: Page, path: string, name: string) {
@@ -8,7 +8,7 @@ async function choose(page: Page, path: string, name: string) {
 
 async function create(page: Page) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill('# Orchard\n\nFirst draft')
+  await fillPasteBox(page, '# Orchard\n\nFirst draft')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expectEditorText(sourceEditor(page), /First draft/)
 }

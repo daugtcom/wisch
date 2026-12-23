@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from './test'
-import { expectEditorText, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 
 const test = base.extend<{ errors: string[] }>({
   errors: async ({ page }, use) => {
@@ -52,7 +52,7 @@ async function previewPageShot(page: Page): Promise<Buffer> {
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
 }
@@ -151,10 +151,14 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
   const theme = page.getByRole('combobox', { name: 'Theme' })
   await theme.press('Enter')
   await expect(page.getByRole('option')).toHaveText(['Workspace default', 'classic', 'modern', 'compact'])
+  await expect(page.locator('[role="option"][data-highlighted]')).toHaveCount(1)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expectEditorText(editor, '---\ntitle: Offer\ntheme: modern\n---\nBody\n')
+  // The first save records the other settings, so wait for it before changing them.
+  const locale = await page.evaluate(() => navigator.language)
+  const recorded = (lines: string) => `---\ntitle: Offer\n${lines}\n---\nBody\n`
+  await expectEditorText(editor, recorded(`theme: modern\nprofile: null\nlayout: plain\nlocale: ${locale}`))
   await expect(theme).toHaveText('modern')
   await expect(theme).toBeFocused()
 
@@ -168,24 +172,24 @@ test('pickers write profile, theme and layout into frontmatter', async ({ page }
     'invoice',
   ])
   await page.getByRole('option', { name: 'invoice' }).click()
-  await expectEditorText(editor, '---\ntitle: Offer\ntheme: modern\nlayout: invoice\n---\nBody\n')
+  await expectEditorText(editor, recorded(`theme: modern\nprofile: null\nlayout: invoice\nlocale: ${locale}`))
 
-  await page.getByRole('combobox', { name: 'Profile' }).click()
+  // Workspace default removes the key; picking a value again adds it at the end.
+  const profile = page.getByRole('combobox', { name: 'Profile' })
+  await profile.click()
   await expect(page.getByRole('option')).toHaveText(['Workspace default', 'No letterhead'])
+  await page.getByRole('option', { name: 'Workspace default' }).click()
+  await expectEditorText(editor, recorded(`theme: modern\nlayout: invoice\nlocale: ${locale}`))
+  await expect(profile).toHaveText('Default')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await profile.click()
   await page.getByRole('option', { name: 'No letterhead' }).click()
-  await expectEditorText(
-    editor,
-    '---\ntitle: Offer\ntheme: modern\nlayout: invoice\nprofile: null\n---\nBody\n',
-  )
+  await expectEditorText(editor, recorded(`theme: modern\nlayout: invoice\nlocale: ${locale}\nprofile: null`))
 
-  // Workspace default removes the key again.
   await expect(page.getByRole('listbox')).toBeHidden()
   await theme.click()
   await page.getByRole('option', { name: 'Workspace default' }).click()
-  await expectEditorText(
-    editor,
-    '---\ntitle: Offer\nlayout: invoice\nprofile: null\n---\nBody\n',
-  )
+  await expectEditorText(editor, recorded(`layout: invoice\nlocale: ${locale}\nprofile: null`))
   await expect(theme).toHaveText('Default')
 })
 

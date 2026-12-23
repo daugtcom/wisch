@@ -1,3 +1,4 @@
+import { fillPasteBox } from './editor'
 import { expect, test, type Page } from './test'
 
 async function choose(page: Page, label: string, item: string) {
@@ -7,7 +8,7 @@ async function choose(page: Page, label: string, item: string) {
 
 async function createDocument(page: Page, source = '# Offer\n\nFirst draft') {
   await page.goto('/start')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.locator('.statusbar')).toBeVisible()
 }

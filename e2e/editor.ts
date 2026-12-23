@@ -23,3 +23,17 @@ export async function expectEditorText(locator: Locator, expected: string | RegE
     return typeof expected === 'string' ? text === expected : expected.test(text)
   }, { timeout }).toBe(true)
 }
+
+/**
+ * Fills the start screen's paste box. Only WebKit gets more than one attempt:
+ * driven by Playwright, it sometimes drops text inserted right after the page loads.
+ */
+export async function fillPasteBox(page: Page, source: string) {
+  const box = page.getByLabel('Paste text')
+  await box.fill(source)
+  if (!await page.evaluate(() => navigator.userAgent.includes('Version/'))) return
+  await expect(async () => {
+    if (await box.inputValue() !== source) await box.fill(source)
+    await expect(box).toHaveValue(source, { timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+}

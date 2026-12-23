@@ -1,11 +1,14 @@
 import { readFile } from 'node:fs/promises'
-import { test as base, expect, type Page } from './test'
+import { fillPasteBox } from './editor'
+import { test as base, expect, type Page, downloadName } from './test'
 
 const test = base.extend<{ errors: string[] }>({
-  errors: async ({ page }, use) => {
+  errors: async ({ browserName, page }, use) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
+      // WebKit asks for the web manifest again while offline and logs the failure; the app does not need it.
+      if (browserName === 'webkit' && message.location().url.endsWith('/site.webmanifest')) return
       if (message.type() === 'error') errors.push(message.text())
     })
     await use(errors)
@@ -30,7 +33,7 @@ async function installed(page: Page) {
   expect(cached.filter(path => /\.wasm\.part\d+$/.test(path)).length).toBeGreaterThanOrEqual(2)
 }
 
-test('after one visit, the app previews and downloads a PDF offline', async ({ context, page, errors }) => {
+test('after one visit, the app previews and downloads a PDF offline', async ({ browserName, context, page, errors }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
   await installed(page)
@@ -40,14 +43,14 @@ test('after one visit, the app previews and downloads a PDF offline', async ({ c
   expect(response?.fromServiceWorker()).toBe(true)
   await expect(page.getByRole('heading', { name: 'Plain text. Proper paperwork.' })).toBeVisible()
 
-  await page.getByLabel('Paste text').fill('# Offline letter\n\nWritten without a network.\n')
+  await fillPasteBox(page, '# Offline letter\n\nWritten without a network.\n')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.getByRole('heading', { name: 'Offline letter' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
 
   const saved = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download PDF' }).click()
-  expect((await saved).suggestedFilename()).toBe('Offline letter.pdf')
+  expect((await saved).suggestedFilename()).toBe(downloadName('Offline letter.pdf', browserName))
   const pdf = await readFile((await (await saved).path())!)
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(errors).toEqual([])
@@ -57,7 +60,7 @@ test('an update waits for the next visit and leaves the open tab alone', async (
   await page.goto('/')
   await installed(page)
   const before = await page.evaluate(async () => (await caches.keys()).filter(key => key.startsWith('wisch-')))
-  await page.getByLabel('Paste text').fill('# Unsaved\n\nStill here.\n')
+  await fillPasteBox(page, '# Unsaved\n\nStill here.\n')
   await page.evaluate(() => Object.assign(window, { openTab: true }))
 
   // Deploy a new version: same app, different cache version.

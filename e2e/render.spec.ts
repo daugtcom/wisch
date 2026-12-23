@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
-import { sourceEditor } from './editor'
+import { fillPasteBox, sourceEditor } from './editor'
 import { expect, test as base, type Page } from './test'
 
 /** Fails the test on page errors and on any request that leaves the app's origin. */
@@ -38,7 +38,7 @@ test('first preview reports progress across both compiler parts while editing st
   })
   try {
     await page.goto('/')
-    await page.getByLabel('Paste text').fill('# Loading')
+    await fillPasteBox(page, '# Loading')
     await page.getByRole('button', { name: 'Create document' }).click()
     await expect(page.getByRole('progressbar', { name: 'PDF engine loading' })).toHaveAttribute('value', '50', { timeout: 15000 })
     await expect(sourceEditor(page)).toBeEditable()
@@ -71,7 +71,7 @@ async function seedWorkspace(page: Page, files: Record<string, string | number[]
 
 async function pasteDocument(page: Page, source: string) {
   await page.goto('/')
-  await page.getByLabel('Paste text').fill(source)
+  await fillPasteBox(page, source)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page).toHaveURL(/\/edit\?/)
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
