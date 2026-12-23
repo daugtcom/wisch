@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isBlankDate } from '../core/date'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceIndex } from '../core/workspace'
 import { analyzeEditorSource, type AnalyzedDocument } from './preview-source'
@@ -19,9 +20,20 @@ export function useAnalysis(
   useEffect(() => {
     if (source === undefined) return
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const locale = typeof navigator === 'undefined' ? 'en' : navigator.language
     const run = () => analyzeEditorSource(provider, index, path, source, locale).then(
-      next => { if (!cancelled) setAnalyzed(next) },
+      next => {
+        if (cancelled) return
+        setAnalyzed(next)
+        // Refresh untouched drafts at local midnight, including across DST changes.
+        clearTimeout(timer)
+        if (isBlankDate(next.analysis.data.date)) {
+          const midnight = new Date()
+          midnight.setHours(24, 0, 0, 0)
+          timer = setTimeout(run, midnight.getTime() - Date.now())
+        }
+      },
       error => { if (!cancelled) console.warn('Wisch could not analyse the document.', error) },
     )
     void run()
@@ -32,6 +44,7 @@ export function useAnalysis(
     })
     return () => {
       cancelled = true
+      clearTimeout(timer)
       stop()
     }
   }, [provider, index, path, source])

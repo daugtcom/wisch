@@ -55,7 +55,7 @@ Wisch reserves these fields:
 | `layout` | Layout ID. |
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
-| `date` | ISO date. Never printed automatically and never invented. |
+| `date` | ISO calendar date (`YYYY-MM-DD`). Leave it absent, null or blank for today's local date. Mark as sent writes the chosen date here, fixing it for subsequent renders. |
 | `template` | Name of the template the document was copied from. Informational only. |
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
@@ -68,7 +68,7 @@ Use CommonMark plus the GFM extensions tables, strikethrough and autolinks, plus
 
 Documents and templates use Liquid for placeholders, loops, conditions and filters. Most documents only need `{{ field }}`.
 
-- Available data: the document's frontmatter fields, plus `profile.*` from the selected profile.
+- Available data: the document's frontmatter fields, `profile.*` from the selected profile and `currentDate`. Both `{{ date }}` and `{{ currentDate }}` use the document date or today. Use `{{ currentDate | date }}` for localized output. Layouts can read `doc.at("currentDate")`. An invalid explicit `date` blocks export even though `currentDate` falls back to today.
 - Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
 - Wisch filters: `money` (uses the `currency` field and the locale), `date` (uses the locale) and `number` (uses the locale).
 - A blank or unknown placeholder is highlighted in the preview, for example as `⟨counterparty.name⟩`, and blocks export.

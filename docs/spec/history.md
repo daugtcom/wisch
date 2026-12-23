@@ -31,7 +31,7 @@ On-disk layout: [History format](history-format.md).
 
 ## Mark as sent
 
-Adds a kept entry with the date and a note, for example "Sent to Stadt Wien". In a folder workspace, the user can choose to also save the PDF next to the document, for example `response.2026-12-19.pdf`.
+Mark as sent saves the chosen date in the document's `date` frontmatter field, replacing any previous date. This fixes the date instead of following the local calendar. Wisch records the saved source as a kept entry with the date and a note, for example "Sent to Stadt Wien". If the document cannot be saved, no sent entry is recorded. In a folder workspace, the user can also save a PDF rendered from that same source next to the document, for example `response.2026-12-19.pdf`.
 
 ## Compare
 

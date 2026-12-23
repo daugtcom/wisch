@@ -80,6 +80,9 @@ test.describe('desktop', () => {
     expect(localDate).toBe('2026-12-19')
     const source = await readWorkspaceFile(page, `.wisch/history/${folder}/${sent.file}`)
     expect(source).toContain('# Offer: website relaunch')
+    expect(source).toMatch(/^date: 2026-12-19$/m)
+    expect(await readWorkspaceFile(page, 'Example letter.md')).toBe(source)
+    expect(entries).not.toContainEqual(expect.objectContaining({ kind: 'agent-edit' }))
 
     // Saving the PDF is not offered; no PDF was written into history.
     const historyFiles = await page.evaluate(async () => {

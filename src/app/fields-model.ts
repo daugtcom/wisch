@@ -2,6 +2,7 @@
  * The form model behind the Fields pane. Pure: turns a layout declaration and
  * frontmatter data into field specs, grouped problems and picker options.
  */
+import { withDocumentDates } from '../core/date'
 import { computeFormulas } from '../core/formulas'
 import type { Diagnostic } from '../core/diagnostics'
 import type { LayoutField, LayoutFieldType } from '../core/layouts/fields'
@@ -164,7 +165,9 @@ export function deriveFormFields(
   for (const [key, value] of Object.entries(data)) {
     if (Object.prototype.hasOwnProperty.call(declared, key)) continue
     if ((PICKER_KEYS as readonly string[]).includes(key)) continue
-    specs.push(inferExtra(key, value))
+    const extra = inferExtra(key, value)
+    if (key === 'date') extra.type = 'date'
+    specs.push(extra)
   }
   return specs
 }
@@ -211,7 +214,7 @@ export function problemsByField(
   declared: Record<string, LayoutField>,
   data: Record<string, unknown>,
 ): Map<string, FieldProblem[]> {
-  const computed = computeFormulas(data).data
+  const computed = computeFormulas(withDocumentDates(data)).data
   const diagnostics: Diagnostic[] = validateAgainstLayout({ fields: declared, profile: {} }, computed, null)
   const problems = new Map<string, FieldProblem[]>()
   for (const diagnostic of diagnostics) {

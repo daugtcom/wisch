@@ -20,6 +20,7 @@ const INVOICE_LAYOUT = `// ---
 //   title: { type: string, required: true, label: Title }
 //   intro: { type: text, help: Shown below the heading. }
 //   count: { type: number }
+//   date: { type: date, required: true }
 //   due: { type: date, required: true }
 //   express: { type: boolean, default: false }
 //   recipient.name: { type: string, required: true, label: Name }
@@ -227,7 +228,10 @@ test('declared fields render every type, mark blank required fields and edit lis
   await expect(page.getByText('Shown below the heading.')).toBeVisible()
   await expect(page.getByLabel('Count')).toHaveAttribute('type', 'number')
   await expect(page.getByLabel('Count')).toHaveValue('2')
+  const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE').format(new Date()))
+  await expect(page.locator('input[data-field="date"]')).toHaveValue(today)
   await expect(page.getByLabel('Due')).toHaveAttribute('type', 'date')
+  await expect(page.getByLabel('Due')).toHaveValue('')
   await expect(page.getByLabel('Express')).toHaveAttribute('type', 'checkbox')
   await expect(page.getByLabel('Express')).toBeChecked()
 

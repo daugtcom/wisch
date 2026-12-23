@@ -13,7 +13,8 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/4)).
 
 Documents and templates use [Liquid](https://shopify.github.io/liquid/) for placeholders, loops, conditions and filters. Most documents only use `{{ field }}`.
 
-- Available data: the document's frontmatter fields, plus `profile.*` from the selected profile.
+- Available data: the document's frontmatter fields, `profile.*` from the selected profile and the computed `currentDate`.
+- `{{ date }}` and `{{ currentDate }}` use the explicit document date or, if missing, null or blank, today's local date (`YYYY-MM-DD`). Use `{{ currentDate | date }}` for localized output. An invalid explicit `date` still blocks export; `currentDate` falls back to today. Mark as sent fixes both values to the chosen date by writing `date` into frontmatter.
 - Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
 - Wisch filters: `money` (uses the `currency` field and the locale), `date` (locale) and `number` (locale).
 - A blank or unknown placeholder is highlighted in the preview, for example as ⟨counterparty.name⟩, and blocks export.

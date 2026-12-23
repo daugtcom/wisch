@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
+import { isBlankDate, localDateString } from '../core/date'
 import { parseDocument } from '../core/frontmatter'
 import {
   replaceFrontmatterText,
@@ -480,6 +481,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       />
     )
   } else if (spec.type === 'date') {
+    const date = field === 'date' && isBlankDate(value) ? localDateString() : shown
     control = (
       <input
         id={id}
@@ -487,7 +489,7 @@ function ScalarField({ spec, path, value, problems, onChange }: {
         data-field={field}
         type="date"
         autoComplete="off"
-        value={typeof shown === 'string' ? shown : ''}
+        value={typeof date === 'string' ? date : ''}
         aria-describedby={described}
         aria-invalid={invalid || undefined}
         aria-required={spec.required || undefined}

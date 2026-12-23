@@ -15,7 +15,7 @@ A flat YAML mapping. Wisch reserves these fields:
 | `layout` | Layout ID. See [Profiles, themes and layouts](profiles-themes-layouts.md). |
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
-| `date` | ISO date. Never printed automatically and never invented. |
+| `date` | ISO calendar date (`YYYY-MM-DD`). If missing, null or blank, drafts use today's local date without changing the file. Mark as sent writes the chosen date here, replacing any previous date. |
 | `template` | Name of the template the document was copied from. Informational only; see [Templates](templates.md). |
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.

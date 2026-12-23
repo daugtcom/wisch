@@ -1,3 +1,6 @@
+import { isCalendarDate as isSentDate, localDateString } from '../core/date'
+import { parseDocument } from '../core/frontmatter'
+import { setFieldValue } from '../core/frontmatter/edit'
 import { recordEntry, type HistoryEntry } from '../core/history'
 import {
   renderDocument,
@@ -7,23 +10,16 @@ import {
 import type { StorageError, StorageProvider, StorageResult } from '../core/storage'
 import type { WorkspaceIndex } from '../core/workspace'
 
-/** Today as `YYYY-MM-DD` in the user's local calendar. */
-export function localDateString(date: Date = new Date()): string {
-  const year = String(date.getFullYear()).padStart(4, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+export { isSentDate, localDateString }
 
-/** True only for a real calendar date written as `YYYY-MM-DD`. */
-export function isSentDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day)
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+/** Freeze the draft date without reserializing the rest of the frontmatter. */
+export function applySentDate(source: string, date: string): { ok: true; source: string } | { ok: false; message: string } {
+  if (!isSentDate(date)) return { ok: false, message: 'Choose a valid date.' }
+  const updated = setFieldValue(source, ['date'], date)
+  if (parseDocument(updated.source, '').data.date !== date) {
+    return { ok: false, message: 'Fix the document frontmatter before marking it as sent.' }
+  }
+  return { ok: true, source: updated.source }
 }
 
 /**
@@ -53,15 +49,8 @@ export function sentEntryFields(note: string, date: string, now: Date = new Date
   if (!isSentDate(date)) throw new Error('Choose a valid date.')
   const trimmed = note.trim()
   const [year, month, day] = date.split('-').map(Number)
-  const sentAt = new Date(
-    year,
-    month - 1,
-    day,
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
-    now.getMilliseconds(),
-  )
+  const sentAt = new Date(now)
+  sentAt.setFullYear(year, month - 1, day)
   return {
     name: trimmed || `Sent ${date}`,
     ...(trimmed ? { note: trimmed } : {}),

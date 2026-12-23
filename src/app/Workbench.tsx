@@ -31,7 +31,7 @@ import { forgetDocument, remember } from './recents'
 import { renderingWorkers } from './render'
 import { PaneGroup, PaneHandle, Panel, useFitPanel } from './resizable'
 import { useNamedHotkey } from './shortcuts'
-import { markSent, renderSentPdf } from './sent'
+import { applySentDate, markSent, renderSentPdf } from './sent'
 import { StatusBar } from './StatusBar'
 import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
 import { useAnalysis } from './useAnalysis'
@@ -394,6 +394,10 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   }
 
   const markAsSent = async ({ note, date, savePdf }: MarkSentDialogInput): Promise<MarkSentDialogOutcome> => {
+    if (text === undefined) return { ok: false, message: 'The document is not open.' }
+    const dated = applySentDate(text, date)
+    if (!dated.ok) return dated
+    if (dated.source !== text) edit(dated.source)
     const flushed = await flush()
     if (!flushed.ok) return flushed
     let pdf: Uint8Array | undefined

@@ -67,6 +67,8 @@ Dotted field names declare nested object fields: `recipient.name` makes `recipie
 
 ## Validation
 
+The reserved top-level `date` uses today's local date when missing, null or blank. This supplies the Fields input, satisfies a required `date` and sets `doc.at("date")` in Typst. `doc.at("currentDate")` is the explicit valid date or today. Other date fields such as `due`, nested dates and profile dates receive no automatic date.
+
 `validateAgainstLayout(declaration, data, profile)` checks document data and profile data (with `profile.*` paths) after formulas are computed:
 
 - A field is missing when it is absent, `null` or a blank string. A required missing field produces `missing-required-field` at its path. A field with a `default` is never reported as missing. A present value is still type-checked.

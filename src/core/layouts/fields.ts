@@ -19,7 +19,10 @@
  */
 import { parseDocument, isMap, isScalar, isSeq } from 'yaml';
 import { z } from 'zod';
+import { isCalendarDate as isValidIsoDate } from '../date';
 import type { Diagnostic, DiagnosticLocation } from '../diagnostics';
+
+export { isValidIsoDate };
 
 export const LAYOUT_FIELD_TYPES = [
   'string',
@@ -265,35 +268,6 @@ function isMissingValue(value: unknown): boolean {
     value === null ||
     (typeof value === 'string' && value.trim() === '')
   );
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-}
-
-/** Whether `value` is a valid ISO calendar date in `YYYY-MM-DD` form. */
-export function isValidIsoDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1) return false;
-  const daysInMonth = [
-    31,
-    isLeapYear(year) ? 29 : 28,
-    31,
-    30,
-    31,
-    30,
-    31,
-    31,
-    30,
-    31,
-    30,
-    31,
-  ];
-  return day <= daysInMonth[month - 1];
 }
 
 function expectedTypeDescription(field: LayoutField): string {

@@ -178,7 +178,7 @@ describe('problemsByField', () => {
       items: [{ description: 'Design', quantity: 'two' }],
     })
     expect(problems.get('title')?.map(problem => problem.code)).toEqual(['missing-required-field'])
-    expect(problems.get('date')?.map(problem => problem.code)).toEqual(['missing-required-field'])
+    expect(problems.has('date')).toBe(false)
     expect(problems.get('recipient.name')?.map(problem => problem.code)).toEqual([
       'missing-required-field',
     ])

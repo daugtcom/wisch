@@ -1,3 +1,4 @@
+import { isBlankDate, isCalendarDate } from '../date';
 import type { Diagnostic, Settings } from './types';
 
 function addDiag(diagnostics: Diagnostic[], code: string, message: string, filename: string) {
@@ -75,22 +76,13 @@ export function validateReservedFields(
 
   // date: ISO date YYYY-MM-DD
   const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-  if (data.date !== undefined) {
+  if (!isBlankDate(data.date)) {
     if (typeof data.date !== 'string' || !dateRegex.test(data.date)) {
       addDiag(diagnostics, 'invalid-date', `date "${data.date}" must be a valid ISO date (YYYY-MM-DD)`, filename);
+    } else if (!isCalendarDate(data.date)) {
+      addDiag(diagnostics, 'invalid-date', `date "${data.date}" is not a valid calendar date`, filename);
     } else {
-      const [y, m, d] = data.date.split('-').map((p) => parseInt(p, 10));
-      const isValid =
-        y >= 0 && m >= 1 && m <= 12 && d >= 1 && d <= 31
-          ? (new Date(Date.UTC(y, m - 1, d)) as Date).getUTCFullYear() === y
-            && (new Date(Date.UTC(y, m - 1, d)) as Date).getUTCMonth() === m - 1
-            && (new Date(Date.UTC(y, m - 1, d)) as Date).getUTCDate() === d
-          : false;
-      if (!isValid) {
-        addDiag(diagnostics, 'invalid-date', `date "${data.date}" is not a valid calendar date`, filename);
-      } else {
-        settings.date = data.date;
-      }
+      settings.date = data.date;
     }
   }
 

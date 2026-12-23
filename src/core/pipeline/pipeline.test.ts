@@ -36,6 +36,46 @@ const failingRender: RenderTypst = async () => { throw new Error('/main.typ:3:1:
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes)
 
 describe('render pipeline', () => {
+  it.each(['', 'date: null\n', 'date: "   "\n'])('uses today for a draft with %j without changing the source', async date => {
+    const source = `---\nlayout: dated\nlocale: en-GB\n${date}---\n{{ date }}; {{ currentDate }}; {{ date | date }}; {{ currentDate | date }}`
+    const provider = new MemoryWorkspace({
+      'draft.md': source,
+      'layouts/dated.typ': '// ---\n// fields:\n//   date: { type: date, required: true }\n// ---\n#include "body.typ"',
+    }).open()
+    const result = await renderDocument({
+      provider, path: 'draft.md', now: new Date(2028, 1, 29, 0, 15), mode: 'export', render: async () => FAKE_PDF,
+    })
+    if (!result.ok || !result.value.result.ok) throw new Error('Expected an exportable draft')
+    const { analysis } = result.value
+    expect(analysis.source).toBe(source)
+    expect(analysis.data).not.toHaveProperty('currentDate')
+    expect(analysis.markdown).toBe('2028-02-29; 2028-02-29; 29 February 2028; 29 February 2028')
+    expect(result.value.result.typst.main).toContain('"date": "2028-02-29"')
+    expect(result.value.result.typst.main).toContain('"currentDate": "2028-02-29"')
+  })
+
+  it('keeps an explicit letter date in the layout and placeholders on later days', async () => {
+    const source = '---\nlayout: letter\ndate: 2026-12-19\n---\n{{ date }}; {{ currentDate | date }}'
+    const result = await renderDocument({
+      provider: new MemoryWorkspace().open(), path: 'letter.md', source, browserLocale: 'en-GB',
+      now: new Date(2027, 0, 1), mode: 'preview', render: async () => FAKE_PDF,
+    })
+    if (!result.ok || !result.value.result.ok) throw new Error('Expected a letter preview')
+    expect(result.value.analysis.markdown).toBe('2026-12-19; 19 December 2026')
+    expect(result.value.result.typst.main).toContain('"date": "2026-12-19"')
+    expect(result.value.result.typst.main).toContain('"currentDate": "2026-12-19"')
+  })
+
+  it('keeps an invalid explicit date and reports it while currentDate falls back to today', async () => {
+    const result = await renderDocument({
+      provider: new MemoryWorkspace().open(), path: 'bad.md', source: '---\ndate: nope\n---\n{{ date }}; {{ currentDate }}',
+      now: new Date(2027, 0, 1), mode: 'export', render: async () => FAKE_PDF,
+    })
+    if (!result.ok) throw new Error('Expected analysis')
+    expect(result.value.analysis.markdown).toBe('nope; 2027-01-01')
+    expect(result.value.analysis.blocking).toContainEqual(expect.objectContaining({ code: 'invalid-date' }))
+  })
+
   it.each(['letter', 'proposal', 'agreement', 'invoice'])('renders the %s example without blocking diagnostics', async name => {
     const { provider, index, render, loadBuiltinFonts, projects } = await setup()
     const rendered = await renderDocument({ provider, index, path: `${name}.md`, render, loadBuiltinFonts, mode: 'export' })

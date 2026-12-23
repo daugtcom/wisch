@@ -15,6 +15,7 @@ describe('format guide', () => {
       ':::signatures',
       '::signature{',
       'money',
+      '{{ currentDate | date }}',
       'date',
       'number',
       '\\=',

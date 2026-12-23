@@ -194,13 +194,14 @@ export interface RenderDocumentInput extends RenderOptions {
   source?: string
   versionTag?: VersionTag | null
   browserLocale?: string
+  now?: Date
 }
 
 /** Analyses and renders one document of a workspace. */
 export async function renderDocument(input: RenderDocumentInput): Promise<AgentResult<RenderedDocument>> {
   const analysed = input.source === undefined
-    ? await analyzeDocument(input.provider, input.index, input.path, input.browserLocale)
-    : await analyzeSource(input.provider, input.index, input.path, input.source, input.versionTag ?? null, input.browserLocale)
+    ? await analyzeDocument(input.provider, input.index, input.path, input.browserLocale, input.now)
+    : await analyzeSource(input.provider, input.index, input.path, input.source, input.versionTag ?? null, input.browserLocale, input.now)
   if (!analysed.ok) return analysed
   const analysis = analysed.value
   const result = await renderAnalysis(analysis, input)

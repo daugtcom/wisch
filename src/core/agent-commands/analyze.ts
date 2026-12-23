@@ -1,4 +1,5 @@
 import { collectMediaReferences, resolveRenderAssets, type RenderAssets, type RenderThemeAssets } from '../assets'
+import { withDocumentDates } from '../date'
 import {
   canExport,
   collect,
@@ -236,6 +237,7 @@ export async function analyzeDocument(
   index: WorkspaceIndex | undefined,
   documentPath: string,
   browserLocale = 'en',
+  now?: Date,
 ): Promise<AgentResult<DocumentAnalysis>> {
   const pathResult = normalizeDocumentPath(documentPath)
   if (!pathResult.ok) return pathResult
@@ -243,7 +245,7 @@ export async function analyzeDocument(
 
   const read = await readText(provider, path)
   if (!read.ok) return { ok: false, error: storageError(read.error) }
-  return analyzeSource(provider, index, path, read.value.text, read.value.versionTag, browserLocale)
+  return analyzeSource(provider, index, path, read.value.text, read.value.versionTag, browserLocale, now)
 }
 
 /**
@@ -258,6 +260,7 @@ export async function analyzeSource(
   source: string,
   versionTag: VersionTag | null,
   browserLocale = 'en',
+  now?: Date,
 ): Promise<AgentResult<DocumentAnalysis>> {
   const pathResult = normalizeDocumentPath(documentPath)
   if (!pathResult.ok) return pathResult
@@ -412,7 +415,7 @@ export async function analyzeSource(
     }
   }
 
-  const formulaResult = computeFormulas(data)
+  const formulaResult = computeFormulas(withDocumentDates(data, now))
   const computed = formulaResult.data
   const formulaDiagnostics: Diagnostic[] = formulaResult.diagnostics.map(diagnostic => ({
     severity: diagnostic.severity,

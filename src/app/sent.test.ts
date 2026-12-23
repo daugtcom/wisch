@@ -6,6 +6,7 @@ import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../core/pipeline/examples'
 import { MemoryWorkspace } from '../core/storage/memory'
 import { createWorkspaceIndex } from '../core/workspace'
 import {
+  applySentDate,
   isSentDate,
   localDateString,
   markSent,
@@ -23,6 +24,16 @@ const SOURCE = '---\ntitle: Offer\n---\n# Offer\n\nHello there.\n'
 const text = (bytes: Uint8Array | undefined) => bytes === undefined ? '' : new TextDecoder().decode(bytes)
 
 describe('sent helpers', () => {
+  it('changes only the sent date, preserving comments, key order and body', () => {
+    const source = '---\ntitle: Offer\n# Agreed date\ndate: 2026-01-01 # keep\nclient: Alex\n---\n{{ currentDate }}'
+    expect(applySentDate(source, '2026-12-19')).toEqual({
+      ok: true, source: source.replace('2026-01-01', '2026-12-19'),
+    })
+    expect(applySentDate('# Offer', '2026-12-19')).toEqual({ ok: true, source: '---\ndate: 2026-12-19\n---\n# Offer' })
+    expect(applySentDate('---\ntitle: unclosed', '2026-12-19').ok).toBe(false)
+    expect(applySentDate(source, '2026-02-30').ok).toBe(false)
+  })
+
   it('builds the PDF name next to the document with collision suffixes', () => {
     expect(sentFileName('response.md', '2026-12-19')).toBe('response.2026-12-19.pdf')
     expect(sentFileName('bids/2026/response.md', '2026-12-19')).toBe('bids/2026/response.2026-12-19.pdf')
@@ -108,14 +119,16 @@ describe('saving the sent PDF next to the document', () => {
 
 describe('markSent', () => {
   it('records a kept sent entry and saves the PDF next to the document, not in history', async () => {
-    const workspace = new MemoryWorkspace({ [DOC]: SOURCE })
+    const dated = applySentDate(SOURCE, '2026-12-19')
+    if (!dated.ok) throw new Error(dated.message)
+    const workspace = new MemoryWorkspace({ [DOC]: dated.source })
     const provider = workspace.open()
     const pdf = new TextEncoder().encode('%PDF-1.7 sent')
 
     const result = await markSent({
       provider,
       path: DOC,
-      source: SOURCE,
+      source: dated.source,
       note: 'Sent to Stadt Wien',
       date: '2026-12-19',
       pdf,
@@ -141,7 +154,8 @@ describe('markSent', () => {
     expect(entries.value).toHaveLength(1)
     expect(entries.value[0]).toMatchObject({ id: result.entry.id, kind: 'sent' })
     const entrySource = await readEntry(provider, DOC, result.entry.id)
-    expect(entrySource).toEqual({ ok: true, value: SOURCE })
+    expect(entrySource).toEqual({ ok: true, value: dated.source })
+    expect(dated.source).toContain('date: 2026-12-19')
 
     const listed = await provider.list()
     const historyFiles = listed.ok
