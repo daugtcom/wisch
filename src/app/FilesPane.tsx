@@ -7,6 +7,7 @@ import { renameDocumentHistory } from '../core/history'
 import { moveDocument } from '../core/move'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile } from '../core/workspace'
+import { isFolderWorkspaceSupported, pickFolderWorkspace } from '../storage'
 import {
   CheckIcon,
   ChevronDown,
@@ -23,11 +24,12 @@ import {
 } from './icons'
 import { addStarterTemplates, createFromTemplate, describe, readTemplate } from './documents'
 import { templatesOf } from './TemplateMenu'
-import { forgetDocument, readRecents, remember } from './recents'
+import { forgetDocument } from './recents'
+import { useRecentFolders } from './useRecentFolders'
 import { DocumentActions, DocumentContextMenu, DocumentMenu } from './DocumentActions'
 import { FolderActions, FolderContextMenu, FolderMenu, useFolderActions } from './FolderActions'
 import { useT } from './preferences'
-import { BROWSER_WORKSPACE, canOpenFolders, pickFolder } from './workspaces'
+import { BROWSER_WORKSPACE } from './workspaces'
 
 const RESERVED_FOLDERS = new Set(['profiles', 'themes', 'layouts', 'templates'])
 const SHOW_SYSTEM_KEY = 'wisch:show-system-files'
@@ -489,15 +491,14 @@ function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChan
 }) {
   const t = useT()
   const navigate = useNavigate()
-  const folders = readRecents().filter(item => item.kind === 'folder')
+  const folders = [...useRecentFolders()]
   if (workspace !== BROWSER_WORKSPACE && !folders.some(item => item.workspace === workspace)) {
     folders.unshift({ kind: 'folder', workspace, workspaceName: name, openedAt: 0 })
   }
 
   async function openFolder() {
-    const picked = await pickFolder()
+    const picked = await pickFolderWorkspace()
     if (!picked) return
-    remember({ kind: 'folder', workspace: picked.id, workspaceName: picked.name, openedAt: 0 })
     await navigate({ to: '/edit', search: { ws: picked.id } })
   }
 
@@ -534,7 +535,7 @@ function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChan
             >
               {t('Settings…', 'Einstellungen…')}
             </Menu.Item>
-            {canOpenFolders() && (
+            {isFolderWorkspaceSupported() && (
               <Menu.Item className="menu-item" data-inset="" onClick={() => void openFolder()}>{t('Open local folder…', 'Lokalen Ordner öffnen…')}</Menu.Item>
             )}
             {workspace !== BROWSER_WORKSPACE && (

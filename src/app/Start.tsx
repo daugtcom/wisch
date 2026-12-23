@@ -1,15 +1,17 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { isFolderWorkspaceSupported, pickFolderWorkspace } from '../storage'
 import { Credit } from './Credit'
 import { addStarterTemplates, createDocument, createFromTemplate, ensureExample, readTemplate } from './documents'
 import { CreatedIcon, DocumentIcon, FileIcon, FolderIcon, LayoutIcon, ProfileIcon, SettingsIcon, ThemeIcon } from './icons'
 import { Preferences, usePreferences, useT, type Language } from './preferences'
-import { readRecents, remember, type Recent } from './recents'
+import { readRecents, RECENT_LIMIT, type Recent } from './recents'
+import { useRecentFolders } from './useRecentFolders'
 import { TemplateMenu, type TemplateChoice } from './TemplateMenu'
 import { useWorkspace } from './useWorkspace'
 import { useNamedHotkey } from './shortcuts'
 import { WischMark } from './WischMark'
-import { BROWSER_WORKSPACE, canOpenFolders, pickFolder } from './workspaces'
+import { BROWSER_WORKSPACE } from './workspaces'
 
 export function Start() {
   const t = useT()
@@ -19,7 +21,11 @@ export function Start() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const [recents] = useState(readRecents)
+  const [documents] = useState(readRecents)
+  const folders = useRecentFolders()
+  const combined = [...documents, ...folders]
+  combined.sort((a, b) => b.openedAt - a.openedAt)
+  const recents = combined.slice(0, RECENT_LIMIT)
   const pasteId = useId()
   const pasteRef = useRef<HTMLTextAreaElement>(null)
   const hintId = useId()
@@ -62,9 +68,8 @@ export function Start() {
     setBusy(false)
   })
   const folder = () => run(async () => {
-    const picked = await pickFolder()
+    const picked = await pickFolderWorkspace()
     if (!picked) return setBusy(false)
-    remember({ kind: 'folder', workspace: picked.id, workspaceName: picked.name, openedAt: Date.now() })
     await navigate({ to: '/edit', search: { ws: picked.id } })
   })
 
@@ -74,7 +79,7 @@ export function Start() {
   useNamedHotkey('Mod+K', t('Focus the paste box', 'Textfeld fokussieren'), t('Start', 'Beginnen'), () => pasteRef.current?.focus())
   useNamedHotkey('Mod+Alt+O', t('Open local folder', 'Lokalen Ordner öffnen'), t('Start', 'Beginnen'), () => {
     if (!busy) void folder()
-  }, { enabled: canOpenFolders() && !busy })
+  }, { enabled: isFolderWorkspaceSupported() && !busy })
 
   const lines = text ? text.split('\n').length : 0
 
@@ -148,7 +153,7 @@ export function Start() {
                   disabled={unavailable}
                 />
               </div>
-              {canOpenFolders() && (
+              {isFolderWorkspaceSupported() && (
                 <div className="start-action">
                   <FolderIcon />
                   <button className="button" type="button" onClick={folder} disabled={busy}>{t('Open local folder', 'Lokalen Ordner öffnen')}</button>

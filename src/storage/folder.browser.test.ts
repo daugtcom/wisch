@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openWorkspace } from '../app/workspaces'
 import { readText, writeText } from '../core/storage'
 import type { StorageEvent, StorageProvider, StorageResult } from '../core/storage'
 import { describeStorageProvider } from '../core/storage/contract'
@@ -77,6 +78,10 @@ async function watching(workspace: { provider: StorageProvider }) {
   const results: StorageResult<StorageEvent>[] = []
   const stop = unwrap(await workspace.provider.watch(result => results.push(result)))
   return { results, stop }
+}
+
+async function clearRecentFolders() {
+  for (const { id } of await listRecentFolders()) await forgetFolder(id)
 }
 
 const never = 60 * 60 * 1000
@@ -186,9 +191,8 @@ describe.runIf('queryPermission' in FileSystemHandle.prototype)('Folder workspac
   })
 
   describe('recent workspaces', () => {
-    beforeEach(async () => {
-      for (const { id } of await listRecentFolders()) await forgetFolder(id)
-    })
+    beforeEach(clearRecentFolders)
+    afterAll(clearRecentFolders)
 
     it('remembers picked folders, newest first, and keeps the id of a folder picked again', async () => {
       const [a, b] = [await folder(), await folder()]
@@ -206,6 +210,15 @@ describe.runIf('queryPermission' in FileSystemHandle.prototype)('Folder workspac
 
       await forgetFolder(first.id)
       expect((await listRecentFolders()).map(({ id }) => id)).toEqual([second.id])
+    })
+
+    it('assigns one workspace id to concurrent picks of the same folder', async () => {
+      const { handle } = await folder()
+      const [first, second] = await Promise.all([rememberFolder(handle), rememberFolder(handle)])
+      expect(second.id).toBe(first.id)
+      const recent = await listRecentFolders()
+      expect(recent.map(({ id }) => id)).toEqual([first.id])
+      expect(await recent[0].handle.isSameEntry(handle)).toBe(true)
     })
 
     it('forgets the least recently opened beyond ten folders', async () => {
@@ -227,6 +240,35 @@ describe.runIf('queryPermission' in FileSystemHandle.prototype)('Folder workspac
       expect(unwrap(await readText(workspace.provider, 'doc.md')).text).toBe('kept')
       expect(await reopenFolderWorkspace(crypto.randomUUID())).toBeNull()
       expect((await recentFolder(id))!.openedAt).toBeGreaterThan(0)
+    })
+
+    it('opens a remembered folder in the app until it is forgotten', async () => {
+      const { name, handle } = await folder()
+      const { id } = await rememberFolder(handle)
+      await outsideWriter(handle).write('doc.md', encode('kept'))
+
+      const opened = await openWorkspace(id)
+      expect(opened).toMatchObject({ status: 'ready', name })
+      if (opened.status !== 'ready') throw new Error('Expected a ready workspace')
+      expect(unwrap(await readText(opened.provider, 'doc.md')).text).toBe('kept')
+
+      await forgetFolder(id)
+      expect(await openWorkspace(id)).toEqual({ status: 'missing' })
+    })
+
+    it('lets the app reconnect a folder after access is withdrawn', async () => {
+      const { name, handle } = await folder()
+      const { id } = await rememberFolder(handle)
+      // IndexedDB returns a fresh handle, so intercept its permission check on the prototype.
+      vi.spyOn(FileSystemHandle.prototype, 'queryPermission').mockResolvedValue('prompt')
+      vi.spyOn(FileSystemHandle.prototype, 'requestPermission').mockResolvedValueOnce('denied').mockResolvedValueOnce('granted')
+      const opened = await openWorkspace(id)
+      expect(opened).toMatchObject({ status: 'needs-permission', name })
+      if (opened.status !== 'needs-permission') throw new Error('Expected a permission prompt')
+      const retry = await opened.grant()
+      expect(retry).toMatchObject({ status: 'needs-permission', name })
+      if (retry.status !== 'needs-permission') throw new Error('Expected another permission prompt')
+      expect(await retry.grant()).toMatchObject({ status: 'ready', name })
     })
 
     it('opens and remembers the picked folder, and nothing if the picker is cancelled', async () => {

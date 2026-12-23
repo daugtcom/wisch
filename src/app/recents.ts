@@ -4,33 +4,30 @@ export type Recent =
   | { kind: 'folder'; workspace: string; workspaceName: string; openedAt: number }
 
 const KEY = 'wisch:recents'
-const LIMIT = 12
+export const RECENT_LIMIT = 12
+type RecentDocument = Extract<Recent, { kind: 'document' }>
 
-export function readRecents(): Recent[] {
+/** Folder recents live with their handles in IndexedDB, including migrated folders. */
+export function readRecents(): RecentDocument[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed.filter(item => item?.kind === 'document') : []
   } catch {
     return []
   }
 }
 
-function sameItem(a: Recent, b: Recent) {
-  if (a.kind !== b.kind || a.workspace !== b.workspace) return false
-  return a.kind === 'folder' || (b.kind === 'document' && a.path === b.path)
-}
-
-export function remember(item: Recent) {
-  const rest = readRecents().filter(other => !sameItem(other, item))
-  localStorage.setItem(KEY, JSON.stringify([item, ...rest].slice(0, LIMIT)))
+export function remember(item: RecentDocument) {
+  const rest = readRecents().filter(other => other.workspace !== item.workspace || other.path !== item.path)
+  localStorage.setItem(KEY, JSON.stringify([item, ...rest].slice(0, RECENT_LIMIT)))
 }
 
 export function forgetDocument(workspace: string, path: string) {
-  const rest = readRecents().filter(item => !(item.kind === 'document' && item.workspace === workspace && item.path === path))
+  const rest = readRecents().filter(item => item.workspace !== workspace || item.path !== path)
   localStorage.setItem(KEY, JSON.stringify(rest))
 }
 
 /** The document a returning user lands in. */
 export function lastDocument() {
-  return readRecents().find(item => item.kind === 'document')
+  return readRecents().at(0)
 }
