@@ -154,14 +154,16 @@ pub struct Watch<'a, S> {
 impl<S: Storage> Watch<'_, S> {
     /// Call on each hint or timer tick. An error ends the subscription.
     pub async fn poll(&mut self) -> Result<Vec<Event>> {
-        if self.previous.is_none() {
-            return Ok(Vec::new());
-        }
-        let result = self.storage.list().await;
-        let Some(mut previous) = self.previous.take() else {
+        let Some(previous) = &mut self.previous else {
             return Ok(Vec::new());
         };
-        let current = snapshot(result?);
+        let current = match self.storage.list().await {
+            Ok(entries) => snapshot(entries),
+            Err(error) => {
+                self.previous = None;
+                return Err(error);
+            }
+        };
         let mut events = Vec::new();
         for (path, tag) in &current {
             match previous.remove(path) {
@@ -176,8 +178,8 @@ impl<S: Storage> Watch<'_, S> {
                 _ => (),
             }
         }
-        events.extend(previous.into_keys().map(|path| Event::Deleted { path }));
-        self.previous = Some(current);
+        let deleted = std::mem::replace(previous, current);
+        events.extend(deleted.into_keys().map(|path| Event::Deleted { path }));
         Ok(events)
     }
 }
