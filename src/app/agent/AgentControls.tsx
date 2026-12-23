@@ -1,17 +1,7 @@
 import { useState } from 'react'
+import { downloadPdf } from '../download'
 import { useT } from '../preferences'
 import type { AgentActivityEntry, PreparedExport, UndoResult } from './bridge'
-
-/** Makes the browser download a PDF the agent prepared. Must run from a user click. */
-function downloadPdf(pdf: Uint8Array, label: string) {
-  const url = URL.createObjectURL(new Blob([pdf.slice()], { type: 'application/pdf' }))
-  const link = Object.assign(document.createElement('a'), {
-    href: url,
-    download: `${label.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'}.pdf`,
-  })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 /** Shown when `prepare_export` has rendered a PDF for the open document. */
 export function PreparedPdfButton({ prepared, label }: { prepared: PreparedExport; label: string }) {
