@@ -775,7 +775,12 @@
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform 140ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-collapsible > summary::before {
+    transition: transform 140ms var(--ease-out);
+  }
 }
 
 .brand-collapsible[open] > summary::before {

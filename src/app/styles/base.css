@@ -222,8 +222,13 @@ a.wordmark:hover {
   box-shadow: var(--popup-shadow);
   font-size: var(--text-sm);
   transform-origin: var(--transform-origin);
-  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu {
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
 }
 
 .menu[data-starting-style],
@@ -336,8 +341,13 @@ a.wordmark:hover {
   background: var(--raised);
   box-shadow: var(--popup-shadow);
   transform: translate(-50%, -50%);
-  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog {
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  }
 }
 
 .dialog-narrow {
@@ -585,14 +595,5 @@ a.wordmark:hover {
 @media (max-width: 640px) {
   .conflict-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
   }
 }

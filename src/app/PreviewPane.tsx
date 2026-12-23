@@ -191,7 +191,7 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
               </button>
             )}
             {pipAvailable && (
-              <button type="button" title={pipLabel} aria-label={pipLabel} aria-pressed={pipWindow !== null} onClick={() => void togglePip()}>
+              <button type="button" title={pipLabel} aria-label={pipLabel} data-active={pipWindow !== null ? '' : undefined} onClick={() => void togglePip()}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="2" y="3" width="12" height="10" rx="1.5" />
                   <rect x="7" y="7.5" width="5" height="3.5" rx="0.75" fill="currentColor" stroke="none" />

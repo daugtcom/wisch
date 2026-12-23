@@ -1052,7 +1052,7 @@
   background: var(--hover);
 }
 
-.preview-tools button[aria-pressed='true'] {
+.preview-tools button[data-active] {
   background: var(--selected);
 }
 
@@ -1093,13 +1093,25 @@
   backdrop-filter: blur(10px);
   opacity: 0;
   transform: translate(-50%, 6px);
-  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip-preview .pip-bar {
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  }
 }
 
 .pip-preview:hover .pip-bar,
 .pip-preview:focus-within .pip-bar {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+@media (hover: none) {
+  .pip-preview .pip-bar {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .pip-preview .preview-tools button {
@@ -1174,8 +1186,10 @@
 }
 
 /* One authored moment: the first sheet settles onto the desk. */
-.pages[data-enter] .page {
-  animation: sheet-settle 360ms var(--ease-out) both;
+@media (prefers-reduced-motion: no-preference) {
+  .pages[data-enter] .page {
+    animation: sheet-settle 360ms var(--ease-out) both;
+  }
 }
 
 @keyframes sheet-settle {
@@ -1278,7 +1292,12 @@
   align-items: center;
   gap: 6px;
   font-weight: 650;
-  animation: status-in 180ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-count {
+    animation: status-in 180ms var(--ease-out) both;
+  }
 }
 
 @keyframes status-in {
@@ -1330,7 +1349,12 @@
   background: var(--sunken);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  animation: status-in 180ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-sent {
+    animation: status-in 180ms var(--ease-out) both;
+  }
 }
 
 /* Opens the History panel: a quiet status-bar utility with a clear text label. */
@@ -1372,8 +1396,13 @@
   background: var(--raised);
   box-shadow: var(--popup-shadow);
   transform-origin: var(--transform-origin);
-  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .problems-popover {
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
 }
 
 .problems-popover[data-starting-style],
@@ -1579,8 +1608,13 @@
   background: var(--raised);
   box-shadow: var(--popup-shadow);
   transform-origin: var(--transform-origin);
-  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-panel {
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
 }
 
 .agent-panel[data-starting-style],
@@ -1738,7 +1772,12 @@
   width: var(--active-tab-width);
   height: 2px;
   background: var(--ink);
-  transition: left 200ms var(--ease-out), width 200ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-indicator {
+    transition: left 200ms var(--ease-out), width 200ms var(--ease-out);
+  }
 }
 
 .tab-panel {
@@ -1792,8 +1831,13 @@
   padding-top: env(safe-area-inset-top);
   background: var(--pane);
   box-shadow: var(--popup-shadow);
-  transition: transform 220ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    transition: transform 220ms var(--ease-out);
+  }
 }
 
 .sheet[data-starting-style],
@@ -1814,8 +1858,13 @@
   border-left: 1px solid var(--line);
   background: var(--ground);
   box-shadow: var(--popup-shadow);
-  transition: transform 220ms var(--ease-out);
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .history-sheet {
+    transition: transform 220ms var(--ease-out);
+  }
 }
 
 .history-sheet[data-starting-style],

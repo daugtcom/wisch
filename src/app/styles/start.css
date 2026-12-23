@@ -486,7 +486,13 @@
 .start-how-link svg {
   flex: none;
   color: var(--muted);
-  transition: translate 200ms var(--ease-out), color 150ms var(--ease-out);
+  transition: color 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-how-link svg {
+    transition: translate 200ms var(--ease-out), color 150ms var(--ease-out);
+  }
 }
 
 .start-how-link:hover {
