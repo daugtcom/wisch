@@ -1,0 +1,19 @@
+[package]
+name = "filekit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+folder = ["dep:cap-std", "dep:cap-fs-ext"]
+
+[dependencies]
+cap-std = { version = "4", optional = true }
+cap-fs-ext = { version = "4", optional = true }
+
+[dev-dependencies]
+futures-lite = "2"
+tempfile = "3"
