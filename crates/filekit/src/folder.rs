@@ -4,6 +4,7 @@ use cap_std::fs::{Dir, Metadata, MetadataExt, OpenOptions};
 use std::fs::File as Handle;
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 const LOCK: &str = ".filekit.lock";
@@ -12,8 +13,9 @@ const TEMP: &str = ".filekit-tmp-";
 #[cfg(test)]
 mod tests;
 
+#[derive(Clone)]
 pub struct Folder {
-    root: Dir,
+    root: Arc<Dir>,
 }
 
 fn reserved(name: &str) -> bool {
@@ -84,7 +86,7 @@ fn file_meta(dir: &Dir, name: &str, path: &str) -> Result<Option<Metadata>> {
 impl Folder {
     pub fn open(root: impl AsRef<Path>) -> Result<Self> {
         Ok(Self {
-            root: Dir::open_ambient_dir(root, cap_std::ambient_authority())?,
+            root: Arc::new(Dir::open_ambient_dir(root, cap_std::ambient_authority())?),
         })
     }
 
@@ -369,7 +371,7 @@ impl Storage for Folder {
         }
         match dir.remove_dir(name) {
             Err(e) if e.kind() == ErrorKind::DirectoryNotEmpty => {
-                Err(Error::Conflict { path, actual: None })
+                Err(Error::DirectoryNotEmpty(input.into()))
             }
             result => Ok(result?),
         }

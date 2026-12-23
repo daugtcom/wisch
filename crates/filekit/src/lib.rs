@@ -19,6 +19,9 @@ pub type Tag = String;
 pub enum Error {
     InvalidPath(String),
     NotFound(String),
+    DirectoryNotEmpty(String),
+    PermissionDenied,
+    LockTimeout,
     Conflict { path: String, actual: Option<Tag> },
     PermissionLost,
     Io(io::Error),
@@ -27,7 +30,7 @@ pub enum Error {
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
         if error.kind() == io::ErrorKind::PermissionDenied {
-            Self::PermissionLost
+            Self::PermissionDenied
         } else {
             Self::Io(error)
         }
@@ -41,6 +44,9 @@ impl std::fmt::Display for Error {
             Self::NotFound(path) => write!(f, "file not found: {path}"),
             Self::Conflict { path, .. } => write!(f, "conflict at {path}"),
             Self::PermissionLost => f.write_str("storage permission lost"),
+            Self::PermissionDenied => f.write_str("permission denied for this entry"),
+            Self::DirectoryNotEmpty(path) => write!(f, "directory not empty: {path}"),
+            Self::LockTimeout => f.write_str("timed out waiting for another folder writer"),
             Self::Io(error) => error.fmt(f),
         }
     }
@@ -103,7 +109,50 @@ pub fn normalize(input: &str) -> Result<String> {
     if path.is_empty() || matches!(path.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z', b':', ..]) {
         return Err(invalid());
     }
+    if path.split('/').any(is_temporary) {
+        return Err(invalid());
+    }
+    #[cfg(windows)]
+    check_creation(input, &path)?;
     Ok(path)
+}
+
+const TEMP: &str = ".filekit-tmp-";
+
+fn is_temporary(name: &str) -> bool {
+    name.to_ascii_lowercase()
+        .strip_prefix(TEMP)
+        .is_some_and(|id| id.len() == 32 && id.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn check_creation(input: &str, path: &str) -> Result<()> {
+    for part in path.split('/') {
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches(' ')
+            .to_ascii_uppercase();
+        let device = matches!(
+            stem.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+        ) || ["COM", "LPT"].iter().any(|prefix| {
+            stem.strip_prefix(prefix).is_some_and(|n| {
+                matches!(
+                    n,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+        });
+        if device
+            || part.ends_with(['.', ' '])
+            || part.encode_utf16().count() > 255
+            || part.chars().any(|c| c < ' ' || "<>:\"|?*".contains(c))
+        {
+            return Err(Error::InvalidPath(input.into()));
+        }
+    }
+    Ok(())
 }
 
 /// Futures deliberately need not be Send: browser handles live on one thread.
@@ -117,12 +166,12 @@ pub trait Storage {
     async fn mkdir(&self, path: &str) -> Result<()>;
     async fn delete_directory(&self, path: &str) -> Result<()>;
 
-    async fn watch(&self) -> Result<Watch<'_, Self>>
+    async fn watch(&self) -> Result<Watch<Self>>
     where
-        Self: Sized,
+        Self: Clone,
     {
         Ok(Watch {
-            storage: self,
+            storage: self.clone(),
             previous: Some(snapshot(self.list().await?)),
         })
     }
@@ -146,12 +195,12 @@ fn snapshot(entries: Vec<Entry>) -> BTreeMap<String, Tag> {
 }
 
 /// Independent subscription. Drop to unsubscribe.
-pub struct Watch<'a, S> {
-    storage: &'a S,
+pub struct Watch<S> {
+    storage: S,
     previous: Option<BTreeMap<String, Tag>>,
 }
 
-impl<S: Storage> Watch<'_, S> {
+impl<S: Storage> Watch<S> {
     /// Call on each hint or timer tick. An error ends the subscription.
     pub async fn poll(&mut self) -> Result<Vec<Event>> {
         let Some(previous) = &mut self.previous else {
