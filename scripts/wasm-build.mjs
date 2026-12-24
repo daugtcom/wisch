@@ -1,0 +1,22 @@
+// Build the browser engine into target/wasm-pkg. Needs wasm-bindgen (same
+// version as in Cargo.lock) and wasm-opt from binaryen on PATH, or in
+// WASM_BINDGEN and WASM_OPT.
+import { execFileSync } from 'node:child_process'
+import { rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+export const wasmPackage = fileURLToPath(new URL('../target/wasm-pkg', import.meta.url))
+const run = (command, args) => execFileSync(command, args, { cwd: root, stdio: 'inherit' })
+
+export function buildWasm() {
+  run('cargo', ['build', '--locked', '-p', 'wisch-core', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm'])
+  rmSync(wasmPackage, { recursive: true, force: true })
+  run(process.env.WASM_BINDGEN ?? 'wasm-bindgen', ['--target', 'web', '--out-dir', wasmPackage,
+    'target/wasm32-unknown-unknown/wasm/wisch_core.wasm'])
+  // Only strip names: -Oz makes the file smaller but compress worse.
+  const binary = `${wasmPackage}/wisch_core_bg.wasm`
+  run(process.env.WASM_OPT ?? 'wasm-opt', ['-O0', '--strip-debug', '--strip-producers', '--enable-bulk-memory',
+    '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-multivalue', '--enable-reference-types',
+    '--enable-mutable-globals', binary, '-o', binary])
+}
