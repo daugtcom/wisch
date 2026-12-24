@@ -203,8 +203,9 @@ fn parse_settings(object: &Map<String, Value>) -> (WorkspaceSettings, Option<&'s
     let mut settings = WorkspaceSettings::default();
     let mut problem = None;
     let non_empty = |key: &str| {
-        object[key]
-            .as_str()
+        object
+            .get(key)
+            .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
     };
