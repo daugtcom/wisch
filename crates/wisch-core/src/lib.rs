@@ -13,6 +13,8 @@ pub mod placeholders;
 pub mod render;
 pub mod settings;
 pub mod theme;
+#[cfg(target_arch = "wasm32")]
+mod wasm;
 pub mod workspace;
 
 fn text(v: &Value) -> &str {

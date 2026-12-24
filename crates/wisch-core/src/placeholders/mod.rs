@@ -242,10 +242,3 @@ fn explain(source: &str, error: &Error) -> String {
         detail.to_owned()
     }
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn check_template(source: &str, context: &str) -> Result<String, String> {
-    let context = serde_json::from_str(context).map_err(|e| e.to_string())?;
-    Ok(fill(source, &context).to_string())
-}

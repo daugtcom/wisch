@@ -155,30 +155,3 @@ impl Compiler {
         })
     }
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn compile(
-    main: String,
-    body: String,
-    fonts: Vec<wasm_bindgen::JsValue>,
-    day: &str,
-) -> Result<Vec<u8>, String> {
-    let files = BUNDLED
-        .into_iter()
-        .zip(fonts)
-        .map(|(name, data)| (name.to_owned(), js_sys::Uint8Array::new(&data).to_vec()))
-        .collect();
-    let compiler = Compiler::new(&files).map_err(|e| e.to_string())?;
-    compiler
-        .compile(
-            &Project {
-                main,
-                body,
-                ..Default::default()
-            },
-            day,
-        )
-        .map(|p| p.bytes)
-        .map_err(|e| e.to_string())
-}
