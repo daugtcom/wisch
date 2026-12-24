@@ -524,3 +524,30 @@ describe('computeFormulas', () => {
     });
   });
 });
+
+describe('formulas inside list items', () => {
+  it('use the fields of their own item before those of the document', () => {
+    const { data, diagnostics } = computeFormulas({
+      price: 100,
+      tax: 20,
+      items: [
+        { price: 2, quantity: 3, net: '=price * quantity', gross: '=net * (100 + tax) / 100' },
+        { price: 5, quantity: 1, net: '=price * quantity', gross: '=net * (100 + tax) / 100' },
+      ],
+      total: '=sum(items, gross)',
+    })
+    expect(diagnostics).toEqual([])
+    expect(data.items).toMatchObject([{ net: 6, gross: 7.2 }, { net: 5, gross: 6 }])
+    expect(data.total).toBe(13.2)
+  })
+
+  it('still use a document field the item does not have', () => {
+    const { data } = computeFormulas({ rate: 90, items: [{ hours: 2, amount: '=hours * rate' }] })
+    expect(data.items).toEqual([{ hours: 2, amount: 180 }])
+  })
+
+  it('report a cycle within one item', () => {
+    const { diagnostics } = computeFormulas({ items: [{ a: '=b', b: '=a' }] })
+    expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual(['formula-cycle', 'formula-cycle'])
+  })
+})
