@@ -71,3 +71,15 @@ fn lines_of_paths() {
     assert_eq!(frontmatter::line_of(yaml, &[json!("list"), json!(1)]), 8);
     assert_eq!(frontmatter::line_of(yaml, &[]), 1);
 }
+
+#[test]
+fn byte_order_mark() -> Result<(), frontmatter::Error> {
+    let source = "\u{feff}---\ntitle: A\n---\nBody";
+    assert_eq!(frontmatter::read(source)?, json!({"title": "A"}));
+    let edited = set(source, &[json!("title")], Some(&json!("B")))?;
+    assert_eq!(edited, "\u{feff}---\ntitle: B\n---\nBody");
+    // A new frontmatter block goes after the mark, not before it.
+    let plain = set("\u{feff}Body", &[json!("title")], Some(&json!("B")))?;
+    assert_eq!(plain, "\u{feff}---\ntitle: B\n---\nBody");
+    Ok(())
+}

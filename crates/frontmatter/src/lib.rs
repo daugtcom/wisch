@@ -26,10 +26,14 @@ pub struct Region {
     pub body_line: usize,
 }
 
+/// A byte order mark that some editors put at the start of a file. It is
+/// kept where it is and never counts as part of the text.
+const BOM: char = '\u{feff}';
+
 pub fn region(source: &str) -> Result<Option<Region>, Error> {
     let mut lines = source.split_inclusive('\n');
     let first = lines.next().unwrap_or_default();
-    if first.trim() != "---" {
+    if first.trim_start_matches(BOM).trim() != "---" {
         return Ok(None);
     }
     let mut end = first.len();
@@ -169,7 +173,13 @@ pub fn replace(source: &str, yaml: &str) -> Result<String, Error> {
             &source[r.end..]
         )),
         None if text.is_empty() => Ok(source.to_owned()),
-        None => Ok(format!("---{nl}{text}---{nl}{source}")),
+        None => {
+            let (mark, rest) = match source.strip_prefix(BOM) {
+                Some(rest) => ("\u{feff}", rest),
+                None => ("", source),
+            };
+            Ok(format!("{mark}---{nl}{text}---{nl}{rest}"))
+        }
     }
 }
 

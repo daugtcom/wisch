@@ -112,7 +112,7 @@ fn heading(body: &str) -> Option<&str> {
 pub fn parse(source: &str, file: &str) -> Value {
     let mut problems = Vec::new();
     let mut data = json!({});
-    let mut body = source;
+    let mut body = source.strip_prefix('\u{feff}').unwrap_or(source);
     let mut start = 1;
     match region(source) {
         Ok(Some(r)) => {
