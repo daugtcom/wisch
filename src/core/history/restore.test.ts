@@ -189,3 +189,27 @@ describe('restoring without frontmatter', () => {
     expect(result.value.source).toBe('---\nHello world\n')
   })
 })
+
+async function tag(workspace: MemoryWorkspace): Promise<string> {
+  const result = await workspace.open().read(DOC)
+  if (!result.ok) throw new Error('read failed')
+  return result.value.versionTag
+}
+
+describe('stale restore errors', () => {
+  it('report the current version tag of the file', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, '---\ntitle: T\n---\n\nHello world\n')
+    const actual = await tag(workspace)
+    const options = { currentVersionTag: 'old-version' }
+    const results = [
+      await restoreEntry(workspace.open(), DOC, entry.id, options),
+      await restoreField(workspace.open(), DOC, entry.id, 'title', options),
+      await restoreTextChanges(workspace.open(), DOC, entry.id, [], options),
+    ]
+    for (const result of results) {
+      expect(result.ok).toBe(false)
+      expect(result.error).toMatchObject({ code: 'stale', path: DOC, currentVersionTag: actual })
+    }
+  })
+})

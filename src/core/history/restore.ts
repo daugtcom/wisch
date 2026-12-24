@@ -51,7 +51,7 @@ export async function restoreEntry(
   const writeRes = await writeText(provider, docPath, source, expectedVersionTag)
   if (!writeRes.ok) {
     const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: expectedVersionTag } }
+    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: err.actualVersionTag } }
     return { ok: false, error: err }
   }
 
@@ -257,7 +257,7 @@ export async function restoreField(
   const writeRes = await writeText(provider, documentPath, newSource, currentVersionTag ?? curVersionTag)
   if (!writeRes.ok) {
     const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag } }
+    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: err.actualVersionTag } }
     return { ok: false, error: err }
   }
 
@@ -321,7 +321,7 @@ export async function restoreTextChanges(
   const writeRes = await writeText(provider, documentPath, newSource, currentVersionTag ?? curVersionTag)
   if (!writeRes.ok) {
     const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag } }
+    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: err.actualVersionTag } }
     return { ok: false, error: err }
   }
 
