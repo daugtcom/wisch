@@ -2,7 +2,7 @@
 // Wisch service worker. `build/vite-plugin-service-worker.ts` prepends
 // `self.wischServiceWorker = { version, precache }` and writes this file to `/sw.js`.
 
-const { version, precache } = self.wischServiceWorker
+const { version, precache, onUse } = self.wischServiceWorker
 const CACHE = `wisch-${version}`
 const SHELL = '/_shell.html'
 
@@ -56,12 +56,19 @@ async function cacheOnUse(key, request) {
   const cached = await cache.match(key)
   if (cached) return cached
   const response = await fetch(request)
-  if (response.ok) await cache.put(key, response.clone())
+  // A full disk must not break a download that succeeded.
+  if (response.ok) await cache.put(key, response.clone()).catch(() => {})
   return response
 }
 
 async function fill() {
   const cache = await caches.open(CACHE)
+  // Take over what an older version cached on use and this one still serves,
+  // before activation deletes the old cache.
+  for (const path of onUse) {
+    const used = await caches.match(path)
+    if (used) await cache.put(path, used)
+  }
   await Promise.all(
     precache.map(async path => {
       // Hashed assets from an older version are reused instead of downloaded again.

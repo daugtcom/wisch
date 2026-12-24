@@ -178,3 +178,35 @@ test('Mark as sent saves the previewed bytes, with an image from a dot folder', 
   })
   expect(Buffer.from(sent).equals(downloaded)).toBe(true)
 })
+
+test('the engine still renders offline after the app was updated', async ({ context, page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
+  await page.reload()
+  await fillPasteBox(page, '# Kept\n\nAcross an update.\n')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
+  // The engine was used under the first version's worker, so its cache holds it.
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
+
+  // Deploy a new version with the same engine; it takes over once the tab closes.
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.register('/sw.js?next')
+    const worker = registration.installing ?? registration.waiting
+    if (worker?.state === 'installing') {
+      await new Promise(resolve => worker.addEventListener('statechange', resolve, { once: true }))
+    }
+  })
+  const url = page.url()
+  await page.close()
+  const next = await context.newPage()
+  await next.goto(url)
+  await expect.poll(() => next.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js\?next$/)
+
+  await context.setOffline(true)
+  await next.reload()
+  await expect(next.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => rustRenders(next)).toBeGreaterThan(0)
+})
