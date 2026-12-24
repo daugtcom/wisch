@@ -3,6 +3,7 @@
 mod fields;
 mod guide;
 mod init;
+mod mcp;
 mod render;
 mod validate;
 
@@ -62,6 +63,7 @@ pub fn run(cli: Cli, context: &Context) -> Result<ExitCode> {
         Some(Command::Render(args)) => render::run(context, &args),
         Some(Command::Fields { layout }) => fields::run(context, &layout),
         Some(Command::Guide) => guide::run(context),
+        Some(Command::Mcp { read_only }) => mcp::run(context, read_only),
     }
 }
 

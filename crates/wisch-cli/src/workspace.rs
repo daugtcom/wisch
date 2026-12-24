@@ -110,6 +110,7 @@ fn slash_path(path: &Path) -> String {
 ///
 /// `SOURCE_DATE_EPOCH` (seconds since 1970, UTC) fixes the time instead,
 /// the usual way to get the same output on every run.
+#[derive(Clone)]
 pub struct SystemClock {
     fixed: Option<i64>,
     today: String,

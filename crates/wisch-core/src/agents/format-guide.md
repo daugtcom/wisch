@@ -2,6 +2,8 @@
 
 This guide teaches an agent to write Wisch documents, templates, profiles, themes and layouts. Write only the file contents; Wisch handles saving, history and rendering.
 
+With tools, finish by validating the document and opening it for review when available.
+
 ## What Wisch is
 
 Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace. A workspace is a folder of plain files that holds documents, templates, profiles, themes, layouts and their assets, whether it lives in the browser or on disk.

@@ -41,7 +41,12 @@ pub enum Command {
     },
     /// Print the format guide for writing documents and templates.
     Guide,
-    // `wisch mcp` (issue 75) will be added here.
+    /// Serve this folder to an MCP client over standard input and output.
+    Mcp {
+        /// Offer only tools that leave documents and history untouched.
+        #[arg(long)]
+        read_only: bool,
+    },
 }
 
 #[derive(Args, Debug, Default)]

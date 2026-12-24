@@ -1,7 +1,6 @@
 //! The web app's fonts are part of the program, so rendering works offline
 //! and gives the same PDF. Parsing them and building the Typst compiler
-//! takes time, so only `render` does it, and only after the document passed
-//! its checks.
+//! takes time, so defer it until a command needs to render.
 use crate::failure::{Failure, Result};
 use std::collections::BTreeMap;
 use wisch_core::render::{BUNDLED, Compiler};

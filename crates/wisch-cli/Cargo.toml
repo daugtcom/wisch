@@ -13,7 +13,9 @@ name = "wisch"
 path = "src/main.rs"
 
 [dependencies]
-wisch-core = { path = "../wisch-core" }
+wisch-core = { path = "../wisch-core", features = ["pages"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
+tokio = { version = "1", features = ["rt", "time"] }
 filekit = { path = "../filekit", features = ["folder"] }
 frontmatter = { path = "../frontmatter" }
 numbers = { path = "../numbers" }
