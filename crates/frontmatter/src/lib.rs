@@ -67,7 +67,7 @@ pub fn mapping(yaml: &str) -> Result<Value, Error> {
                 && let Ok(doc) = yaml.parse::<Document>()
                 && let Some(map) = doc.as_mapping()
             {
-                exact_numbers(&mut data, YamlNode::Mapping(map));
+                exact_numbers(&mut data, YamlNode::Mapping(map), &anchors(yaml));
             }
             Ok(data)
         }
@@ -88,10 +88,41 @@ fn has_decimal(v: &Value) -> bool {
 // should not supply the digits of a decimal such as 19.99. Read the digits
 // from the source instead. Where the source node cannot be found (aliases,
 // unusual keys), the decoded value stays.
-fn exact_numbers(v: &mut Value, node: YamlNode) {
+/// Each anchor's written value, as in `price: &p 1.10`, so an alias
+/// (`total: *p`) keeps the same digits.
+fn anchors(yaml: &str) -> std::collections::HashMap<String, String> {
+    let mut found = std::collections::HashMap::new();
+    for (at, _) in yaml.match_indices('&') {
+        let before = yaml[..at].chars().next_back();
+        if before.is_some_and(|c| !c.is_whitespace() && !"[,{:-".contains(c)) {
+            continue;
+        }
+        let rest = &yaml[at + 1..];
+        let ends = |c: char| c.is_whitespace() || ",[]{}".contains(c);
+        let name_end = rest.find(ends).unwrap_or(rest.len());
+        let value = rest[name_end..].trim_start_matches([' ', '\t']);
+        let value_end = value
+            .find(|c: char| ends(c) || c == '#')
+            .unwrap_or(value.len());
+        if name_end > 0 && value_end > 0 {
+            found.insert(rest[..name_end].to_owned(), value[..value_end].to_owned());
+        }
+    }
+    found
+}
+
+fn exact_numbers(
+    v: &mut Value,
+    node: YamlNode,
+    anchors: &std::collections::HashMap<String, String>,
+) {
     match v {
         Value::Number(n) => {
-            if let Some(exact) = node.as_scalar().and_then(|s| decimal(&s.value())) {
+            let written = match node.as_alias() {
+                Some(alias) => anchors.get(alias.name().as_str()).cloned(),
+                None => node.as_scalar().map(|s| s.value()),
+            };
+            if let Some(exact) = written.as_deref().and_then(decimal) {
                 *v = Value::Number(exact);
             } else if let Some(whole) = whole_number(n) {
                 // `1e3` is 1000, not 1000.0.
@@ -104,7 +135,7 @@ fn exact_numbers(v: &mut Value, node: YamlNode) {
                 if has_decimal(x)
                     && let Some(child) = map.get(k.as_str())
                 {
-                    exact_numbers(x, child)
+                    exact_numbers(x, child, anchors)
                 }
             }
         }
@@ -116,7 +147,7 @@ fn exact_numbers(v: &mut Value, node: YamlNode) {
                 if has_decimal(x)
                     && let Some(child) = seq.get(i)
                 {
-                    exact_numbers(x, child)
+                    exact_numbers(x, child, anchors)
                 }
             }
         }

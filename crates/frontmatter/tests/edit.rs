@@ -126,3 +126,13 @@ fn spans_of_top_level_fields() {
     );
     assert_eq!(span("no frontmatter\ntemplate: x\n"), None);
 }
+
+#[test]
+fn aliases_keep_the_written_digits() -> Result<(), frontmatter::Error> {
+    let data = frontmatter::mapping("a: &v 1.10\nb: *v\nc: [&w 2.50, *w]\nnote: R&D 1.5\n")?;
+    assert_eq!(data["a"].to_string(), "1.10");
+    assert_eq!(data["b"].to_string(), "1.10");
+    assert_eq!(data["c"].to_string(), "[2.50,2.50]");
+    assert_eq!(data["note"], "R&D 1.5");
+    Ok(())
+}
