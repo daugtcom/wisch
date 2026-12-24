@@ -204,6 +204,12 @@ fn prepare(data: &mut Value, path: &str, cells: &mut Vec<String>) {
         _ => {}
     }
 }
+/// The objects and lists around the field at `path`, outermost first. A
+/// formula looks for names in its own item first, then outward.
+fn containers(path: &str) -> Vec<String> {
+    let ends = path.match_indices('/').map(|(i, _)| i).filter(|i| *i > 0);
+    ends.map(|end| path[..end].to_owned()).collect()
+}
 fn dotted(path: &str) -> String {
     path.trim_start_matches('/')
         .replace('/', ".")
@@ -250,7 +256,7 @@ impl Evaluation {
         }
         let tree = Parser::parse(source)?;
         self.stack.push(path.into());
-        let result = self.eval(&tree, &mut Vec::new(), 0);
+        let result = self.eval(&tree, &mut containers(path), 0);
         self.stack.pop();
         let value = result?;
         self.memo.insert(path.into(), value.clone());
