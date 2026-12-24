@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { readText } from '../storage/provider'
-import { listEntries, recordEntry } from './index'
+import { listEntries, readEntry, recordEntry } from './index'
 import { compareEntries } from './compare'
 import { restoreEntry, restoreField, restoreTextChanges } from './restore'
 
@@ -187,6 +187,71 @@ describe('restoring without frontmatter', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.value.source).toBe('---\nHello world\n')
+  })
+})
+
+describe('restoring keeps text that was never recorded', () => {
+  const ORIGINAL = '---\ntitle: Old\n---\n\nFirst draft\n'
+  const TYPED = '---\ntitle: New\n---\n\nHours of unsaved typing\n'
+
+  async function setup() {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, ORIGINAL)
+    await workspace.open().write(DOC, new TextEncoder().encode(TYPED))
+    return { workspace, entry }
+  }
+
+  async function recordedSources(workspace: MemoryWorkspace): Promise<string[]> {
+    const list = await listEntries(workspace.open(), DOC)
+    if (!list.ok) throw new Error('listEntries failed')
+    const sources: string[] = []
+    for (const entry of list.value) {
+      const read = await readEntry(workspace.open(), DOC, entry.id)
+      if (read.ok) sources.push(read.value)
+    }
+    return sources
+  }
+
+  it('records the current text before restoring the whole document', async () => {
+    const { workspace, entry } = await setup()
+    const result = await restoreEntry(workspace.open(), DOC, entry.id, {})
+    expect(result.ok).toBe(true)
+    expect(await recordedSources(workspace)).toContain(TYPED)
+  })
+
+  it('records the current text before restoring a field', async () => {
+    const { workspace, entry } = await setup()
+    const result = await restoreField(workspace.open(), DOC, entry.id, 'title', {})
+    expect(result.ok).toBe(true)
+    expect(await recordedSources(workspace)).toContain(TYPED)
+  })
+
+  it('records the current text before restoring text changes', async () => {
+    const { workspace, entry } = await setup()
+    const diff = await compareEntries(workspace.open(), DOC, entry.id, 'current', TYPED)
+    const all = diff.text.map((_, index) => index)
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, all, {})
+    expect(result.ok).toBe(true)
+    expect(await recordedSources(workspace)).toContain(TYPED)
+  })
+
+  it('adds no extra entry when the current text is already the latest entry', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, ORIGINAL)
+    await restoreEntry(workspace.open(), DOC, entry.id, {})
+    const list = await listEntries(workspace.open(), DOC)
+    if (!list.ok) throw new Error('listEntries failed')
+    expect(list.value.map(e => e.kind)).toEqual(['named', 'created'])
+  })
+
+  it('records nothing and writes nothing when the version tag is stale', async () => {
+    const { workspace, entry } = await setup()
+    const result = await restoreEntry(workspace.open(), DOC, entry.id, { currentVersionTag: 'old-version' })
+    expect(result.ok).toBe(false)
+    expect(await current(workspace)).toBe(TYPED)
+    const list = await listEntries(workspace.open(), DOC)
+    if (!list.ok) throw new Error('listEntries failed')
+    expect(list.value).toHaveLength(1)
   })
 })
 
