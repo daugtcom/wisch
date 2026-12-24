@@ -35,6 +35,7 @@ const COMMANDS: [(&str, &str); 5] = [
 ];
 
 const TAGLINE: &str = "Plain text. Proper paperwork.";
+const CREDIT: &str = "Provided by daugt";
 
 pub fn home(decorated: bool) -> String {
     let version = env!("CARGO_PKG_VERSION");
@@ -54,12 +55,13 @@ pub fn home(decorated: bool) -> String {
             let beside = match i {
                 4 => format!("{} {}", bold("Wisch"), dim(version)),
                 5 => dim(TAGLINE),
+                6 => dim(CREDIT),
                 _ => String::new(),
             };
             out.push_str(&format!("{mark}{beside}\n"));
         }
     } else {
-        out.push_str(&format!("Wisch {version}\n{TAGLINE}\n"));
+        out.push_str(&format!("Wisch {version}\n{TAGLINE}\n{CREDIT}\n"));
     }
     out.push('\n');
     let width = COMMANDS.iter().map(|(c, _)| c.len()).max().unwrap_or(0) + 3;
