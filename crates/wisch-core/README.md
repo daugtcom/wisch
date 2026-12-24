@@ -1,9 +1,12 @@
 # wisch-core
 
-The Rust core of Wisch: read a document, check it and create its PDF. It has
-no file system, network, clock or environment access, so the same code serves
-the command line tool, the MCP server and, through WebAssembly, the web app.
-Workspace files and today's date are passed in by the caller.
+The Rust core of Wisch: read a document, check it and create its PDF, and
+work with a whole workspace: its files, history, templates, ZIP transfer and
+the agent tools. It has no file system, network, clock or environment access
+of its own, so the same code serves the command line tool, the MCP server
+and, through WebAssembly, the web app. Files come through the filekit
+`Storage` trait (a folder, memory, later browser storage) and the time
+through the caller.
 
 The TypeScript core in `src/core` is the reference. Modules mirror it:
 
@@ -18,10 +21,19 @@ The TypeScript core in `src/core` is the reference. Modules mirror it:
 | `theme/` | `theme/` |
 | `layouts/` | `layouts/` (the `.typ` files are shared) |
 | `assets.rs` | `assets/resolve.ts` |
-| `workspace.rs` | `classifyFile` and name suggestions in `workspace/index.ts` |
+| `workspace/` | `workspace/index.ts`: `classifyFile`, suggestions, the live index |
 | `pipeline.rs` | `analyzeSource` in `agent-commands/analyze.ts`, `pipeline/index.ts` |
 | `render.rs` | the Typst worker (Typst 0.14.2, in memory) |
 | `wasm.rs` | the browser interface: `new Engine(fonts)`, `check`, `render` |
+| `storage.rs` | `readText` and `writeText` in `storage/provider.ts`, over filekit |
+| `history/` | `history/` (with a port of jsdiff's `diffWordsWithSpace`) |
+| `sync/` | `sync/`: outside changes, conflicts, recovery drafts |
+| `move_files/` | `move/` (`move` is a Rust keyword) |
+| `templates.rs` | `templates/` |
+| `workspace_zip/` | `workspace-zip/` (its own small ZIP reader and writer) |
+| `agents/` | `agents/`, with a format guide for MiniJinja |
+| `agent_commands/` | `agent-commands/` |
+| `collation.rs` | `localeCompare`, used for sorting |
 
 The shared crates `frontmatter` (YAML edits that keep comments and layout) and
 `numbers` (exact decimals, number, money and date formats) contain no Wisch
@@ -32,6 +44,7 @@ rules.
 ```sh
 cargo test --workspace --all-features   # includes the reference replay
 node scripts/compare-pdfs.mjs           # PDF text of the samples, after the tests
+npx vitest run --config scripts/interop.config.mjs   # history across cores, after the tests
 node scripts/wasm-size.mjs              # browser download size
 ```
 
@@ -40,9 +53,18 @@ the reference functions made by the TypeScript tests into
 `fixtures/core/calls.jsonl`, and renders the sample documents (the spec
 examples and the longer ones in `scripts/samples/`) into
 `fixtures/core/samples.json`. `tests/reference.rs` replays every call; the
-`frontmatter` crate replays the YAML edit calls. `tests/pdf.rs` runs the
-samples through the whole pipeline, compares `main.typ`, `body.typ`, settings
-and problems, and writes the PDFs that `compare-pdfs.mjs` checks.
+`frontmatter` crate replays the YAML edit calls, and
+`tests/reference_workspace.rs` the calls of the workspace, history, move,
+template and agent parts (pure functions; the ones that use storage are
+covered by the ported tests). `tests/pdf.rs` runs the samples through the
+whole pipeline, compares `main.typ`, `body.typ`, settings and problems, and
+writes the PDFs that `compare-pdfs.mjs` checks. The same run records the
+agent tool schemas into `fixtures/core/agent-schemas.json`.
+
+`scripts/interop.test.mjs` lets the TypeScript core write a real folder with
+history and a ZIP into `fixtures/core/interop/`; `tests/interop.rs` reads
+them with filekit's `Folder`, goes on writing, and writes its own into
+`target/interop/`, which the second TypeScript test reads and extends.
 
 ## Templates
 
@@ -86,6 +108,73 @@ Decimal values typed in frontmatter keep the digits as written: `0.10` prints
 `0.10` and `150.00` prints `150.00`, and money formatting uses the exact
 value.
 
+## Workspaces, history and agent tools
+
+Everything that touches files is `async` and generic over
+`filekit::Storage`, so it runs on a `Folder` in the command line tool, on
+`Memory` in tests, and later on browser storage. The futures need no
+runtime of their own; `futures_lite::future::block_on` is enough for a
+folder. Nothing reads a clock: history takes a `history::Timestamp`
+(milliseconds since 1970, like a JavaScript `Date`), and the agent tools
+take a `Clock` with `now()` and the user's local `today()`.
+
+For the command line tool and the MCP server, the agent tools are the
+entry point:
+
+```rust
+use wisch_core::agent_commands::{AgentCommands, Clock, TOOL_NAMES, tool_schemas};
+
+let commands = AgentCommands {
+    storage: folder,              // any filekit::Storage
+    clock: &clock,                // impl Clock
+    renderer: Some(&compiler),    // render::Compiler, or None
+    browser_locale: "en-GB".into(),
+};
+let schemas = tool_schemas();     // MCP tool list: name, description, input and output schema
+let result = commands.call("set_field", &input).await;  // {ok, value} or {ok: false, error}
+```
+
+`call` takes the tool name and JSON input exactly as the TypeScript tools
+do and returns the same JSON; the PDF and page images are base64 strings.
+Each tool is also a method (`commands.validate(&input)`, …), and
+`render_preview` and `prepare_export` return the bytes directly.
+`tool_schemas()` is `schemas.json`, generated from
+`src/core/agent-commands/schemas.ts` and checked against the recording.
+There is no tool for "Mark as sent": it is a human action.
+
+The other modules, for the app and the command line:
+
+| Module | Main functions |
+|---|---|
+| `workspace` | `classify_file`, `WorkspaceIndex::load`, `apply(events)`, `resolve` |
+| `history` | `record_entry`, `list_entries`, `read_entry`, `rename_document_history`, `prune_entries`, `compare_sources`, `compare_entries`, `latest_sent_entry`, `restore_entry`, `restore_field`, `restore_text_changes` |
+| `sync` | `DocumentTracker` (`open`, `edit`, `apply(events)`, `save`, `resolve_conflict`), `recover_after_reconnect` |
+| `move_files` | `rename_entity`, `move_document` |
+| `templates` | `create_from_template`, `duplicate_document`, `save_as_template` |
+| `workspace_zip` | `export_workspace_zip`, `import_workspace_zip` |
+| `agents` | `FORMAT_GUIDE`, `collect_copy_for_ai_text`, `extract_markdown_from_ai_answer`, `write_agents_md` |
+
+filekit watches by polling. The workspace index and the document tracker
+therefore do not subscribe: the caller polls its `Watch` (after a file
+system notice, after saving, on a timer) and passes the events to `apply`.
+
+### Not losing data
+
+- Every write states the version tag it expects. An agent edit based on an
+  old tag, a save after an outside change, a move or rename of a file that
+  changed meanwhile: each writes nothing and reports the conflict or
+  `stale`.
+- History writes an entry's file before the manifest that lists it, and the
+  manifest before the index. If a step fails, at worst an unlisted file is
+  left behind; the next record of the document links it again.
+- Before an agent replaces a document, its old source is recorded. If that
+  succeeds and the document write fails, or the other way round, both the
+  document and its history stay readable (`tests/agent_commands.rs` fails
+  every write in turn to check this).
+- Moves and renames create the new files first and delete the old ones only
+  if unchanged, so a failure leaves a file twice, never not at all.
+- Restoring records the current text before overwriting it.
+
 ## Intended differences from the TypeScript core
 
 1. Template syntax, as in the table above. The 13 recorded cases are listed
@@ -106,6 +195,53 @@ value.
 8. A missing profile, theme or layout always gets the closest existing name
    as a suggestion, as the app's workspace index does.
 
+In the workspace, history and agent parts (all 1 540 recorded calls of
+their pure functions replay without a difference):
+
+9. The workspace index and the document tracker take watch events through
+   `apply` instead of subscribing; dropping them replaces `dispose`.
+10. Sorting follows `localeCompare` exactly for ASCII and Latin letters with
+    accents; other scripts sort by code point, close to ICU but not exact.
+11. History times are read as ISO 8601 (`2026-12-19`,
+    `2026-12-19T09:30:00.000Z`, `…+01:00`). A time without an offset counts
+    as UTC; `Date.parse` takes it as local time. Wisch always writes UTC.
+12. A broken `index.json` or `entries.json` is a `history::Error::Corrupt`
+    (an `internal` error for agents) instead of a thrown error. Invalid JSON
+    is worded by `serde_json`.
+13. When an automatic entry is skipped as unchanged but the index lacks the
+    document, the mapping is written. This repairs a record that stopped
+    before writing the index; TypeScript leaves those entries unlisted.
+14. Restoring first records the current source as an `idle` entry (skipped
+    when unchanged), checks that the entry exists before writing, takes the
+    time as a parameter, edits a restored list item or removed field in
+    place (TypeScript rewrites the whole frontmatter and drops comments),
+    and reports the document's current tag when it is stale (TypeScript
+    repeats the expected tag). In a document without frontmatter,
+    restoring text changes replaces the body; TypeScript appends the
+    restored body to the old text, so the text is there twice.
+15. Saving as a template removes `template:` only from the frontmatter;
+    TypeScript also removes body lines starting with `template:`.
+16. A tracked document that did not exist when it was opened is only
+    created if still missing when saved or kept; TypeScript writes it
+    unconditionally. A save that finds the file deleted reports a deletion
+    conflict. Paths are normalized when the tracker opens.
+17. The key-value recovery store only reads `wisch:recovery:` keys; there
+    is no `localStorage` fallback, the caller passes the store.
+18. ZIP archives use a fixed 1980-01-01 time, so the same files give the
+    same archive; fflate uses the current time. The reader checks every
+    CRC and size and rejects ZIP64, encryption and other compression
+    methods.
+19. `normalize` also rejects filekit's temporary names
+    (`.filekit-tmp-` and 32 hex digits) and, on Windows, names Windows
+    cannot store.
+20. Agent tools: `render_preview` has no page images and no warnings yet
+    (the Rust engine makes PDFs only; Typst warnings are not passed on).
+    PDF and page bytes in `call` results are base64. An unknown tool name is
+    `invalid-input`. Folder-only storage failures (permission denied for
+    one entry, lock timeout, I/O) are `internal` with the message. A
+    non-integer `occurrence` is refused before an empty `find` is.
+21. Copy for AI and `AGENTS.md` carry the MiniJinja format guide.
+
 ## TypeScript tests without a Rust counterpart
 
 All other test cases of the ported parts are covered by the recorded calls or
@@ -123,3 +259,16 @@ by the Rust tests in `tests/`.
 - `layouts/builtin/builtin.test.ts` and `pipeline.test.ts` compile layouts
   with every built-in theme through typst.ts. Rust compiles the eight sample
   documents, which cover every built-in layout with the default theme.
+- `workspace/index.test.ts`, "stops updating after dispose": the Rust index
+  changes only when the caller applies events, and dropping it is the
+  dispose.
+- `sync/recovery.storage.test.ts`, "uses globalThis.localStorage when no
+  storage is injected": there is no global storage in Rust.
+- `storage/memory.test.ts` and `storage/contract.ts` test the TypeScript
+  providers; filekit has its own contract tests for `Memory` and `Folder`.
+
+The 189 other test cases of the workspace, sync, history, move, templates,
+workspace ZIP, agents and agent command tests have Rust counterparts with
+the same names in `tests/`, plus Rust-only tests for the differences above,
+for stale edits through every tool and for failures between a document
+write and its history entry.
