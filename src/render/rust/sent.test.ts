@@ -21,22 +21,29 @@ function engine(canExport: boolean) {
 describe('the sent PDF of the Rust engine', () => {
   it('is the preview\'s bytes when the preview shows this text', async () => {
     const render = engine(true)
-    const shown = { ...request, canExport: true, pdf: pdf('shown') }
+    const shown = { ...request, canExport: true, pdf: pdf('shown'), current: true }
 
     await expect(rustSentRender(render, shown, request)(project)).resolves.toBe(shown.pdf)
     expect(render).not.toHaveBeenCalled()
   })
 
+  it('is rendered again when the preview is older than the workspace', async () => {
+    const render = engine(true)
+    const shown = { ...request, canExport: true, pdf: pdf('shown'), current: false }
+
+    await expect(rustSentRender(render, shown, request)(project)).resolves.toEqual(pdf('new'))
+  })
+
   it('is rendered by the same engine when the text changed', async () => {
     const render = engine(true)
-    const shown = { ...request, source: 'older', canExport: true, pdf: pdf('shown') }
+    const shown = { ...request, source: 'older', canExport: true, pdf: pdf('shown'), current: true }
 
     await expect(rustSentRender(render, shown, request)(project)).resolves.toEqual(pdf('new'))
     expect(render).toHaveBeenCalledWith(request, { keep: true })
   })
 
   it('is refused when the engine rejects the document', async () => {
-    const shown = { ...request, canExport: false, pdf: pdf('shown') }
+    const shown = { ...request, canExport: false, pdf: pdf('shown'), current: true }
 
     await expect(rustSentRender(engine(false), shown, request)(project)).rejects.toThrow('Use `upper`.')
   })

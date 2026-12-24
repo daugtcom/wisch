@@ -404,7 +404,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (!rust) return project => renderingWorkers().renderer.render(project)
     const current = previewRef.current
     const shown = current.status === 'ready' && current.report
-      ? { path: current.analysis.path, source: current.analysis.source, canExport: current.report.canExport, pdf: current.pdf }
+      ? { path: current.analysis.path, source: current.analysis.source, canExport: current.report.canExport, pdf: current.pdf, current: current.analysis === analyzed?.analysis }
       : undefined
     return rustSentRender(rust, shown, { path, source, locale: navigator.language })
   }

@@ -7,6 +7,8 @@ export interface ShownPdf {
   source: string
   canExport: boolean
   pdf: Uint8Array
+  /** Whether it was made from the workspace as it is now. */
+  current: boolean
 }
 
 /**
@@ -20,8 +22,7 @@ export function rustSentRender(
   request: PreviewRequest,
 ): RenderTypst {
   return async () => {
-    const current = shown?.path === request.path && shown.source === request.source ? shown : undefined
-    if (current?.canExport) return current.pdf
+    if (shown?.current && shown.canExport && shown.path === request.path && shown.source === request.source) return shown.pdf
     const { pdf, report } = await render(request, { keep: true })
     if (!report.canExport) {
       const reasons = report.blocking.map(problem => problem.message).join(' ')
