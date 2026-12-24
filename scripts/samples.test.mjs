@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createTypstCompiler, loadFonts } from '@myriaddreamin/typst.ts'
@@ -11,9 +11,10 @@ import { BUILTIN_DOCUMENT_LANGUAGES } from '../src/app/document-languages'
 
 test('locale matrix', () => {
   for (const { tag: locale } of BUILTIN_DOCUMENT_LANGUAGES) {
-    fillPlaceholders('{{ n | money }}; {{ n | number }}; {{ day | date }}', {
+    const filled = fillPlaceholders('{{ n | money }}; {{ n | number }}; {{ day | date }}', {
       locale, profile: null, currency: 'EUR', data: { n: 1234.56, day: '2026-12-21' },
     }, { mode: 'preview' })
+    expect(filled.diagnostics, locale).toEqual([])
   }
 })
 
@@ -35,6 +36,7 @@ test('reference documents', async () => {
       },
     })
     const { analysis, result } = rendered.value
+    expect(result.ok, path).toBe(true)
     const task = getDocument({ data: result.pdf.slice(), useSystemFonts: false })
     const doc = await task.promise
     const pages = []
