@@ -115,10 +115,33 @@ pub fn rewrite(source: &str, tags: &[Tag]) -> (String, Vec<Expression>) {
     (out, expressions)
 }
 
-/// The path before the first filter, as shown in the marker.
+/// The path before the first filter, as shown in the marker. List indexes
+/// are written with dots, `items.5.n`, like the field paths elsewhere.
 fn marker_name(expression: &str) -> String {
     let name = expression.split('|').next().unwrap_or(expression);
-    name.split_whitespace().collect::<Vec<_>>().join(" ")
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    dotted_indexes(&name)
+}
+
+/// `items[5].n` → `items.5.n`; other brackets stay.
+fn dotted_indexes(name: &str) -> String {
+    let mut out = String::new();
+    let mut rest = name;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if digits > 0 && after[digits..].starts_with(']') {
+            out.push_str(&rest[..open]);
+            out.push('.');
+            out.push_str(&after[..digits]);
+            rest = &after[digits + 1..];
+        } else {
+            out.push_str(&rest[..=open]);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 const KEYWORDS: [&str; 13] = [

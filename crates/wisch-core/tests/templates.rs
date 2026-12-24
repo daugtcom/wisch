@@ -91,6 +91,23 @@ fn filters() {
             "number filter maxDigits cannot be smaller than digits."
         )
     );
+    // Digit counts may be written as text, but must be whole numbers.
+    let text = fill(
+        r#"{{ amount | number("2") }} {{ amount | number(1, "3") }}"#,
+        &context,
+    );
+    assert_eq!(text["markdown"], "1\u{a0}234,50 1\u{a0}234,5");
+    let fraction = fill("{{ amount | number(2.5) }}", &context);
+    assert_eq!(
+        first_problem(&fraction).1,
+        "number filter fraction digits must be an integer from 0 to 20."
+    );
+    // Markers write list indexes with dots, like field paths.
+    let indexed = fill(
+        "{{ items[5].n }}",
+        &json!({"locale": "en-GB", "data": {"items": [{"n": 1}]}}),
+    );
+    assert_eq!(indexed["markdown"], "⟨items.5.n⟩");
     let unknown = render("{{ value | escape }}");
     assert_eq!(first_problem(&unknown).1, "undefined filter: escape");
 }

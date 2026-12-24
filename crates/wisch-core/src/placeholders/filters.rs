@@ -68,7 +68,7 @@ pub fn register(env: &mut Environment<'static>, locale: &str, currency: &str) {
     let locale_number = locale.to_owned();
     env.add_filter(
         "number",
-        move |value: Jinja, min: Option<i64>, max: Option<i64>| {
+        move |value: Jinja, min: Option<Jinja>, max: Option<Jinja>| {
             number(&value, min, max, &locale_number)
         },
     );
@@ -106,17 +106,25 @@ fn money(value: &Jinja, code: Option<String>, locale: &str, default: &str) -> Ji
     formatted.map(Jinja::from).unwrap_or_else(failed)
 }
 
-fn digits(value: Option<i64>) -> Result<Option<u8>, String> {
-    match value {
-        None => Ok(None),
-        Some(n @ 0..=20) => Ok(Some(n as u8)),
-        Some(_) => Err(FRACTION_DIGITS.into()),
+/// A digit count: a whole number from 0 to 20, also written as text, so
+/// `number("2")` works as in TypeScript and `number(2.5)` is a problem.
+fn digits(value: Option<Jinja>) -> Result<Option<u8>, String> {
+    let Some(value) = value.filter(|v| !v.is_undefined() && !v.is_none()) else {
+        return Ok(None);
+    };
+    let count: Option<f64> = match value.as_str() {
+        Some(text) => text.trim().parse().ok(),
+        None => value.to_string().parse().ok(),
+    };
+    match count {
+        Some(n) if n.fract() == 0.0 && (0.0..=20.0).contains(&n) => Ok(Some(n as u8)),
+        _ => Err(FRACTION_DIGITS.into()),
     }
 }
 
 /// `number(digits)` shows exactly that many fraction digits, `number(min,
 /// max)` a range. Without arguments it shows up to three, like Intl.
-fn number(value: &Jinja, min: Option<i64>, max: Option<i64>, locale: &str) -> Jinja {
+fn number(value: &Jinja, min: Option<Jinja>, max: Option<Jinja>, locale: &str) -> Jinja {
     if passes_through(value) {
         return value.clone();
     }
