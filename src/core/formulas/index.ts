@@ -162,6 +162,23 @@ function resolveInScope(
   return null;
 }
 
+/**
+ * Where a formula looks up its fields: the object that contains it first, then
+ * each surrounding object, and the document last. An item's own `price`
+ * therefore wins over a `price` field of the document.
+ */
+function scopeOf(cell: FormulaCell, root: Record<string, unknown>): ScopeFrame[] {
+  const frames: ScopeFrame[] = [{ value: root, segments: [] }];
+  let current: unknown = root;
+  for (let depth = 0; depth < cell.segments.length - 1; depth++) {
+    current = (current as Record<string, unknown>)[cell.segments[depth]];
+    if (isPlainObject(current)) {
+      frames.unshift({ value: current, segments: cell.segments.slice(0, depth + 1) });
+    }
+  }
+  return frames;
+}
+
 function evaluateCell(cell: FormulaCell, ctx: EvalContext): Decimal {
   const cached = ctx.memo.get(cell.key);
   if (cached !== undefined) return cached;
@@ -181,7 +198,7 @@ function evaluateCell(cell: FormulaCell, ctx: EvalContext): Decimal {
   ctx.stack.push(cell);
   try {
     const ast = parseFormula(cell.source);
-    const result = evaluateNode(ast, [{ value: ctx.root, segments: [] }], ctx);
+    const result = evaluateNode(ast, scopeOf(cell, ctx.root), ctx);
     ctx.memo.set(cell.key, result);
     return result;
   } finally {

@@ -34,6 +34,7 @@ A frontmatter string value that starts with `=` is a formula. Wisch computes all
 
 - Exact decimal arithmetic: `+ - * /`, parentheses, `sum(list, expression)` and `round(value, places)`.
 - Formulas can reference other fields, including other formulas.
+- A formula inside a list item uses the fields of that item first, then those of the document: `total: =quantity * unit_price`.
 - Write `\=` to start a literal value with `=`.
 - Syntax errors, unknown fields and circular references block export.
 

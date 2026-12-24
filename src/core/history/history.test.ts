@@ -527,3 +527,42 @@ describe('history edge cases', () => {
     expect((await entries(workspace)).map(e => e.id)).toEqual([oldNamed!.id, oldNewer!.id])
   })
 })
+
+describe('history after a failed index write', () => {
+  /** A provider whose first write of the history index fails. */
+  function failIndexOnce(workspace: MemoryWorkspace) {
+    const provider = workspace.open()
+    let failed = false
+    return {
+      ...provider,
+      write: (path: string, bytes: Uint8Array, expected?: string | null) => {
+        if (path === HISTORY_INDEX_PATH && !failed) {
+          failed = true
+          return Promise.resolve({ ok: false as const, error: { code: 'permission-lost' as const } })
+        }
+        return provider.write(path, bytes, expected)
+      },
+    } as typeof provider
+  }
+
+  it('lists the entries again after the next automatic record of the same text', async () => {
+    const workspace = new MemoryWorkspace()
+    const failing = failIndexOnce(workspace)
+    const first = await recordEntry(failing, DOC, '# Draft\n', { kind: 'created', now: at('2026-12-01T09:00:00.000Z') })
+    expect(first.ok).toBe(false)
+    expect(await entries(workspace)).toEqual([])
+
+    // The next save records the same text: skipped as unchanged, but the mapping is repaired.
+    expect(await record(workspace, '# Draft\n', 'export', at('2026-12-01T09:05:00.000Z'))).toBeNull()
+    const listed = await entries(workspace)
+    expect(listed.map(entry => entry.kind)).toEqual(['created'])
+  })
+
+  it('lists the entries again after the next record of different text', async () => {
+    const workspace = new MemoryWorkspace()
+    const failing = failIndexOnce(workspace)
+    await recordEntry(failing, DOC, '# Draft\n', { kind: 'created', now: at('2026-12-01T09:00:00.000Z') })
+    await record(workspace, '# Draft 2\n', 'export', at('2026-12-01T09:05:00.000Z'))
+    expect((await entries(workspace)).map(entry => entry.kind)).toEqual(['export', 'created'])
+  })
+})
