@@ -143,8 +143,9 @@ What a placeholder prints:
 - Booleans print as `true` and `false`. Printing a list or an object is a
   blocking problem; print one item or field, or use `join`.
 - Conditions follow MiniJinja: `0`, empty text, empty lists and none are
-  false. In Liquid only `false` and none were, so
-  `{% if discount %}` with `discount: 0` now leaves the sentence out.
+  false. In Liquid only `false` and none were, so this is an accepted
+  difference: `{% if discount %}` with `discount: 0` now leaves the sentence
+  out. `{% if discount != none %}` shows it for any value that is set.
 
 Arithmetic works on whole numbers. A decimal from frontmatter, such as
 `19.99`, is not used for arithmetic in templates; the problem points to
