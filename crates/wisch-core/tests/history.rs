@@ -734,6 +734,32 @@ mod edge_cases {
         assert_eq!(ids(&listed(&storage, DOC)), [named.id, newer.id]);
     }
 
+    // Rust-only: a record that stopped before writing the index is linked
+    // again by the next record of the same source.
+    #[test]
+    fn relinks_entries_when_the_index_write_failed() {
+        let storage = memory(&[]);
+        let spy = common::Spy::new(storage.clone());
+        // Writes: 0 entry file, 1 manifest, 2 index.
+        spy.fail_write.set(Some(2));
+        let options = Record::new(Kind::Created, at("2026-12-19T09:00:00.000Z"));
+        assert!(block_on(record_entry(&spy, DOC, "source", &options)).is_err());
+        assert!(listed(&storage, DOC).is_empty());
+        let again = Record::new(Kind::Idle, at("2026-12-19T09:10:00.000Z"));
+        assert_eq!(
+            block_on(record_entry(&storage, DOC, "source", &again)).expect("record"),
+            None
+        );
+        let entries = listed(&storage, DOC);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            block_on(read_entry(&storage, DOC, &entries[0].id))
+                .ok()
+                .as_deref(),
+            Some("source")
+        );
+    }
+
     #[test]
     fn refuses_a_manifest_that_points_outside_its_folder() {
         let storage = memory(&[]);

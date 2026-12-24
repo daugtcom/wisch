@@ -170,6 +170,13 @@ pub async fn record_entry(
     if record.kind.is_automatic()
         && latest_has_source(storage, &folder, &manifest.entries, source).await?
     {
+        // An earlier record may have stopped before writing the index;
+        // link the folder now so its entries are listed again.
+        if existing_folder.is_none() {
+            let mut map = index.map;
+            map.push((path, folder));
+            write_index(storage, map, index.tag.as_deref()).await?;
+        }
         return Ok(None);
     }
 
