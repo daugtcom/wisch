@@ -346,6 +346,10 @@ function renderInlineNode(
 
     case 'textDirective': {
       const directive = node as TextDirective
+      // Times and ratios such as 10:30 or 1:2 parse as directives without content; print them as typed.
+      if (directive.children.length === 0 && Object.keys(directive.attributes ?? {}).length === 0) {
+        return escapeText(`:${directive.name}`, lineStart)
+      }
       report(
         ctx,
         'warning',
