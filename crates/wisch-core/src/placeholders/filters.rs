@@ -52,7 +52,14 @@ pub fn register(env: &mut Environment<'static>, locale: &str, currency: &str) {
     env.add_filter("join", filters::join);
     env.add_filter("first", filters::first);
     env.add_filter("last", filters::last);
-    env.add_filter("default", filters::default);
+    // Like Liquid, a default also replaces none and empty text.
+    env.add_filter("default", |value: Jinja, fallback: Option<Jinja>| {
+        if is_blank(&value) {
+            fallback.unwrap_or_else(|| Jinja::from(""))
+        } else {
+            value
+        }
+    });
 
     let (locale_money, currency) = (locale.to_owned(), currency.to_owned());
     env.add_filter("money", move |value: Jinja, code: Option<String>| {
