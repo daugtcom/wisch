@@ -49,16 +49,29 @@ export interface PreviewRequest {
 /** Rounds of asking for files: settings, profile, theme and its files, then spare ones. */
 const MAX_ROUNDS = 8
 
-/** A file that does not exist, or vanished while being read, is `null`. */
+/** Waits between tries for a file another program is writing. */
+const RETRY_MS = [50, 200]
+
+const isDomError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
+
+/**
+ * A file that does not exist, or vanished while being read, is `null`. One
+ * that exists but cannot be read fails: rendering without it would silently
+ * use defaults instead.
+ */
 async function readFile(provider: StorageProvider, path: string): Promise<Uint8Array | null> {
-  try {
-    const result = await provider.read(path)
-    if (result.ok) return result.value.bytes
-    if (result.error.code === 'not-found' || result.error.code === 'invalid-path') return null
-    throw new Error(`The workspace could not be read (${result.error.code}).`)
-  } catch (error) {
-    if (error instanceof DOMException && (error.name === 'NotFoundError' || error.name === 'NotReadableError')) return null
-    throw error
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await provider.read(path)
+      if (result.ok) return result.value.bytes
+      if (result.error.code === 'not-found' || result.error.code === 'invalid-path') return null
+      throw new Error(`The workspace could not be read (${result.error.code}).`)
+    } catch (error) {
+      if (isDomError(error, 'NotFoundError')) return null
+      if (!isDomError(error, 'NotReadableError')) throw error
+      if (attempt >= RETRY_MS.length) throw new Error(`"${path}" could not be read.`, { cause: error })
+      await new Promise(resolve => setTimeout(resolve, RETRY_MS[attempt]))
+    }
   }
 }
 

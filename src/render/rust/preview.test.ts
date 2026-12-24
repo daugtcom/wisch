@@ -63,7 +63,7 @@ describe('the Rust preview adapter', () => {
     expect(sent().files.get('wisch.json')).toEqual(bytes('new'))
   })
 
-  it('reports a missing or vanishing file as absent instead of failing', async () => {
+  it('reports a missing or vanished file as absent', async () => {
     const provider = workspace({ 'gone.png': 'x' })
     vi.spyOn(provider, 'read').mockImplementation(async path => {
       if (path === 'gone.png') throw new DOMException('vanished', 'NotFoundError')
@@ -74,6 +74,26 @@ describe('the Rust preview adapter', () => {
     await preview(REQUEST)
 
     expect([...sent().files]).toEqual([['gone.png', null], ['never.png', null]])
+  })
+
+  it('reads a briefly unreadable file again', async () => {
+    const provider = workspace({ 'wisch.json': '{}' })
+    const read = vi.spyOn(provider, 'read')
+    read.mockRejectedValueOnce(new DOMException('changing', 'NotReadableError'))
+    const { preview, sent } = setup(provider, ['wisch.json'])
+
+    await preview(REQUEST)
+
+    expect(sent().files.get('wisch.json')).toEqual(bytes('{}'))
+  })
+
+  it('fails, without defaults, while an existing file stays unreadable', async () => {
+    const provider = workspace({ 'layouts/own.typ': 'x' })
+    vi.spyOn(provider, 'read').mockRejectedValue(new DOMException('locked', 'NotReadableError'))
+    const { preview, run } = setup(provider, ['layouts/own.typ'])
+
+    await expect(preview(REQUEST)).rejects.toThrow('layouts/own.typ')
+    expect(run.mock.calls.every(([input]) => !input.files.has('layouts/own.typ'))).toBe(true)
   })
 
   it('gives each preview a newer ticket, across workspaces, and exports none', async () => {
