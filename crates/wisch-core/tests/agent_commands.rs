@@ -837,6 +837,39 @@ mod rendering {
     }
 }
 
+// The tools render through the Rust engine, not only through a fake.
+#[test]
+fn prepare_export_renders_a_real_pdf_with_the_rust_engine() {
+    use wisch_core::render::{BUNDLED, Compiler};
+    let fonts_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/render/fonts");
+    let fonts = BUNDLED
+        .iter()
+        .map(|name| {
+            (
+                name.to_string(),
+                std::fs::read(fonts_dir.join(name)).expect("font"),
+            )
+        })
+        .collect();
+    let compiler = Compiler::new(&fonts).expect("compiler");
+    let setup = Setup::new(&[(
+        "doc.md",
+        "---\ntitle: Offer\nprofile: null\n---\n# Offer\n\nHello {{ title }}.\n",
+    )]);
+    let commands = AgentCommands {
+        storage: setup.storage.clone(),
+        clock: &setup.clock,
+        renderer: Some(&compiler),
+        browser_locale: "en-GB".into(),
+    };
+    let export = block_on(commands.prepare_export(&json!({"path": "doc.md"}))).expect("export");
+    assert!(export.pdf.starts_with(b"%PDF-"));
+    assert_eq!(export.page_count, 1);
+    let preview = block_on(commands.call("render_preview", &json!({"path": "doc.md"})));
+    assert_eq!(ok(&preview)["pageCount"], 1);
+    assert!(setup.kinds("doc.md").contains(&Kind::Export));
+}
+
 mod save_version {
     use super::*;
 
