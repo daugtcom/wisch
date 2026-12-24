@@ -710,8 +710,7 @@
      "total": "=price * qty"
     }
    ]
-  },
-  "differs": "Rust looks in the list item first (being fixed in TypeScript on main)."
+  }
  },
  {
   "name": "long chain",

@@ -1338,3 +1338,241 @@ mod restore {
         assert!(sources.contains(&"# Typed outside Wisch\n".to_owned()));
     }
 }
+
+/// Counterparts of the tests added with the history fixes in
+/// src/core/history/history.test.ts and restore.test.ts.
+mod after_the_history_fixes {
+    use super::*;
+
+    const NOW: &str = "2026-12-21T12:00:00.000Z";
+
+    /// A storage whose first write of the history index fails.
+    fn fail_index_once(storage: &Memory) -> common::Spy<Memory> {
+        let spy = common::Spy::new(storage.clone());
+        // Writes: 0 entry file, 1 manifest, 2 index.
+        spy.fail_write.set(Some(2));
+        spy
+    }
+
+    #[test]
+    fn lists_the_entries_again_after_the_next_automatic_record_of_the_same_text() {
+        let storage = memory(&[]);
+        let failing = fail_index_once(&storage);
+        let first = Record::new(Kind::Created, at("2026-12-01T09:00:00.000Z"));
+        assert!(block_on(record_entry(&failing, DOC, "# Draft\n", &first)).is_err());
+        assert!(listed(&storage, DOC).is_empty());
+        assert!(
+            record(
+                &storage,
+                "# Draft\n",
+                Kind::Export,
+                at("2026-12-01T09:05:00.000Z")
+            )
+            .is_none()
+        );
+        let kinds: Vec<Kind> = listed(&storage, DOC).iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, [Kind::Created]);
+    }
+
+    #[test]
+    fn lists_the_entries_again_after_the_next_record_of_different_text() {
+        let storage = memory(&[]);
+        let failing = fail_index_once(&storage);
+        let first = Record::new(Kind::Created, at("2026-12-01T09:00:00.000Z"));
+        let _ = block_on(record_entry(&failing, DOC, "# Draft\n", &first));
+        record(
+            &storage,
+            "# Draft 2\n",
+            Kind::Export,
+            at("2026-12-01T09:05:00.000Z"),
+        );
+        let kinds: Vec<Kind> = listed(&storage, DOC).iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, [Kind::Export, Kind::Created]);
+    }
+
+    fn setup(source: &str, current: &str) -> (Memory, Entry) {
+        let storage = memory(&[(DOC, source)]);
+        let entry = record(
+            &storage,
+            source,
+            Kind::Created,
+            at("2026-12-21T09:00:00.000Z"),
+        )
+        .expect("entry");
+        block_on(storage.write(DOC, current.as_bytes(), Expected::Any)).expect("write");
+        (storage, entry)
+    }
+
+    #[test]
+    fn replaces_the_body_of_a_document_without_frontmatter() {
+        let (storage, entry) = setup("Hello big world\n", "Hello world\n");
+        let diff = block_on(compare_entries(
+            &storage,
+            DOC,
+            &entry.id,
+            Target::Current("Hello world\n"),
+        ))
+        .expect("diff");
+        let removed = diff
+            .text
+            .iter()
+            .position(|c| c.kind == TextChangeKind::Removed)
+            .expect("removed");
+        let restored = block_on(restore_text_changes(
+            &storage,
+            DOC,
+            &entry.id,
+            &[removed],
+            None,
+            at(NOW),
+        ))
+        .expect("restore");
+        assert_eq!(restored.source, "Hello big world\n");
+        assert_eq!(block_on(text(&storage, DOC)), "Hello big world\n");
+    }
+
+    #[test]
+    fn replaces_the_body_when_the_frontmatter_is_never_closed() {
+        let (storage, entry) = setup("---\nHello big world\n", "---\nHello world\n");
+        let restored = block_on(restore_text_changes(
+            &storage,
+            DOC,
+            &entry.id,
+            &[],
+            None,
+            at(NOW),
+        ))
+        .expect("restore");
+        assert_eq!(restored.source, "---\nHello world\n");
+    }
+
+    const ORIGINAL: &str = "---\ntitle: Old\n---\n\nFirst draft\n";
+    const TYPED: &str = "---\ntitle: New\n---\n\nHours of unsaved typing\n";
+
+    fn recorded_sources(storage: &Memory) -> Vec<String> {
+        listed(storage, DOC)
+            .iter()
+            .map(|e| block_on(read_entry(storage, DOC, &e.id)).expect("read"))
+            .collect()
+    }
+
+    #[test]
+    fn records_the_current_text_before_restoring_the_whole_document() {
+        let (storage, entry) = setup(ORIGINAL, TYPED);
+        block_on(restore_entry(&storage, DOC, &entry.id, None, at(NOW))).expect("restore");
+        assert!(recorded_sources(&storage).contains(&TYPED.to_owned()));
+    }
+
+    #[test]
+    fn records_the_current_text_before_restoring_a_field() {
+        let (storage, entry) = setup(ORIGINAL, TYPED);
+        block_on(restore_field(
+            &storage,
+            DOC,
+            &entry.id,
+            "title",
+            None,
+            at(NOW),
+        ))
+        .expect("restore");
+        assert!(recorded_sources(&storage).contains(&TYPED.to_owned()));
+    }
+
+    #[test]
+    fn records_the_current_text_before_restoring_text_changes() {
+        let (storage, entry) = setup(ORIGINAL, TYPED);
+        let diff = block_on(compare_entries(
+            &storage,
+            DOC,
+            &entry.id,
+            Target::Current(TYPED),
+        ))
+        .expect("diff");
+        let all: Vec<usize> = (0..diff.text.len()).collect();
+        block_on(restore_text_changes(
+            &storage,
+            DOC,
+            &entry.id,
+            &all,
+            None,
+            at(NOW),
+        ))
+        .expect("restore");
+        assert!(recorded_sources(&storage).contains(&TYPED.to_owned()));
+    }
+
+    #[test]
+    fn adds_no_extra_entry_when_the_current_text_is_already_the_latest_entry() {
+        let storage = memory(&[(DOC, ORIGINAL)]);
+        let entry = record(
+            &storage,
+            ORIGINAL,
+            Kind::Created,
+            at("2026-12-21T09:00:00.000Z"),
+        )
+        .expect("entry");
+        block_on(restore_entry(&storage, DOC, &entry.id, None, at(NOW))).expect("restore");
+        let kinds: Vec<Kind> = listed(&storage, DOC).iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, [Kind::Named, Kind::Created]);
+    }
+
+    #[test]
+    fn records_nothing_and_writes_nothing_when_the_version_tag_is_stale() {
+        let (storage, entry) = setup(ORIGINAL, TYPED);
+        assert!(
+            block_on(restore_entry(
+                &storage,
+                DOC,
+                &entry.id,
+                Some("old-version"),
+                at(NOW)
+            ))
+            .is_err()
+        );
+        assert_eq!(block_on(text(&storage, DOC)), TYPED);
+        assert_eq!(listed(&storage, DOC).len(), 1);
+    }
+
+    #[test]
+    fn report_the_current_version_tag_of_the_file() {
+        let source = "---\ntitle: T\n---\n\nHello world\n";
+        let (storage, entry) = setup(source, source);
+        let actual = block_on(common::tag(&storage, DOC));
+        let results = [
+            block_on(restore_entry(
+                &storage,
+                DOC,
+                &entry.id,
+                Some("old-version"),
+                at(NOW),
+            )),
+            block_on(restore_field(
+                &storage,
+                DOC,
+                &entry.id,
+                "title",
+                Some("old-version"),
+                at(NOW),
+            )),
+            block_on(restore_text_changes(
+                &storage,
+                DOC,
+                &entry.id,
+                &[],
+                Some("old-version"),
+                at(NOW),
+            )),
+        ];
+        for result in results {
+            match result {
+                Err(RestoreError::Stale { path, current }) => {
+                    assert_eq!(
+                        (path.as_str(), current.as_deref()),
+                        (DOC, Some(actual.as_str()))
+                    );
+                }
+                other => panic!("expected stale, got {other:?}"),
+            }
+        }
+    }
+}
