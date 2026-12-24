@@ -1,0 +1,785 @@
+[
+ {
+  "name": "money and numbers in en",
+  "kind": "fill",
+  "locale": "en",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in en",
+  "kind": "fill",
+  "locale": "en",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in de",
+  "kind": "fill",
+  "locale": "de",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in de",
+  "kind": "fill",
+  "locale": "de",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in fr",
+  "kind": "fill",
+  "locale": "fr",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in fr",
+  "kind": "fill",
+  "locale": "fr",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in es",
+  "kind": "fill",
+  "locale": "es",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in es",
+  "kind": "fill",
+  "locale": "es",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in it",
+  "kind": "fill",
+  "locale": "it",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in it",
+  "kind": "fill",
+  "locale": "it",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in de-AT",
+  "kind": "fill",
+  "locale": "de-AT",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in de-AT",
+  "kind": "fill",
+  "locale": "de-AT",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in de-CH",
+  "kind": "fill",
+  "locale": "de-CH",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  },
+  "differs": "ICU4X data writes € in de-CH; Intl writes EUR."
+ },
+ {
+  "name": "dates in de-CH",
+  "kind": "fill",
+  "locale": "de-CH",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "money and numbers in en-GB",
+  "kind": "fill",
+  "locale": "en-GB",
+  "currency": "EUR",
+  "template": "{{ n | money }}|{{ m | money }}|{{ big | money }}|{{ neg | money(\"CHF\") }}|{{ n | number }}|{{ x | number(2) }}|{{ x | number(1, 3) }}",
+  "data": {
+   "n": 1234.565,
+   "m": -0.005,
+   "big": 1.2345678901234568e+16,
+   "neg": -1234.5,
+   "x": 2.675
+  }
+ },
+ {
+  "name": "dates in en-GB",
+  "kind": "fill",
+  "locale": "en-GB",
+  "template": "{{ a | date }}|{{ a | date(\"full\") }}|{{ a | date(\"short\") }}|{{ b | date(\"medium\") }}|{{ c | date }}",
+  "data": {
+   "a": "2024-02-29",
+   "b": "2026-12-31",
+   "c": "2026-01-01T00:30:00+02:00"
+  }
+ },
+ {
+  "name": "rounding 0.125",
+  "kind": "fill",
+  "locale": "de-DE",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }} {{ v | number }}",
+  "data": {
+   "v": 0.125
+  }
+ },
+ {
+  "name": "rounding 1.005",
+  "kind": "fill",
+  "locale": "de-DE",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }} {{ v | number }}",
+  "data": {
+   "v": 1.005
+  }
+ },
+ {
+  "name": "rounding 19.995",
+  "kind": "fill",
+  "locale": "de-DE",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }} {{ v | number }}",
+  "data": {
+   "v": 19.995
+  }
+ },
+ {
+  "name": "rounding -2.5",
+  "kind": "fill",
+  "locale": "de-DE",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }} {{ v | number }}",
+  "data": {
+   "v": -2.5
+  }
+ },
+ {
+  "name": "rounding 0.0049999",
+  "kind": "fill",
+  "locale": "de-DE",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }} {{ v | number }}",
+  "data": {
+   "v": 0.0049999
+  }
+ },
+ {
+  "name": "money in yen",
+  "kind": "fill",
+  "locale": "en-GB",
+  "template": "{{ v | money(\"JPY\") }}",
+  "data": {
+   "v": 1234.5
+  }
+ },
+ {
+  "name": "money in yen, French",
+  "kind": "fill",
+  "locale": "fr",
+  "template": "{{ v | money(\"JPY\") }}",
+  "data": {
+   "v": 1234.5
+  },
+  "differs": "ICU4X data writes JP¥ in French, Spanish and Italian; Intl writes JPY."
+ },
+ {
+  "name": "euro in Swiss German",
+  "kind": "fill",
+  "locale": "de-CH",
+  "template": "{{ v | money(\"EUR\") }}",
+  "data": {
+   "v": 1234.5
+  },
+  "differs": "ICU4X data writes € in de-CH; Intl writes EUR."
+ },
+ {
+  "name": "tiny negative money",
+  "kind": "fill",
+  "locale": "de",
+  "currency": "EUR",
+  "template": "{{ v | money }} {{ v | number(2) }}",
+  "data": {
+   "v": -0.001
+  },
+  "differs": "Rust prints zero without a minus sign; Intl prints -0,00 €."
+ },
+ {
+  "name": "hex text is not a number",
+  "kind": "fill",
+  "locale": "en",
+  "currency": "EUR",
+  "template": "{{ v | money }}",
+  "data": {
+   "v": "0x10"
+  },
+  "differs": "Intl accepts 0x10 as 16; Rust reports that money expects a number."
+ },
+ {
+  "name": "date-time without offset",
+  "kind": "fill",
+  "locale": "de",
+  "template": "{{ v | date }}",
+  "data": {
+   "v": "2026-12-31T00:30:00"
+  },
+  "differs": "Rust prints the written day; TypeScript reads the time in the machine time zone, so east of UTC it can print the day before."
+ },
+ {
+  "name": "booleans and blank values",
+  "kind": "fill",
+  "template": "{{ yes }} {{ no }} {{ blank }} {{ missing }}",
+  "data": {
+   "yes": true,
+   "no": false,
+   "blank": ""
+  }
+ },
+ {
+  "name": "default filter",
+  "kind": "fill",
+  "template": "{{ blank | default(\"-\") }} {{ person.age | default(\"?\") }}",
+  "data": {
+   "blank": "",
+   "person": {
+    "name": "A"
+   }
+  },
+  "differs": "An explicit default covers blank and missing fields in Rust; TypeScript reports them."
+ },
+ {
+  "name": "default on an unknown name",
+  "kind": "fill",
+  "template": "{{ persn.name | default(\"-\") }}",
+  "data": {
+   "person": {
+    "name": "A"
+   }
+  },
+  "differs": "Rust uses the default and warns about the unknown name; TypeScript blocks."
+ },
+ {
+  "name": "blank field through a filter",
+  "kind": "fill",
+  "template": "{{ note | upper }} {{ missing | length }}",
+  "liquid": "{{ note | upcase }} {{ missing | size }}",
+  "data": {
+   "note": ""
+  }
+ },
+ {
+  "name": "lists cannot be printed",
+  "kind": "fill",
+  "template": "{{ items }}",
+  "data": {
+   "items": [
+    1,
+    2
+   ]
+  },
+  "differs": "Rust reports a list as a blocking problem; TypeScript prints the items run together."
+ },
+ {
+  "name": "zero is false in conditions",
+  "kind": "fill",
+  "template": "{% if discount %}Includes a {{ discount }}% discount.{% endif %}",
+  "data": {
+   "discount": 0
+  },
+  "differs": "MiniJinja treats 0, empty text and empty lists as false; Liquid only false and none."
+ },
+ {
+  "name": "loop over a table",
+  "kind": "fill",
+  "locale": "de-AT",
+  "currency": "EUR",
+  "template": "| Item | Price |\n|---|---|\n{% for i in items %}\n| {{ i.n }} | {{ i.p | money }} |\n{% endfor %}",
+  "data": {
+   "items": [
+    {
+     "n": "A *x*",
+     "p": 1.5
+    },
+    {
+     "n": "B",
+     "p": 2
+    }
+   ]
+  }
+ },
+ {
+  "name": "missing field in a loop",
+  "kind": "fill",
+  "template": "{% for i in items %}\n- {{ i.n }}: {{ i.p }}\n{% endfor %}",
+  "data": {
+   "items": [
+    {
+     "n": "A",
+     "p": 1
+    },
+    {
+     "n": "B"
+    }
+   ]
+  }
+ },
+ {
+  "name": "escaping of inserted values",
+  "kind": "fill",
+  "template": "{{ v }}\n\nText {{ v }} end",
+  "data": {
+   "v": "Acme *Bold* #1 <b> @x $5 _u_ | p\n- item\n1. first\n::pagebreak\n{{ x }}"
+  }
+ },
+ {
+  "name": "liquid filter syntax",
+  "kind": "fill",
+  "template": "{{ v | money: \"USD\" }}",
+  "liquid": "{{ v | money: \"USD\" }}",
+  "data": {
+   "v": 1
+  },
+  "differs": "MiniJinja passes filter arguments in parentheses; Rust names the new form."
+ },
+ {
+  "name": "liquid forloop in a condition",
+  "kind": "fill",
+  "template": "{% for i in items %}{% if forloop.first %}H{% endif %}{{ i }}{% endfor %}",
+  "liquid": "{% for i in items %}{% if forloop.first %}H{% endif %}{{ i }}{% endfor %}",
+  "data": {
+   "items": [
+    "a",
+    "b"
+   ]
+  },
+  "differs": "Rust reports forloop and names loop.first; TypeScript renders Liquid."
+ },
+ {
+  "name": "raw block",
+  "kind": "fill",
+  "template": "{% raw %}{{ x }}{% endraw %} {{ v }}",
+  "data": {
+   "v": "ok"
+  }
+ },
+ {
+  "name": "code block with braces",
+  "kind": "fill",
+  "template": "```js\nconst o = {{a: 1}};\n```",
+  "data": {},
+  "differs": "Both report a template error; the wording comes from each engine."
+ },
+ {
+  "name": "colons and times",
+  "kind": "markdown",
+  "source": "Time 10:30, ratio a:b, url https://x.y/z?a=b#c, mail a@b.c"
+ },
+ {
+  "name": "umlauts, emoji and right-to-left text",
+  "kind": "markdown",
+  "source": "Umlaute äöüß ÄÖÜ, emoji 👩‍👩‍👧 🇦🇹, RTL שלום עליכם مرحبا"
+ },
+ {
+  "name": "pipes in tables",
+  "kind": "markdown",
+  "source": "| a | b |\n|---|---|\n| x \\| y | `a|b` |\n| $5 | #tag |"
+ },
+ {
+  "name": "nested lists",
+  "kind": "markdown",
+  "source": "- a\n  - b\n    - c\n      1. d\n      2. e\n- f"
+ },
+ {
+  "name": "code fences",
+  "kind": "markdown",
+  "source": "```rust\nfn main() { println!(\"{{x}}\"); } // ``` \n```\n\n````\n```\ninner\n```\n````"
+ },
+ {
+  "name": "footnotes",
+  "kind": "markdown",
+  "source": "Text[^1] and more[^note].\n\n[^1]: First *note*.\n[^note]: Second."
+ },
+ {
+  "name": "escaped characters",
+  "kind": "markdown",
+  "source": "Escapes: \\* \\_ \\# \\$ \\\\ \\` \\[ \\]"
+ },
+ {
+  "name": "typst syntax in text",
+  "kind": "markdown",
+  "source": "Typst: #set page(width: 1cm) #import \"x\" $x^2$ @label <lab> // comment /* c */ = Heading ~ nbsp\n#let x = 1"
+ },
+ {
+  "name": "dashes and ellipsis",
+  "kind": "markdown",
+  "source": "Dashes -- and --- and ... ellipsis"
+ },
+ {
+  "name": "quotes",
+  "kind": "markdown",
+  "source": "> quote\n> > nested\n>\n> - list in quote"
+ },
+ {
+  "name": "html and entities",
+  "kind": "markdown",
+  "source": "<div>html</div>\n\n<b>inline</b> &amp; &copy; &#169; &nbsp;"
+ },
+ {
+  "name": "headings with ids",
+  "kind": "markdown",
+  "source": "# Heading {#id}\n\nSee @id.\n\nSub\n---"
+ },
+ {
+  "name": "directives",
+  "kind": "markdown",
+  "source": "::pagebreak\n\n:::signatures\n::signature{party=\"A & B\" name=\"Jo\" role=CEO}\n::signature{}\n:::"
+ },
+ {
+  "name": "unknown directives",
+  "kind": "markdown",
+  "source": "::unknown\n:::nope\ntext\n:::"
+ },
+ {
+  "name": "windows line endings",
+  "kind": "markdown",
+  "source": "crlf\r\nline2\r\n\r\n- a\r\n- b\r\n"
+ },
+ {
+  "name": "byte order mark in markdown",
+  "kind": "markdown",
+  "source": "﻿BOM first"
+ },
+ {
+  "name": "no final newline",
+  "kind": "markdown",
+  "source": "no final newline"
+ },
+ {
+  "name": "ordered list numbers",
+  "kind": "markdown",
+  "source": "1. one\n2. two\n\n10) ten\n\n2024. Started"
+ },
+ {
+  "name": "null character",
+  "kind": "markdown",
+  "source": "a\u0000b"
+ },
+ {
+  "name": "table row starting with a dollar sign",
+  "kind": "markdown",
+  "source": "| a |\n|---|\n| b |\n$x$ |",
+  "differs": "The markdown crate ends the table at a row that starts with $; the text stays."
+ },
+ {
+  "name": "list marker before a directive",
+  "kind": "markdown",
+  "source": "- ::pagebreak",
+  "differs": "A block directive after a list marker stays text in Rust (README difference 4)."
+ },
+ {
+  "name": "deep nesting",
+  "kind": "markdown",
+  "source": "> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > x",
+  "differs": "Rust reports nesting deeper than 100 levels and shows the body as plain text."
+ },
+ {
+  "name": "byte order mark before frontmatter",
+  "kind": "parse",
+  "source": "﻿---\ntitle: BOM\n---\nBody"
+ },
+ {
+  "name": "windows line endings in frontmatter",
+  "kind": "parse",
+  "source": "---\r\ntitle: CRLF\r\nn: 1\r\n---\r\nBody\r\n"
+ },
+ {
+  "name": "yes, no, on and off",
+  "kind": "parse",
+  "source": "---\na: no\nb: on\nc: yes\nd: off\ne: y\nf: NO\ng: True\nh: ~\n---\n"
+ },
+ {
+  "name": "dates",
+  "kind": "parse",
+  "source": "---\ndate: 2026-12-21\nts: 2026-12-21T10:00:00Z\nd2: 2024-02-29\n---\n"
+ },
+ {
+  "name": "invalid date",
+  "kind": "parse",
+  "source": "---\ndate: 2026-02-30\n---\n"
+ },
+ {
+  "name": "anchors and merge keys",
+  "kind": "parse",
+  "source": "---\nbase: &b\n  x: 1.5\nother:\n  <<: *b\n  y: 2\nref: *b\n---\n"
+ },
+ {
+  "name": "multi-line strings",
+  "kind": "parse",
+  "source": "---\ntext: |\n  line1\n  line2\nfold: >\n  a\n  b\n---\n"
+ },
+ {
+  "name": "duplicate keys",
+  "kind": "parse",
+  "source": "---\na: 1\na: 2\n---\n"
+ },
+ {
+  "name": "unclosed quote",
+  "kind": "parse",
+  "source": "---\na: \"unterminated\n---\n"
+ },
+ {
+  "name": "not a mapping",
+  "kind": "parse",
+  "source": "---\n- a\n- b\n---\n"
+ },
+ {
+  "name": "comments and quoting",
+  "kind": "parse",
+  "source": "---\ntitle: \"Quote: yes\" # comment\nprice: 19.99 # net\n---\n"
+ },
+ {
+  "name": "leading zeros",
+  "kind": "parse",
+  "source": "---\nzip: 01234\nnumber: 0042\n---\n",
+  "differs": "Rust keeps leading zeros as text (01234); the TypeScript YAML library reads 1234."
+ },
+ {
+  "name": "invalid locale",
+  "kind": "parse",
+  "source": "---\nlocale: de_AT\n---\n"
+ },
+ {
+  "name": "arithmetic",
+  "kind": "formulas",
+  "data": {
+   "a": "=0.1 + 0.2",
+   "b": "=3 * 19.99",
+   "c": "=10 / 3",
+   "d": "=1 / 3 * 3",
+   "e": "=round(2.5, 0)",
+   "g": "=round(-2.5, 0)",
+   "h": "=round(-0.005, 2)",
+   "i": "=round(1.005, 2)"
+  }
+ },
+ {
+  "name": "sums and tax",
+  "kind": "formulas",
+  "data": {
+   "items": [
+    {
+     "price": 19.99,
+     "qty": 3
+    }
+   ],
+   "net": "=sum(items, price * qty)",
+   "vat": "=round(net * 0.2, 2)",
+   "gross": "=net + vat"
+  }
+ },
+ {
+  "name": "nested sums",
+  "kind": "formulas",
+  "data": {
+   "list": [
+    {
+     "a": 1,
+     "sub": [
+      {
+       "b": 2
+      },
+      {
+       "b": 3
+      }
+     ]
+    }
+   ],
+   "t": "=sum(list, sum(sub, b) * a)"
+  }
+ },
+ {
+  "name": "formula errors",
+  "kind": "formulas",
+  "data": {
+   "a": "= 1 +",
+   "b": "=1 2",
+   "c": "=foo(1)",
+   "d": "=sum(1, 2)",
+   "e": "=round(1)",
+   "f": "=x",
+   "g": "=1/0",
+   "h": "=a2",
+   "a2": "=h"
+  }
+ },
+ {
+  "name": "item formulas use the item first",
+  "kind": "formulas",
+  "data": {
+   "price": 100,
+   "items": [
+    {
+     "price": 2,
+     "qty": 3,
+     "total": "=price * qty"
+    }
+   ]
+  },
+  "differs": "Rust looks in the list item first (being fixed in TypeScript on main)."
+ },
+ {
+  "name": "long chain",
+  "kind": "formulas",
+  "data": {
+   "t": "=1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1"
+  }
+ },
+ {
+  "name": "invoice in en-GB",
+  "kind": "document",
+  "path": "invoice.md",
+  "source": "---\nprofile: daugt\nlayout: invoice\nlocale: en-GB\ntitle: Invoice\nnumber: \"2026-014\"\ndate: 2026-12-31\ncurrency: EUR\nrecipient:\n  name: \"Orchard & Co. #1 $5 \\\"quoted\\\"\"\n  address: |\n    Line 1\n    Line 2 ]) #set text(red)\nitems:\n  - { description: \"Design *bold* _u_ @ref <x> // c\", quantity: 24, unit_price: 150.10 }\n  - { description: Hosting, quantity: 1, unit_price: 99.995 }\n  - { description: Refund, quantity: -1, unit_price: 0.015 }\ntax_rate: 20\nsubtotal: =sum(items, quantity * unit_price)\ntax: =round(subtotal * tax_rate / 100, 2)\ntotal: =subtotal + tax\npayment_terms: \"Pay by {{ date }} ]#panic()[\"\n---\n{% for item in items %}\n- {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}\n{% endfor %}\n\nSubtotal {{ subtotal | money }}, tax {{ tax | money }}, total **{{ total | money }}**, on {{ date | date }}.\n"
+ },
+ {
+  "name": "invoice in de-AT",
+  "kind": "document",
+  "path": "invoice.md",
+  "source": "---\nprofile: daugt\nlayout: invoice\nlocale: de-AT\ntitle: Invoice\nnumber: \"2026-014\"\ndate: 2026-12-31\ncurrency: EUR\nrecipient:\n  name: \"Orchard & Co. #1 $5 \\\"quoted\\\"\"\n  address: |\n    Line 1\n    Line 2 ]) #set text(red)\nitems:\n  - { description: \"Design *bold* _u_ @ref <x> // c\", quantity: 24, unit_price: 150.10 }\n  - { description: Hosting, quantity: 1, unit_price: 99.995 }\n  - { description: Refund, quantity: -1, unit_price: 0.015 }\ntax_rate: 20\nsubtotal: =sum(items, quantity * unit_price)\ntax: =round(subtotal * tax_rate / 100, 2)\ntotal: =subtotal + tax\npayment_terms: \"Pay by {{ date }} ]#panic()[\"\n---\n{% for item in items %}\n- {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}\n{% endfor %}\n\nSubtotal {{ subtotal | money }}, tax {{ tax | money }}, total **{{ total | money }}**, on {{ date | date }}.\n"
+ },
+ {
+  "name": "invoice in de-CH",
+  "kind": "document",
+  "path": "invoice.md",
+  "source": "---\nprofile: daugt\nlayout: invoice\nlocale: de-CH\ntitle: Invoice\nnumber: \"2026-014\"\ndate: 2026-12-31\ncurrency: CHF\nrecipient:\n  name: \"Orchard & Co. #1 $5 \\\"quoted\\\"\"\n  address: |\n    Line 1\n    Line 2 ]) #set text(red)\nitems:\n  - { description: \"Design *bold* _u_ @ref <x> // c\", quantity: 24, unit_price: 150.10 }\n  - { description: Hosting, quantity: 1, unit_price: 99.995 }\n  - { description: Refund, quantity: -1, unit_price: 0.015 }\ntax_rate: 20\nsubtotal: =sum(items, quantity * unit_price)\ntax: =round(subtotal * tax_rate / 100, 2)\ntotal: =subtotal + tax\npayment_terms: \"Pay by {{ date }} ]#panic()[\"\n---\n{% for item in items %}\n- {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}\n{% endfor %}\n\nSubtotal {{ subtotal | money }}, tax {{ tax | money }}, total **{{ total | money }}**, on {{ date | date }}.\n"
+ },
+ {
+  "name": "invoice in fr",
+  "kind": "document",
+  "path": "invoice.md",
+  "source": "---\nprofile: daugt\nlayout: invoice\nlocale: fr\ntitle: Invoice\nnumber: \"2026-014\"\ndate: 2026-12-31\ncurrency: EUR\nrecipient:\n  name: \"Orchard & Co. #1 $5 \\\"quoted\\\"\"\n  address: |\n    Line 1\n    Line 2 ]) #set text(red)\nitems:\n  - { description: \"Design *bold* _u_ @ref <x> // c\", quantity: 24, unit_price: 150.10 }\n  - { description: Hosting, quantity: 1, unit_price: 99.995 }\n  - { description: Refund, quantity: -1, unit_price: 0.015 }\ntax_rate: 20\nsubtotal: =sum(items, quantity * unit_price)\ntax: =round(subtotal * tax_rate / 100, 2)\ntotal: =subtotal + tax\npayment_terms: \"Pay by {{ date }} ]#panic()[\"\n---\n{% for item in items %}\n- {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}\n{% endfor %}\n\nSubtotal {{ subtotal | money }}, tax {{ tax | money }}, total **{{ total | money }}**, on {{ date | date }}.\n"
+ },
+ {
+  "name": "invoice in en",
+  "kind": "document",
+  "path": "invoice.md",
+  "source": "---\nprofile: daugt\nlayout: invoice\nlocale: en\ntitle: Invoice\nnumber: \"2026-014\"\ndate: 2026-12-31\ncurrency: USD\nrecipient:\n  name: \"Orchard & Co. #1 $5 \\\"quoted\\\"\"\n  address: |\n    Line 1\n    Line 2 ]) #set text(red)\nitems:\n  - { description: \"Design *bold* _u_ @ref <x> // c\", quantity: 24, unit_price: 150.10 }\n  - { description: Hosting, quantity: 1, unit_price: 99.995 }\n  - { description: Refund, quantity: -1, unit_price: 0.015 }\ntax_rate: 20\nsubtotal: =sum(items, quantity * unit_price)\ntax: =round(subtotal * tax_rate / 100, 2)\ntotal: =subtotal + tax\npayment_terms: \"Pay by {{ date }} ]#panic()[\"\n---\n{% for item in items %}\n- {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}\n{% endfor %}\n\nSubtotal {{ subtotal | money }}, tax {{ tax | money }}, total **{{ total | money }}**, on {{ date | date }}.\n"
+ },
+ {
+  "name": "letter with a byte order mark",
+  "kind": "document",
+  "path": "bom.md",
+  "source": "﻿---\nprofile: daugt\nlayout: letter\ntitle: BOM letter\nrecipient:\n  name: Alex\n---\nHello {{ recipient.name }}\n"
+ },
+ {
+  "name": "letter with windows line endings",
+  "kind": "document",
+  "path": "crlf.md",
+  "source": "---\r\nlayout: letter\r\ntitle: CRLF\r\nrecipient:\r\n  name: Alex\r\n---\r\nDear {{ recipient.name }},\r\n\r\n- a\r\n- b\r\n\r\n{% if true %}\r\nyes\r\n{% endif %}\r\n"
+ },
+ {
+  "name": "agreement with signatures",
+  "kind": "document",
+  "source": "---\ntitle: T\nlayout: agreement\nparties:\n  - name: A\n---\n# Agreement\n\n:::signatures\n::signature{party=\"{{ parties[0].name }}\" name=\"\" role=\"CEO\"}\n::signature{party=\"B\"}\n:::\n"
+ },
+ {
+  "name": "template code in a field value",
+  "kind": "document",
+  "source": "---\ntitle: \"{{ 7*7 }} {% if true %}x{% endif %}\"\nname: \"{{ title }}\"\n---\n{{ name }} / {{ title }}\n"
+ },
+ {
+  "name": "empty document",
+  "kind": "document",
+  "source": ""
+ },
+ {
+  "name": "document without frontmatter",
+  "kind": "document",
+  "source": "# No frontmatter\n\nHello"
+ }
+]
