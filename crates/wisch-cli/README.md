@@ -33,6 +33,9 @@ Try asking: “Use Wisch to list this folder and check `bids/offer.md`.”
 The client starts Wisch over stdio. The folder is fixed until the client
 restarts the server; without `--workspace` it is the process's working
 directory, which can differ from the folder you have open.
+Even `--read-only` needs the [per-user state directory](#files-it-writes)
+to be writable and outside the workspace. It holds local filekit locks and
+version counters. Use the same state directory for all writers.
 
 Append `--read-only` to offer just `list_workspace`, `read_file`,
 `get_layout_fields`, `validate` and `render_preview`. Otherwise all
@@ -40,11 +43,34 @@ Append `--read-only` to offer just `list_workspace`, `read_file`,
 using an outdated version returns `stale`: read the file again before
 retrying. Only a person can mark a document as sent.
 
-`render_preview` returns the page count and up to six JPEG images in MCP
-image blocks. `prepare_export` checks and compiles the document and records
+`render_preview` returns the page count and warnings as JSON. To see the
+first six pages you need a client that displays MCP image blocks (JPEG).
+`prepare_export` checks and compiles the document and records
 an export in history, so it requires write access. It returns instructions
 instead of PDF bytes. To save the file, run `wisch render bids/offer.md`
-in the workspace. The compiler loads on the first preview or export.
+in the workspace. Each preview or export starts a separate compiler
+process. Compiler output cannot appear on the MCP connection.
+
+### Limits and interrupted work
+
+- Requests are limited to 1 MiB per JSON line. Extra argument names are
+  rejected. A field path and the value inserted there may nest 64 levels
+  in total. `read_file` accepts UTF-8 text up to 1 MiB and rejects PDFs,
+  NUL bytes and invalid UTF-8.
+- The server limits folder reads to 16 MiB per file and 48 MiB per tool
+  call, including assets and history. Tool results are limited to 4 MiB,
+  counting the JSON text fallback and images. For larger results use the
+  local CLI or read the files directly.
+- The serialized render project, including encoded assets, may occupy
+  32 MiB. The compiler worker has 30 seconds; cancellation or disconnect
+  stops it. These are not hard memory limits. Directory listing, analysis
+  and project composition happen before the worker timeout. Typst can
+  allocate memory and lay out all pages even for a six-page preview.
+- Cancelling a queued operation skips it. A file operation already underway
+  can finish. On disconnect the server allows up to two seconds for runtime
+  shutdown. Read the file again before retrying a disconnected write.
+  [Recovery after a crash](../wisch-core/README.md#recovering-an-interrupted-agent-edit)
+  explains how to check for an extra history snapshot.
 
 ### Desktop apps
 
@@ -95,3 +121,19 @@ Choose **Tunnel** when [connecting the app](https://developers.openai.com/apps-s
 also renders the sample documents into `target/cli-samples`;
 `node scripts/compare-pdfs.mjs target/cli-samples` then compares their text
 with the web app's.
+
+### MCP smoke check, 2026-12-24
+
+On Apple silicon, the first launch of a fresh release binary took 714 ms
+from process creation to the `initialize` reply (protocol `2025-11-25`,
+`WISCH_TEST_FORBID_COMPILER=1`). Ten more launches had a median of 6.6 ms.
+This includes macOS's first-launch check; the disk cache was not flushed.
+The child-process tests also cover the `2026-07-28` protocol without
+`initialize`.
+
+Claude Code 2.1.352, Codex CLI 0.177.4 and OpenCode 2.5.1 each called
+`list_workspace` on a read-only release server and returned `sample.md`.
+Codex used `mcpServer/tool/call` through its app server. For Claude Code
+and OpenCode, a local scripted model endpoint requested the tool and
+checked that the client sent the file name back. This checks transport and
+tool execution, not a hosted model's tool selection or image display.
