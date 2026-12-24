@@ -522,6 +522,9 @@ test('a workspace theme can be duplicated with its assets, renamed and deleted f
   await expect(nav.getByRole('button', { name: /Theme actions: classic/ })).toHaveCount(0)
 })
 
+/** A closing menu stays in the page for its animation and would match the next one's items. */
+const menuClosed = (page: Page) => expect(page.getByRole('menuitem')).toHaveCount(0)
+
 test('profiles and layouts can be duplicated, renamed and deleted', async ({ page }) => {
   const layout = '#set page(margin: 20mm)\n#include "body.typ"\n'
   await seedWorkspace(page, {
@@ -533,6 +536,7 @@ test('profiles and layouts can be duplicated, renamed and deleted', async ({ pag
 
   await nav.getByRole('button', { name: 'Profile actions: acme' }).click()
   await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await menuClosed(page)
   await expect(page).toHaveURL(/tab=profiles&id=acme-copy/)
   expect(await readWorkspaceFile(page, 'profiles/acme-copy.json')).toBe('{\n  "name": "Acme"\n}\n')
 
@@ -546,6 +550,7 @@ test('profiles and layouts can be duplicated, renamed and deleted', async ({ pag
 
   await nav.getByRole('button', { name: 'Profile actions: branch' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await menuClosed(page)
   await page.getByRole('dialog', { name: 'Delete profile?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(nav.getByRole('link', { name: 'branch' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'acme' })).toHaveAttribute('aria-current', 'page')
@@ -554,10 +559,12 @@ test('profiles and layouts can be duplicated, renamed and deleted', async ({ pag
   await page.goto('/settings?ws=browser&tab=layouts&id=house')
   await nav.getByRole('link', { name: 'house' }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await menuClosed(page)
   await expect(page).toHaveURL(/tab=layouts&id=house-copy/)
   expect(await readWorkspaceFile(page, 'layouts/house-copy.typ')).toBe(layout)
   await nav.getByRole('button', { name: 'Layout actions: house-copy' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await menuClosed(page)
   await page.getByRole('dialog', { name: 'Delete layout?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(nav.getByRole('link', { name: 'house-copy' })).toHaveCount(0)
   await expect.poll(() => readWorkspaceFile(page, 'layouts/house-copy.typ')).toBeNull()

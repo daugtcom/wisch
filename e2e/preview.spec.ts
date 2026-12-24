@@ -130,14 +130,16 @@ test('opens the live preview in a Document Picture-in-Picture window', async ({ 
   await page.getByRole('button', { name: 'Open in picture-in-picture' }).click()
   const pipState = () => page.evaluate(() => {
     const win = window.documentPictureInPicture.window
-    if (!win) return null
+    // The window exists a moment before the preview is mounted into it.
+    const preview = win?.document.querySelector('.pip-preview')
+    if (!win || !preview) return null
     const doc = win.document
     return {
       title: doc.title,
       theme: doc.documentElement.dataset.theme,
       pages: doc.querySelectorAll('.page').length,
       painted: doc.querySelectorAll('.page[data-painted]').length,
-      display: win.getComputedStyle(doc.querySelector('.pip-preview')!).display,
+      display: win.getComputedStyle(preview).display,
     }
   })
   await expect.poll(pipState).toMatchObject({ title: 'Preview · Wisch', theme: 'light', pages: 2, display: 'flex' })
