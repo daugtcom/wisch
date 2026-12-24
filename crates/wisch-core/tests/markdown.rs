@@ -76,3 +76,78 @@ fn html() {
     );
     assert_eq!(to_html("[x](JavaScript:alert(1))"), "<p>x</p>");
 }
+
+/// Run `f` on a thread with a 1 MiB stack, the default WebAssembly stack.
+fn on_small_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    let thread = std::thread::Builder::new().stack_size(1 << 20).spawn(f);
+    match thread.map(std::thread::JoinHandle::join) {
+        Ok(Ok(value)) => value,
+        _ => panic!("the thread failed"),
+    }
+}
+
+#[test]
+fn deep_nesting_is_a_problem() {
+    let indented: String = (0..300)
+        .map(|i| format!("{}- x\n", "  ".repeat(i)))
+        .collect();
+    let bodies = [
+        format!("{}x", "> ".repeat(5000)),
+        format!("{}x", "- ".repeat(5000)),
+        format!("{0}x{0}", "*".repeat(5000)),
+        format!("{0}x{0}", "_".repeat(3000)),
+        format!(
+            "{}x\n{}",
+            ":::signatures\n".repeat(500),
+            ":::\n".repeat(500)
+        ),
+        format!("{}x{}", "[".repeat(3000), "](u)".repeat(3000)),
+        indented,
+    ];
+    for body in bodies {
+        let (codes, typst, html) = on_small_stack(move || {
+            let result = to_typst(&body);
+            let html = to_html(&body);
+            let codes: Vec<String> = result["diagnostics"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| p["code"].as_str().unwrap_or_default().to_owned())
+                .collect();
+            (
+                codes,
+                result["typst"].as_str().unwrap_or_default().to_owned(),
+                html,
+            )
+        });
+        assert_eq!(codes, ["nesting-too-deep"]);
+        // The text is still shown, as plain text.
+        assert!(typst.contains('x') && html.contains('x'));
+    }
+    // Right at the limits it still converts, also on the small stack.
+    let at_limit = [
+        format!("{}x", "> ".repeat(100)),
+        format!("{}x", "- ".repeat(100)),
+        format!("{0}x{0}", "*".repeat(400)),
+        format!("{}x{}", "[".repeat(400), "](u)".repeat(400)),
+        format!("{}x\n{}", ":::note\n".repeat(100), ":::\n".repeat(100)),
+        "~5 kg ".repeat(1000),
+        "| ~a [b |\n".repeat(1000),
+    ];
+    for body in at_limit {
+        let problems = on_small_stack(move || {
+            let result = to_typst(&body);
+            to_html(&body);
+            result["diagnostics"].clone()
+        });
+        let deep = problems.as_array().into_iter().flatten();
+        assert!(deep.into_iter().all(|p| p["code"] != "nesting-too-deep"));
+    }
+    // Markers at the end of a line.
+    for body in ["1.", "- ", ">", "2)\n3.", "*", "\\"] {
+        assert!(codes(body).is_empty(), "{body}");
+    }
+    // Ordinary nesting is fine.
+    let normal = format!("{}x\n\n{1}x{1}", "> ".repeat(20), "**");
+    assert!(codes(&normal).is_empty());
+}

@@ -6,7 +6,7 @@ use markdown::mdast::{self, AlignKind, Node};
 
 const CELL_STYLE: &str = "border:1px solid #c8c8c8;padding:4px 8px;vertical-align:top";
 
-fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
