@@ -1,15 +1,44 @@
+//! Shared problem shape, sorting and the export gate. Mirrors
+//! src/core/diagnostics.
 use super::*;
+
+/// Turn module problems into shared problems from `source`. Lines are
+/// counted from `start`; a path names the file for frontmatter problems,
+/// the theme `file` when empty, and a field otherwise.
 pub fn adapt(source: &str, items: &Value, start: usize, file: &str) -> Value {
-    Value::Array(array(items).iter().map(|d|{
-        let mut result=json!({"severity":d["severity"],"code":d["code"],"message":d["message"],"source":source});
-        if let Some(line)=d["line"].as_u64(){result["location"]=json!({"line":line.saturating_add(start.saturating_sub(1) as u64)})}
-        else if let Some(path)=d["path"].as_str(){
-            result["location"]=if source=="frontmatter"{json!({"file":path})}else if path.is_empty(){json!({"file":file})}else{json!({"field":path})}
-        }
-        if d["suggestion"].is_string(){result["suggestion"]=d["suggestion"].clone()}
-        result
-    }).collect())
+    let adapted = array(items)
+        .iter()
+        .map(|item| adapt_one(source, item, start, file))
+        .collect();
+    Value::Array(adapted)
 }
+
+fn adapt_one(source: &str, item: &Value, start: usize, file: &str) -> Value {
+    let mut result = json!({
+        "severity": item["severity"],
+        "code": item["code"],
+        "message": item["message"],
+        "source": source
+    });
+    if let Some(line) = item["line"].as_u64() {
+        let offset = start.saturating_sub(1) as u64;
+        result["location"] = json!({"line": line.saturating_add(offset)});
+    } else if let Some(path) = item["path"].as_str() {
+        result["location"] = if source == "frontmatter" {
+            json!({"file": path})
+        } else if path.is_empty() {
+            json!({"file": file})
+        } else {
+            json!({"field": path})
+        };
+    }
+    if item["suggestion"].is_string() {
+        result["suggestion"] = item["suggestion"].clone();
+    }
+    result
+}
+
+/// Sort key: line problems first, then field, then file problems.
 fn location(d: &Value) -> (u8, u64, u64, &str) {
     let l = &d["location"];
     if let Some(line) = l["line"].as_u64() {
