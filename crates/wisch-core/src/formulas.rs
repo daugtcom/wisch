@@ -289,7 +289,8 @@ impl Evaluation {
             Expr::Number(n) => Ok(n.clone()),
             Expr::Field(name) => self.cell(&self.resolve(name, scope)?),
             Expr::Op(op, a, b) => {
-                let x = self.eval(a, scope, depth + 1)?;
+                // `a + b + c` nests to the left; the token limit bounds that.
+                let x = self.eval(a, scope, depth)?;
                 let y = self.eval(b, scope, depth + 1)?;
                 let v = match op {
                     '+' => x + y,

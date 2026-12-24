@@ -18,6 +18,14 @@ fn problems(result: &Value) -> Vec<(String, String)> {
 }
 
 #[test]
+fn long_sums() {
+    let terms = vec!["1"; 250].join(" + ");
+    let result = compute(&json!({"total": format!("={terms}")}));
+    assert_eq!(result["data"]["total"], 250);
+    assert!(problems(&result).is_empty());
+}
+
+#[test]
 fn item_fields_come_first() {
     // A formula in a list item uses the item's own fields, then the
     // document's, even when the document has fields of the same name.
