@@ -310,7 +310,7 @@ impl Evaluation {
                 let n = self.eval(b, scope, depth + 1)?;
                 let places = n
                     .to_u32()
-                    .filter(|p| *p <= 1_000_000_000 && Decimal::from(*p) == n)
+                    .filter(|p| *p <= 1_000_000_000 && n == *p)
                     .ok_or_else(|| {
                         bad("The second argument to round must be a non-negative integer.")
                     })?;
