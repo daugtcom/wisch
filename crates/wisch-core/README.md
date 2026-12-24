@@ -287,8 +287,6 @@ their pure functions replay without a difference):
 
 Small differences that are not fixed yet, with what people see:
 
-- A YAML alias of a decimal loses the written digits: `a: &v 1.10` prints
-  `1.10`, `b: *v` prints `1.1`.
 - In a GFM table, a row that starts with `$` (`$5 | ok`) ends the table; the
   row is printed as a paragraph after it, with its `|`.
 - `{%- if x -%}` with whitespace control trims all surrounding whitespace,
@@ -297,13 +295,6 @@ Small differences that are not fixed yet, with what people see:
   that contains a comment with a single value, turning a value into a
   mapping, or changing an anchored value. The edit fails and the source stays
   unchanged; the TypeScript core makes the edit and drops the comment.
-- The line of a duplicate YAML key can point at an earlier key with the same
-  name in another mapping, and an odd number of `"` in the frontmatter can
-  make any syntax error read "Missing closing quote".
-- Filter arguments must have the right type: `number("2")` or `number(2.5)`
-  stops the template with a MiniJinja message, where TypeScript accepted them.
-- The marker of an indexed path keeps the brackets: `⟨items[5].n⟩`, where
-  TypeScript writes `⟨items.5.n⟩`.
 
 ## TypeScript tests without a Rust counterpart
 
