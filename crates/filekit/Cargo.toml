@@ -8,11 +8,14 @@ publish = false
 workspace = true
 
 [features]
-folder = ["dep:cap-std", "dep:cap-fs-ext"]
+folder = ["dep:cap-std", "dep:cap-fs-ext", "dep:xattr"]
 
 [dependencies]
 cap-std = { version = "4", optional = true }
 cap-fs-ext = { version = "4", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+xattr = { version = "1.7", optional = true }
 
 [dev-dependencies]
 futures-lite = "2"

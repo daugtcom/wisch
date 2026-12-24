@@ -130,6 +130,30 @@ fn metadata_only_change_keeps_tag_and_new_files_follow_umask() {
 
 #[cfg(unix)]
 #[test]
+fn extended_attributes_survive_replacement() {
+    let root = tempdir().unwrap();
+    let (s, _state) = open(root.path());
+    let path = root.path().join("x");
+    let first = block_on(s.write("x", b"old", Expected::Any)).unwrap();
+    let names = [
+        "user.test",
+        #[cfg(target_os = "macos")]
+        "com.apple.metadata:_kMDItemUserTags",
+    ];
+    for name in names {
+        xattr::set(&path, name, b"keep").unwrap();
+    }
+    block_on(s.write("x", b"new", Expected::Tag(&first))).unwrap();
+    for name in names {
+        assert_eq!(
+            xattr::get(&path, name).unwrap().as_deref(),
+            Some(b"keep".as_slice())
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn unreadable_names_do_not_hide_siblings() {
     let root = tempdir().unwrap();
     let (s, _state) = open(root.path());

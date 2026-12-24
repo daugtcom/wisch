@@ -32,7 +32,7 @@ impl Folder {
             writable(meta)?;
         }
         let (mut temp, file) = Temporary::create(&dir, &self.state, &path, old.is_some())?;
-        stage(file, bytes, old.as_ref(), &self.floor()?)?;
+        stage(file, bytes, old.as_ref(), &dir, name, &self.floor()?)?;
         let new_tag = temp.tag()?;
         staged();
         self.check_root()?;
@@ -140,18 +140,56 @@ impl<'a> Temporary<'a> {
     }
 }
 
-fn stage(mut file: Handle, bytes: &[u8], old: Option<&Metadata>, floor: &Handle) -> Result<()> {
+fn stage(
+    mut file: Handle,
+    bytes: &[u8],
+    old: Option<&Metadata>,
+    dir: &Dir,
+    name: &str,
+    floor: &Handle,
+) -> Result<()> {
     file.write_all(bytes)?;
     file.flush()?;
-    if let Some(_meta) = old {
-        #[cfg(unix)]
-        {
-            use cap_std::fs::MetadataExt;
-            use std::os::unix::fs::PermissionsExt;
-            file.set_permissions(std::fs::Permissions::from_mode(_meta.mode() & 0o777))?;
-        }
+    if let Some(meta) = old {
+        copy_metadata(dir, name, meta, &file)?;
     }
     super::state::stamp(&file, floor)?;
     file.sync_all()?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn copy_metadata(dir: &Dir, name: &str, meta: &Metadata, file: &Handle) -> Result<()> {
+    use cap_std::fs::MetadataExt;
+    use std::os::unix::fs::PermissionsExt;
+    use xattr::FileExt;
+    let source = super::open_file(dir, name)?;
+    file.set_permissions(std::fs::Permissions::from_mode(meta.mode() & 0o777))?;
+    let names = match source.list_xattr() {
+        Err(e) if e.kind() == ErrorKind::Unsupported => return Ok(()),
+        result => result?,
+    };
+    for key in names {
+        // Never transfer privileges or filesystem-managed compression data.
+        #[cfg(target_os = "linux")]
+        if !key.as_encoded_bytes().starts_with(b"user.") {
+            continue;
+        }
+        #[cfg(target_os = "macos")]
+        if matches!(
+            key.to_str(),
+            Some("com.apple.decmpfs" | "com.apple.macl" | "com.apple.provenance")
+        ) {
+            continue;
+        }
+        if let Some(value) = source.get_xattr(&key)? {
+            file.set_xattr(&key, &value)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn copy_metadata(_: &Dir, _: &str, _: &Metadata, _: &Handle) -> Result<()> {
     Ok(())
 }
