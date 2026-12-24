@@ -5,6 +5,11 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { normalizePath } from '../src/core/storage/provider'
 
+function normalized(path) {
+  const result = normalizePath(path)
+  return result.ok ? result.value : null
+}
+
 export function nodeFolder(root) {
   // Tags of files this provider wrote, with the stat they were written at,
   // so two writes in the same millisecond still get different tags.
@@ -21,11 +26,6 @@ export function nodeFolder(root) {
     } catch {
       return null
     }
-  }
-
-  function normalized(path) {
-    const result = normalizePath(path)
-    return result.ok ? result.value : null
   }
 
   async function walk(dir, prefix, out) {

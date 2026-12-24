@@ -27,7 +27,7 @@ test('reference documents', async () => {
   await compiler.init({ getModule: () => wasm, beforeBuild: [loadFonts(fonts, { assets: false })] })
   const samples = []
   // Longer documents with several pages, tables, lists, footnotes and signatures.
-  const long = Object.fromEntries(readdirSync('scripts/samples').sort()
+  const long = Object.fromEntries(readdirSync('scripts/samples').toSorted()
     .map(file => [file, readFileSync(`scripts/samples/${file}`, 'utf8')]))
   for (const [path, source] of Object.entries({ ...SPEC_EXAMPLES, 'plain.md': '# A note\n\nHello.', ...long })) {
     const provider = new MemoryWorkspace({ 'profiles/daugt.json': EXAMPLE_PROFILE, [path]: source }).open()
@@ -57,5 +57,6 @@ test('reference documents', async () => {
 
 // The Rust agent commands must offer exactly these tools and schemas.
 test('agent tool schemas', () => {
+  expect(AGENT_COMMAND_SCHEMAS).toHaveLength(12)
   writeFileSync('fixtures/core/agent-schemas.json', JSON.stringify(AGENT_COMMAND_SCHEMAS, null, 2) + '\n')
 })
