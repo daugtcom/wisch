@@ -1,0 +1,79 @@
+//! The command line: commands, arguments and their help texts.
+use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "wisch",
+    version,
+    about = "Check Markdown documents and create their PDFs.",
+    disable_help_subcommand = false,
+    after_help = "Run `wisch` alone for an overview."
+)]
+pub struct Cli {
+    /// The workspace folder. Defaults to the current folder.
+    #[arg(long, global = true, value_name = "DIR")]
+    pub workspace: Option<PathBuf>,
+
+    /// Print the result as JSON, in the shape the agent tools use.
+    #[arg(long, global = true)]
+    pub json: bool,
+
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Command {
+    /// Set up this folder: your details, language, currency and layout.
+    Init(InitArgs),
+    /// List the problems in a document and how to fix them.
+    Validate {
+        /// The document, such as bids/offer.md.
+        file: PathBuf,
+    },
+    /// Create the PDF of a document.
+    Render(RenderArgs),
+    /// Show the fields a layout reads.
+    Fields {
+        /// A layout name, such as invoice.
+        layout: String,
+    },
+    /// Print the format guide for writing documents and templates.
+    Guide,
+    // `wisch mcp` (issue 75) will be added here.
+}
+
+#[derive(Args, Debug, Default)]
+pub struct InitArgs {
+    /// Your name or your company's name.
+    #[arg(long)]
+    pub name: Option<String>,
+    /// Your postal address. Use \n for line breaks.
+    #[arg(long)]
+    pub address: Option<String>,
+    /// The language of your documents, such as en-GB or de-AT.
+    #[arg(long, value_name = "TAG")]
+    pub language: Option<String>,
+    /// Your usual currency, such as EUR.
+    #[arg(long, value_name = "CODE")]
+    pub currency: Option<String>,
+    /// The layout new documents use, such as letter.
+    #[arg(long)]
+    pub layout: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct RenderArgs {
+    /// The document, such as bids/offer.md.
+    pub file: PathBuf,
+    /// Where to write the PDF. Defaults to the document's name with .pdf.
+    #[arg(short, long, value_name = "PDF")]
+    pub output: Option<PathBuf>,
+    /// Replace an existing PDF.
+    #[arg(long)]
+    pub force: bool,
+    /// Render again whenever a file in the workspace changes.
+    #[arg(long)]
+    pub watch: bool,
+}
