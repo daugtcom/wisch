@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::io;
 
+mod batch;
 mod memory;
+pub use batch::Change;
 pub use memory::Memory;
 #[cfg(feature = "folder")]
 mod folder;
@@ -172,6 +174,22 @@ fn check_creation(input: &str, path: &str) -> Result<()> {
 pub trait Storage {
     async fn list(&self) -> Result<Vec<Entry>>;
     async fn read(&self, path: &str) -> Result<File>;
+    async fn read_limited(&self, path: &str, limit: usize) -> Result<File> {
+        let file = self.read(path).await?;
+        check_size(file.bytes.len() as u64, limit)?;
+        Ok(file)
+    }
+
+    /// Check a source version, then apply related changes in order.
+    /// Folder holds its writer lock through the checks, writes and undo.
+    async fn commit(
+        &self,
+        path: &str,
+        expected: Expected<'_>,
+        changes: &[Change],
+    ) -> Result<Option<Tag>> {
+        batch::apply(self, path, expected, changes).await
+    }
     async fn write(&self, path: &str, bytes: &[u8], expected: Expected<'_>) -> Result<Tag>;
     async fn delete(&self, path: &str, expected: Option<&str>) -> Result<()>;
     async fn mkdir(&self, path: &str) -> Result<()>;
@@ -186,6 +204,17 @@ pub trait Storage {
             previous: Some(snapshot(self.list().await?, &BTreeMap::new())),
         })
     }
+}
+
+fn check_size(size: u64, limit: usize) -> Result<()> {
+    if size > limit as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::FileTooLarge,
+            format!("file exceeds {limit} bytes"),
+        )
+        .into());
+    }
+    Ok(())
 }
 
 #[derive(Debug, PartialEq, Eq)]

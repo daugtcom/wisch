@@ -10,6 +10,19 @@ fn open(root: &Path) -> (Folder, TempDir) {
 }
 
 #[test]
+fn read_budget_is_shared_by_clones_and_reset_per_operation() {
+    let root = tempdir().unwrap();
+    let (folder, _state) = open(root.path());
+    fs::write(root.path().join("a"), b"abcd").unwrap();
+    fs::write(root.path().join("b"), b"12345").unwrap();
+    let limited = folder.clone().with_read_limits(4, 7);
+    assert!(block_on(limited.read("b")).is_err());
+    assert!(block_on(limited.read("a")).is_ok());
+    assert!(block_on(limited.clone().read("a")).is_err());
+    assert!(block_on(folder.read("b")).is_ok());
+}
+
+#[test]
 fn writer_wait_is_bounded_even_if_lock_path_is_removed() {
     let root = tempdir().unwrap();
     let (s, state) = open(root.path());

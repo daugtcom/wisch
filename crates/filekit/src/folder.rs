@@ -7,6 +7,7 @@ use std::fs::File as Handle;
 use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod state;
 #[cfg(test)]
@@ -19,6 +20,10 @@ pub struct Folder {
     location: PathBuf,
     state: Arc<Dir>,
     state_location: PathBuf,
+    // Only the private clone in commit shares a guard across replacements.
+    writer: Option<Arc<Handle>>,
+    read_limit: usize,
+    remaining: Option<Arc<AtomicUsize>>,
 }
 
 fn tag(meta: &Metadata) -> Tag {
@@ -75,6 +80,13 @@ fn sync_parent(_dir: &Dir) {
 }
 
 impl Folder {
+    /// Limit a single operation, including reads through cloned handles.
+    pub fn with_read_limits(mut self, per_file: usize, total: usize) -> Self {
+        self.read_limit = per_file;
+        self.remaining = Some(Arc::new(AtomicUsize::new(total)));
+        self
+    }
+
     // Keep an open parent through the final operation. Replacing a path
     // component with a link cannot redirect these handle-relative operations.
     fn directory(&self, parts: &str, input: &str, create: bool) -> Result<Dir> {
@@ -97,15 +109,19 @@ impl Folder {
         Ok((self.directory(parts, input, create)?, name))
     }
 
-    fn read_once(&self, path: &str, input: &str) -> Result<File> {
+    fn read_once(&self, path: &str, input: &str, limit: usize) -> Result<File> {
         let (dir, name) = self.parent(path, input, false)?;
         if file_meta(&dir, name, input)?.is_none() {
             return Err(Error::NotFound(input.into()));
         }
-        let mut file = open_file(&dir, name)?;
-        let before = tag(&file.metadata()?);
+        let file = open_file(&dir, name)?;
+        let meta = file.metadata()?;
+        super::check_size(meta.len(), limit)?;
+        let before = tag(&meta);
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
+        file.take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes)?;
+        super::check_size(bytes.len() as u64, limit)?;
         let actual = file_meta(&dir, name, input)?.as_ref().map(tag);
         if actual.as_ref() != Some(&before) {
             return Err(Error::Conflict {
@@ -190,9 +206,36 @@ impl Storage for Folder {
     }
 
     async fn read(&self, input: &str) -> Result<File> {
+        self.read_limited(input, usize::MAX).await
+    }
+
+    async fn read_limited(&self, input: &str, limit: usize) -> Result<File> {
         self.check_root()?;
         let path = normalize(input)?;
-        retry_read(|| self.read_once(&path, input))
+        let mut limit = limit.min(self.read_limit);
+        if let Some(remaining) = &self.remaining {
+            limit = limit.min(remaining.load(Ordering::Relaxed));
+        }
+        let file = retry_read(|| self.read_once(&path, input, limit))?;
+        if let Some(remaining) = &self.remaining {
+            remaining
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                    n.checked_sub(file.bytes.len())
+                })
+                .map_err(|_| io::Error::new(ErrorKind::FileTooLarge, "read budget exhausted"))?;
+        }
+        Ok(file)
+    }
+
+    async fn commit(
+        &self,
+        path: &str,
+        expected: Expected<'_>,
+        changes: &[super::Change],
+    ) -> Result<Option<Tag>> {
+        let mut locked = self.clone();
+        locked.writer = Some(self.lock()?);
+        super::batch::apply(&locked, path, expected, changes).await
     }
 
     async fn write(&self, input: &str, bytes: &[u8], expected: Expected<'_>) -> Result<Tag> {

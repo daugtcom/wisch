@@ -40,6 +40,9 @@ impl Folder {
             location,
             state: Arc::new(state),
             state_location: state_path.join(key),
+            writer: None,
+            read_limit: usize::MAX,
+            remaining: None,
         })
     }
 
@@ -60,8 +63,12 @@ impl Folder {
         Ok(())
     }
 
-    pub(super) fn lock(&self) -> Result<Handle> {
-        self.lock_for(Duration::from_secs(3))
+    pub(super) fn lock(&self) -> Result<Arc<Handle>> {
+        if let Some(guard) = &self.writer {
+            self.check_writer()?;
+            return Ok(guard.clone());
+        }
+        self.lock_for(Duration::from_secs(3)).map(Arc::new)
     }
 
     pub(super) fn lock_for(&self, timeout: Duration) -> Result<Handle> {

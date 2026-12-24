@@ -9,6 +9,12 @@ outside the tree and outside cloud sync. All writers on this machine should use
 the same directory. Filekit creates a subdirectory per root, keyed by filesystem
 and directory ID. Keep that state directory in place while the folder is open.
 
+`read_limited` rejects a file larger than the requested byte count. Folder
+checks the opened file size and also caps the actual read in case it grows.
+`folder.clone().with_read_limits(per_file, total)` gives one operation a
+budget shared by its clones. The default trait implementation for providers
+without bounded I/O checks after reading.
+
 ```rust
 use filekit::{Expected, Result, Storage};
 
@@ -78,6 +84,16 @@ After a clock rollback, state loss or remount with a different device ID,
 reusing a file ID, size and timestamp could repeat a historical tag.
 
 ### Replacement and recovery
+
+`commit(path, expected, changes)` checks the source version and applies
+conditional replacements in order. On Folder one writer lock covers that
+check, the changes and any rollback. The default for other providers is the
+same sequence without a lock. Put the primary file last: on an error, earlier
+files are restored in reverse order only if their tags still match. Restoration
+changes tags. Undo stops and reports the affected path if it cannot restore
+a file, because it may still point to an earlier one. Empty directories can
+remain. Readers can observe intermediate states. There is no multi-file
+crash journal; callers must make each prefix recoverable.
 
 Writes sync a sibling temporary file, check the target again, then rename.
 Editors ignoring the lock can still lose an edit between the last check and
