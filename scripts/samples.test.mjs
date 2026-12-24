@@ -8,6 +8,7 @@ import { renderDocument } from '../src/core/pipeline'
 import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
 import { fillPlaceholders } from '../src/core/placeholders'
 import { BUILTIN_DOCUMENT_LANGUAGES } from '../src/app/document-languages'
+import { AGENT_COMMAND_SCHEMAS } from '../src/core/agent-commands'
 
 test('locale matrix', () => {
   for (const { tag: locale } of BUILTIN_DOCUMENT_LANGUAGES) {
@@ -52,4 +53,9 @@ test('reference documents', async () => {
       diagnostics: analysis.diagnostics, main: result.typst.main, body: new TextDecoder().decode(result.typst.files['body.typ']) })
   }
   writeFileSync('fixtures/core/samples.json', JSON.stringify(samples, null, 2) + '\n')
+})
+
+// The Rust agent commands must offer exactly these tools and schemas.
+test('agent tool schemas', () => {
+  writeFileSync('fixtures/core/agent-schemas.json', JSON.stringify(AGENT_COMMAND_SCHEMAS, null, 2) + '\n')
 })
