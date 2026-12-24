@@ -147,12 +147,14 @@ impl Job<'_> {
         }
         println!("{}", workspace::shown(&self.target));
         if self.context.terminal.stderr_decorated {
-            let seconds = started.elapsed().as_secs_f32();
+            let elapsed = started.elapsed();
+            let took = if elapsed.as_secs() == 0 {
+                format!("{} ms", elapsed.as_millis())
+            } else {
+                format!("{:.1} s", elapsed.as_secs_f32())
+            };
             let page_word = if pages == 1 { "page" } else { "pages" };
-            eprintln!(
-                "{}",
-                dim(&format!("{pages} {page_word} in {seconds:.1} s"), true)
-            );
+            eprintln!("{}", dim(&format!("{pages} {page_word} in {took}"), true));
         }
     }
 
