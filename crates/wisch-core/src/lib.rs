@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod document;
 pub mod formulas;
 mod js;
+pub mod layouts;
 pub mod markdown;
 mod paths;
 pub mod placeholders;

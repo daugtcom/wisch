@@ -26,6 +26,8 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
             inputs[1].as_str().unwrap_or("a4")
         )),
         "typstString" => json!(theme::string(first)),
+        "parseLayoutFields" => layouts::parse(first),
+        "validateAgainstLayout" => layouts::validate(&inputs[0], &inputs[1], &inputs[2]),
         "computeFormulas" => formulas::compute(&inputs[0]),
         "parseDocument" => document::parse(first, second),
         "recordSettings" => {
