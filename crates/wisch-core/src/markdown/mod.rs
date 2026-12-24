@@ -32,12 +32,8 @@ fn empty_root() -> markdown::mdast::Node {
 
 fn parse(body: &str) -> Parsed {
     if let Some(line) = nesting::too_deep(body) {
-        let prepared = directives::Prepared {
-            markdown: body.to_owned(),
-            directives: Vec::new(),
-        };
         return Parsed {
-            prepared,
+            prepared: directives::Prepared::unchanged(body),
             root: empty_root(),
             too_deep: Some(line),
         };
@@ -58,6 +54,7 @@ impl Parsed {
         tree::Tree {
             source: &self.prepared.markdown,
             directives: &self.prepared.directives,
+            marks: self.prepared.marks,
         }
     }
     fn children(&self) -> &[markdown::mdast::Node] {

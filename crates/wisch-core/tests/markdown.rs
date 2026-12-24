@@ -151,3 +151,18 @@ fn deep_nesting_is_a_problem() {
     let normal = format!("{}x\n\n{1}x{1}", "> ".repeat(20), "**");
     assert!(codes(&normal).is_empty());
 }
+
+#[test]
+fn private_use_text_is_not_a_directive() {
+    let fake = "\u{E000}0\u{E001}";
+    assert_eq!(
+        typst(&format!("::pagebreak\n\n{fake}")),
+        format!("#pagebreak()\n\n{fake}")
+    );
+    let signatures = format!("A\n\n{fake}\n\n:::signatures\n::signature{{name=X}}\n:::");
+    assert_eq!(
+        typst(&signatures),
+        format!("A\n\n{fake}\n\n#wisch-signatures(((party: none, name: \"X\", role: none),))")
+    );
+    assert!(codes(&signatures).is_empty());
+}

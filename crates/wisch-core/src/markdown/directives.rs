@@ -8,8 +8,28 @@
 //! inside a code block, prints as the original line.
 use std::collections::BTreeMap;
 
-const TOKEN_START: char = '\u{E000}';
-const TOKEN_END: char = '\u{E001}';
+/// The two private-use characters around a token. They are chosen per body
+/// so that neither occurs in it; text can never pose as a token.
+#[derive(Clone, Copy, Debug)]
+pub struct Marks {
+    start: char,
+    end: char,
+}
+
+impl Marks {
+    fn for_body(body: &str) -> Marks {
+        let unused = |c: &char| !body.contains(*c);
+        let mut free = ('\u{E000}'..='\u{F8FF}').filter(unused);
+        match (free.next(), free.next()) {
+            (Some(start), Some(end)) => Marks { start, end },
+            // Only a body with all 6400 private-use characters gets here.
+            _ => Marks {
+                start: '\u{E000}',
+                end: '\u{E001}',
+            },
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -38,9 +58,22 @@ pub struct Directive {
 pub struct Prepared {
     pub markdown: String,
     pub directives: Vec<Directive>,
+    pub marks: Marks,
+}
+
+impl Prepared {
+    /// A body that is used as it is, without directives.
+    pub fn unchanged(body: &str) -> Prepared {
+        Prepared {
+            markdown: body.to_owned(),
+            directives: Vec::new(),
+            marks: Marks::for_body(body),
+        }
+    }
 }
 
 pub fn prepare(body: &str) -> Prepared {
+    let marks = Marks::for_body(body);
     let mut markdown = String::with_capacity(body.len());
     let mut directives = Vec::new();
     // Colons of the open containers. A bare `:::` is only a closing fence
@@ -72,7 +105,7 @@ pub fn prepare(body: &str) -> Prepared {
         match parsed.filter(|_| keep) {
             Some(directive) => {
                 markdown.push_str(prefix);
-                markdown.push_str(&token(directives.len()));
+                markdown.push_str(&token(directives.len(), marks));
                 directives.push(directive);
             }
             None => markdown.push_str(line),
@@ -81,11 +114,12 @@ pub fn prepare(body: &str) -> Prepared {
     Prepared {
         markdown,
         directives,
+        marks,
     }
 }
 
-fn token(index: usize) -> String {
-    format!("{TOKEN_START}{index}{TOKEN_END}")
+fn token(index: usize, marks: Marks) -> String {
+    format!("{}{index}{}", marks.start, marks.end)
 }
 
 /// Indentation and blockquote markers before the content of a line.
@@ -95,27 +129,27 @@ fn split_prefix(line: &str) -> (&str, &str) {
 }
 
 /// The directive index when `text` is exactly one token.
-pub fn token_index(text: &str) -> Option<usize> {
+pub fn token_index(text: &str, marks: Marks) -> Option<usize> {
     text.trim()
-        .strip_prefix(TOKEN_START)?
-        .strip_suffix(TOKEN_END)?
+        .strip_prefix(marks.start)?
+        .strip_suffix(marks.end)?
         .parse()
         .ok()
 }
 
 /// Put the original lines back in place of tokens.
-pub fn restore(text: &str, directives: &[Directive]) -> String {
-    if !text.contains(TOKEN_START) {
+pub fn restore(text: &str, directives: &[Directive], marks: Marks) -> String {
+    if !text.contains(marks.start) {
         return text.to_owned();
     }
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(start) = rest.find(TOKEN_START) {
+    while let Some(start) = rest.find(marks.start) {
         out.push_str(&rest[..start]);
         let after = &rest[start..];
-        let end = after.find(TOKEN_END).map(|e| e + TOKEN_END.len_utf8());
+        let end = after.find(marks.end).map(|e| e + marks.end.len_utf8());
         let original = end
-            .and_then(|e| token_index(&after[..e]))
+            .and_then(|e| token_index(&after[..e], marks))
             .and_then(|i| directives.get(i));
         match (end, original) {
             (Some(end), Some(directive)) => {
@@ -123,8 +157,8 @@ pub fn restore(text: &str, directives: &[Directive]) -> String {
                 rest = &after[end..];
             }
             _ => {
-                out.push(TOKEN_START);
-                rest = &after[TOKEN_START.len_utf8()..];
+                out.push(marks.start);
+                rest = &after[marks.start.len_utf8()..];
             }
         }
     }

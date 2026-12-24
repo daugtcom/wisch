@@ -356,6 +356,7 @@ impl<'a> Converter<'a> {
             tree: Tree {
                 source: label,
                 directives: self.tree.directives,
+                marks: self.tree.marks,
             },
             diagnostics: Vec::new(),
             labels: self.labels.clone(),
