@@ -27,19 +27,6 @@ async function findEntry(provider: StorageProvider, documentPath: string, entryI
   return { ok: true, value: found }
 }
 
-function bodyStartOffset(source: string): number {
-  const lines = source.split('\n')
-  if (lines.length === 0 || lines[0].trim() !== '---') return source.length
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i].trim() === '---') {
-      let off = 0
-      for (let j = 0; j <= i; j++) off += lines[j].length + 1
-      return off
-    }
-  }
-  return source.length
-}
-
 /** Restore the whole document from a history entry, recording a new named entry. */
 export async function restoreEntry(
   provider: StorageProvider,
@@ -327,8 +314,9 @@ export async function restoreTextChanges(
   }
   const newBody = rebuilt.join('')
 
-  const frontEnd = bodyStartOffset(curSource)
-  const newSource = curSource.slice(0, frontEnd) + newBody
+  // The body as compareEntries saw it; without frontmatter that is the whole source.
+  const oldBody = parseDocument(curSource, documentPath).body
+  const newSource = curSource.slice(0, curSource.length - oldBody.length) + newBody
 
   const writeRes = await writeText(provider, documentPath, newSource, currentVersionTag ?? curVersionTag)
   if (!writeRes.ok) {

@@ -164,3 +164,28 @@ describe('restoreTextChanges', () => {
     if (!result.ok) expect(result.error.code).toBe('stale')
   })
 })
+
+describe('restoring without frontmatter', () => {
+  it('replaces the body of a document without frontmatter', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, 'Hello big world\n')
+    await workspace.open().write(DOC, new TextEncoder().encode('Hello world\n'))
+    const diff = await compareEntries(workspace.open(), DOC, entry.id, 'current', 'Hello world\n')
+    const removed = diff.text.findIndex(change => change.kind === 'removed')
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [removed], {})
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toBe('Hello big world\n')
+    expect(await current(workspace)).toBe('Hello big world\n')
+  })
+
+  it('replaces the body when the frontmatter is never closed', async () => {
+    const workspace = new MemoryWorkspace()
+    const entry = await record(workspace, '---\nHello big world\n')
+    await workspace.open().write(DOC, new TextEncoder().encode('---\nHello world\n'))
+    const result = await restoreTextChanges(workspace.open(), DOC, entry.id, [], {})
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.source).toBe('---\nHello world\n')
+  })
+})
