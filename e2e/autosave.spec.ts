@@ -55,12 +55,13 @@ async function outsideWrite(page: Page, path: string, content: string) {
     await writable.write(text)
     await writable.close()
   }, { filePath: path, text: content })
-  await page.evaluate(async filePath => {
+  await page.evaluate(filePath => {
     const channel = new BroadcastChannel('wisch:default')
     channel.postMessage([{ type: 'changed', path: filePath }])
-    await new Promise(resolve => setTimeout(resolve, 80))
     channel.close()
   }, path)
+  // Waits outside the page, because some tests stop its clock.
+  await page.waitForTimeout(80)
 }
 
 async function removeOpfsFile(page: Page, path: string) {
@@ -124,17 +125,21 @@ test('a clean outside change reloads with a notice', async ({ page }) => {
 })
 
 test('an outside change while dirty shows both versions and keeps both as a copy', async ({ page }) => {
+  await page.clock.install()
   await pasteDocument(page, '# Conflict\n\nMine start.\n')
   const editor = sourceEditor(page)
   await expectEditorText(editor, '# Conflict\n\nMine start.\n')
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
+  // Stop the clock, so the outside change arrives before autosave.
+  await page.clock.pauseAt(Date.now() + 1000)
   await editor.click()
   await editor.press('ControlOrMeta+End')
   await page.keyboard.type('MINE')
   await expect(page.getByText('Unsaved', { exact: true })).toBeVisible()
 
   await outsideWrite(page, 'Conflict.md', '# Conflict\n\nTHEIRS.\n')
+  await page.clock.resume()
 
   const dialog = page.getByRole('dialog', { name: 'Changed outside Wisch' })
   await expect(dialog).toBeVisible()

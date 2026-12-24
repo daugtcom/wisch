@@ -76,7 +76,7 @@ async function previewPageShot(page: Page): Promise<Buffer> {
     try {
       return await page.locator('.pages canvas').first().screenshot()
     } catch (error) {
-      if (attempt >= 3 || !/not attached|detached/i.test(String(error))) throw error
+      if (attempt >= 3 || !/not attached|detached|not visible/i.test(String(error))) throw error
       await page.waitForTimeout(10)
     }
   }
