@@ -81,3 +81,24 @@ fn writes_block_yaml() {
     );
     assert_eq!(frontmatter::to_yaml(&json!({}), "\r\n"), "");
 }
+
+#[test]
+fn byte_order_mark() -> Result<(), frontmatter::Error> {
+    let source = "\u{feff}---\ntitle: A\n---\nBody";
+    assert_eq!(frontmatter::read(source)?, json!({"title": "A"}));
+    let edited = set(source, &[json!("title")], Some(&json!("B")))?;
+    assert_eq!(edited, "\u{feff}---\ntitle: B\n---\nBody");
+    // A new frontmatter block goes after the mark, not before it.
+    let plain = set("\u{feff}Body", &[json!("title")], Some(&json!("B")))?;
+    assert_eq!(plain, "\u{feff}---\ntitle: B\n---\nBody");
+    Ok(())
+}
+
+#[test]
+fn whole_numbers_in_exponent_form() -> Result<(), frontmatter::Error> {
+    let data = frontmatter::mapping("a: 1e3\nb: 1.5e3\nd: 0.10\n")?;
+    assert_eq!(data["a"].to_string(), "1000");
+    assert_eq!(data["b"].to_string(), "1500");
+    assert_eq!(data["d"].to_string(), "0.10");
+    Ok(())
+}

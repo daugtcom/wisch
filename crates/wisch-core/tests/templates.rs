@@ -173,3 +173,184 @@ fn limits() {
         assert_eq!(first_problem(&render(source)).0, "liquid-error", "{source}");
     }
 }
+
+fn render_with(source: &str) -> Value {
+    let data = json!({
+        "items": [{"name": "A"}, {"name": "B"}],
+        "note": "",
+        "zero": 0,
+        "none": [],
+        "yes": true,
+        "no": false,
+        "person": {"name": "Alex"},
+        "shirt": {"size": "L", "first": "x"},
+        "total": 5,
+        "currency": "EUR",
+        "bad_date": "nope",
+        "value": "*bold*"
+    });
+    fill(
+        source,
+        &json!({"locale": "en-GB", "profile": null, "data": data}),
+    )
+}
+
+fn codes(result: &Value) -> Vec<(String, String)> {
+    let list = result["diagnostics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    list.iter()
+        .map(|d| {
+            (
+                d["severity"].as_str().unwrap_or_default().to_owned(),
+                d["code"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn captured_blocks_are_rejected() {
+    let sources = [
+        "{% set x %}{{ total | money }}{% endset %}Total: {{ x }}",
+        "{% set x %}{{ missing }}{% endset %}[{{ x }}]",
+        "{% filter upper %}Hi {{ value }}{% endfilter %}",
+    ];
+    for source in sources {
+        let result = render_with(source);
+        assert_eq!(result["markdown"], source, "{source}");
+        let (code, message) = first_problem(&result);
+        assert_eq!(code, "liquid-error", "{source}");
+        assert!(message.contains("not supported"), "{source}: {message}");
+    }
+    // The one-line form still works.
+    assert_eq!(
+        render_with("{% set x = value %}{{ x }}")["markdown"],
+        "\\*bold\\*"
+    );
+}
+
+#[test]
+fn old_forms_in_conditions() {
+    let cases = [
+        (
+            "{% for i in items %}{% if forloop.first %}H{% endif %}{% endfor %}",
+            "loop.first",
+        ),
+        ("{% if items.size > 1 %}x{% endif %}", "| length"),
+        ("{% if items.size %}x{% endif %}", "| length"),
+        ("{% if items.first %}x{% endif %}", "| first"),
+        ("{% if items.last.name %}x{% endif %}", "| last"),
+        ("{% if note == empty %}x{% endif %}", "empty"),
+        ("{% if note == blank %}x{% endif %}", "blank"),
+        ("{% if note != nil %}x{% endif %}", "none"),
+        ("{% if person.name contains \"A\" %}x{% endif %}", " in "),
+        ("{% case zero %}{% when 0 %}x{% endcase %}", "case"),
+        ("{% capture x %}a{% endcapture %}", "capture"),
+        ("{% comment %}a{% endcomment %}", "{##"),
+        ("{% echo value %}", "{{"),
+        ("{% for i in items reversed %}{% endfor %}", "reversed"),
+        ("{% for i in items limit:1 %}{% endfor %}", "limit"),
+        ("{% if value | upcase == \"X\" %}x{% endif %}", "upper"),
+        ("{{ value | append: \"!\" }}", "parentheses"),
+        ("{% elsif x %}", "elif"),
+    ];
+    for (source, hint) in cases {
+        let result = render_with(source);
+        assert_eq!(result["markdown"], source, "{source}");
+        let (code, message) = first_problem(&result);
+        assert_eq!(code, "liquid-error", "{source}");
+        assert!(message.contains(hint), "{source}: {message}");
+    }
+}
+
+#[test]
+fn old_forms_only_inside_tags() {
+    let text = "Assignment: forloop.first, items.size, x contains y, upcase: yes, (1..3)";
+    assert_eq!(
+        render_with(text),
+        json!({"markdown": text, "diagnostics": []})
+    );
+    let literal = render_with(r#"{{ "items.size contains forloop | upcase: x" }}"#);
+    assert_eq!(literal["diagnostics"], json!([]));
+    let raw = "{% raw %}{% unless x %}{{ y | upcase }}{% endraw %}";
+    assert_eq!(
+        render_with(raw)["markdown"],
+        "{% unless x %}{{ y | upcase }}"
+    );
+    // Fields that happen to be called size or first are fine.
+    assert_eq!(
+        render_with("{{ shirt.size }} {{ shirt.first }}")["markdown"],
+        "L x"
+    );
+    let unknown_filter = render_with("Assignment details: {{ value | foo }}");
+    assert_eq!(first_problem(&unknown_filter).1, "undefined filter: foo");
+}
+
+#[test]
+fn printed_values() {
+    assert_eq!(render_with("{{ yes }} {{ no }}")["markdown"], "true false");
+    for source in ["{{ items }}", "{{ person }}", "{{ range(3) }}"] {
+        let result = render_with(source);
+        assert!(
+            result["markdown"]
+                .as_str()
+                .is_some_and(|m| m.starts_with('⟨')),
+            "{source}"
+        );
+        assert_eq!(
+            codes(&result),
+            [("error".to_owned(), "liquid-error".to_owned())],
+            "{source}"
+        );
+    }
+    // Like Python and Jinja, 0, empty text and empty lists are false.
+    let falsy = render_with(
+        "{% if zero %}a{% endif %}{% if note %}b{% endif %}{% if none %}c{% endif %}ok",
+    );
+    assert_eq!(falsy["markdown"], "ok");
+}
+
+#[test]
+fn blank_and_unknown_through_filters() {
+    let blocked = [
+        ("{{ missing | length }}", "unknown-placeholder"),
+        ("{{ note | length }}", "blank-placeholder"),
+        ("{{ missing ~ \"x\" }}", "unknown-placeholder"),
+        ("{{ missing + 1 }}", "unknown-placeholder"),
+        ("{{ person.age | upper }}", "unknown-placeholder"),
+        ("{{ total * missing }}", "unknown-placeholder"),
+    ];
+    for (source, code) in blocked {
+        let result = render_with(source);
+        assert_eq!(
+            codes(&result),
+            [("error".to_owned(), code.to_owned())],
+            "{source}"
+        );
+        assert!(
+            result["markdown"]
+                .as_str()
+                .is_some_and(|m| m.starts_with('⟨')),
+            "{source}"
+        );
+    }
+    // An explicit default covers blank and missing fields silently ...
+    let covered = render_with(r#"{{ note | default("-") }} {{ person.age | default("?") }}"#);
+    assert_eq!(covered, json!({"markdown": "\\- ?", "diagnostics": []}));
+    // ... but an unknown name still warns, so typos stay visible.
+    let typo = render_with(r#"{{ persn.name | default("-") }}"#);
+    assert_eq!(typo["markdown"], "\\-");
+    assert_eq!(
+        codes(&typo),
+        [("warning".to_owned(), "unknown-placeholder".to_owned())]
+    );
+    // Filter errors inside a loop are reported once per line with the marker.
+    let failing = render_with("{% for i in items %}{{ bad_date | date }}{% endfor %}");
+    assert_eq!(failing["markdown"], "⟨bad_date⟩⟨bad_date⟩");
+    assert_eq!(
+        codes(&failing),
+        [("error".to_owned(), "liquid-error".to_owned())]
+    );
+}

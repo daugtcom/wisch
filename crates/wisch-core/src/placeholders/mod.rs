@@ -3,10 +3,18 @@
 //!
 //! The engine is sandboxed: no loaders, so no includes or imports; only the
 //! filters in `filters.rs`; fuel bounds the work and memory; the output size
-//! is bounded. Inserted values are escaped so they print as plain text. A
-//! blank or unknown placeholder prints as `⟨path⟩` with a problem.
+//! is bounded.
+//!
+//! Before rendering, every tag is checked (`syntax.rs`) and every `{{ … }}`
+//! is rewritten to pass through two functions (`output.rs`): one checks the
+//! fields the expression starts from, the other turns the result into the
+//! printed text and records any problem. Inserted values are escaped so they
+//! print as plain text. A blank or unknown placeholder prints as `⟨name⟩`
+//! with a problem.
 mod escape;
 mod filters;
+mod output;
+mod scan;
 mod syntax;
 
 pub use escape::escape;
@@ -22,33 +30,47 @@ use std::{collections::BTreeMap, fmt, sync::Arc};
 const TEMPLATE_LIMIT: usize = 1_000_000;
 const OUTPUT_LIMIT: usize = 1_000_000;
 /// Enough for 10 000 loop iterations with a few placeholders each.
-const FUEL: u64 = 150_000;
+const FUEL: u64 = 400_000;
 
 /// Fill `source` with the data in `context`: `{data, profile, locale,
 /// currency?}`. Returns `{markdown, diagnostics}`; on a template error the
-/// source comes back unchanged with one problem.
+/// source comes back unchanged with its problems.
 pub fn fill(source: &str, context: &Value) -> Value {
     if source.encode_utf16().count() > TEMPLATE_LIMIT {
         let message = format!("Template is too large (maximum {TEMPLATE_LIMIT} characters).");
-        return failed(source, 1, &message);
+        return failed(source, &[(1, message)]);
     }
-    if let Some(line) = syntax::old_range(source) {
-        let message = "Use range(start, exclusive_end) instead of (start..end) in MiniJinja.";
-        return failed(source, line, message);
+    let prepared = syntax::trim_tag_lines(source);
+    let tags = scan::tags(&prepared);
+    let mut fields = context["data"].as_object().cloned().unwrap_or_default();
+    fields.insert("profile".into(), context["profile"].clone());
+    let old = syntax::old_forms(&prepared, &tags, &Value::Object(fields));
+    if !old.is_empty() {
+        return failed(source, &old);
     }
-    match render(source, context) {
+    match render(&prepared, &tags, context) {
         Ok(result) => result,
-        Err(error) => failed(source, error.line().unwrap_or(1), &explain(source, &error)),
+        Err(error) => {
+            let line = error.line().unwrap_or(1);
+            failed(source, &[(line, explain(&error))])
+        }
     }
 }
 
-fn failed(source: &str, line: usize, message: &str) -> Value {
-    json!({"markdown": source, "diagnostics": [diagnostic(line, "liquid-error", message)]})
+fn failed(source: &str, problems: &[(usize, String)]) -> Value {
+    let mut diagnostics: Vec<Value> = Vec::new();
+    for (line, message) in problems {
+        let problem = diagnostic("error", *line, "liquid-error", message);
+        if !diagnostics.contains(&problem) {
+            diagnostics.push(problem);
+        }
+    }
+    json!({"markdown": source, "diagnostics": diagnostics})
 }
 
-fn diagnostic(line: usize, code: &str, message: &str) -> Value {
+fn diagnostic(severity: &str, line: usize, code: &str, message: &str) -> Value {
     json!({
-        "severity": "error",
+        "severity": severity,
         "code": code,
         "message": message,
         "source": "placeholder",
@@ -119,53 +141,47 @@ fn environment(context: &Value) -> Result<Environment<'static>, Error> {
         .or_else(|| context["data"]["currency"].as_str())
         .unwrap_or_default();
     filters::register(&mut env, locale, currency);
-
-    // Empty output is dropped from the spans, so every printed expression
-    // gets a one-letter prefix: V value, U unknown, B blank, E filter error.
-    env.set_formatter(|out, _, value| {
-        if let Some(message) = filters::failure(value) {
-            write!(out, "E{message}")?
-        } else if value.is_undefined() {
-            out.write_str("U")?
-        } else if filters::is_blank(value) {
-            out.write_str("B")?
-        } else {
-            write!(out, "V{value}")?
-        }
-        Ok(())
-    });
     Ok(env)
 }
 
-fn render(source: &str, context: &Value) -> Result<Value, Error> {
-    let env = environment(context)?;
+fn render(prepared: &str, tags: &[scan::Tag], context: &Value) -> Result<Value, Error> {
+    let mut env = environment(context)?;
+    // Compile the template as written first, so syntax errors name the
+    // user's code and not the rewritten one.
+    env.template_from_str(prepared)?;
+
+    let (rewritten, outputs) = output::rewrite(prepared, tags);
+    let report = output::register(&mut env, outputs);
     let mut data = BTreeMap::new();
     if let Some(fields) = context["data"].as_object() {
-        for (key, value) in fields {
+        for (key, value) in fields.iter().filter(|(k, _)| !output::is_reserved(k)) {
             data.insert(key.as_str(), to_template_value(value));
         }
     }
     data.insert("profile", to_template_value(&context["profile"]));
-
-    let prepared = syntax::trim_tag_lines(source);
-    let template = env.template_from_str(&prepared)?;
+    let template = env.template_from_str(&rewritten)?;
     let (rendered, spans) = template.render_with_spans(data)?;
 
+    // Every printed expression went through the output function, which
+    // recorded its text. Escape values by their place in the output.
+    let (printed, problems) = report.finish();
+    let mut printed = printed.into_iter();
     let mut out = String::new();
-    let mut diagnostics: Vec<Value> = Vec::new();
     for span in spans {
-        let printed = &rendered[span.output_range()];
+        let text = &rendered[span.output_range()];
         if span.kind() == OutputSpanKind::Raw {
-            out.push_str(printed);
-        } else if let Some(value) = printed.strip_prefix('V') {
-            out.push_str(&escape(value, at_line_start(&out)));
-        } else {
-            let name = marker_name(&prepared[span.source_range()]);
-            let issue = expression_problem(printed, &name, span.line());
-            if !diagnostics.contains(&issue) {
-                diagnostics.push(issue);
+            out.push_str(text);
+            continue;
+        }
+        match printed.next() {
+            Some(entry) if entry.text == text && entry.escape => {
+                out.push_str(&escape(text, at_line_start(&out)))
             }
-            out.push_str(&format!("⟨{name}⟩"));
+            Some(entry) if entry.text == text => out.push_str(text),
+            _ => {
+                let message = "Template output could not be checked.";
+                return Err(Error::new(ErrorKind::InvalidOperation, message));
+            }
         }
         if out.len() > OUTPUT_LIMIT {
             return Err(Error::new(
@@ -174,7 +190,7 @@ fn render(source: &str, context: &Value) -> Result<Value, Error> {
             ));
         }
     }
-    Ok(json!({"markdown": out, "diagnostics": diagnostics}))
+    Ok(json!({"markdown": out, "diagnostics": problems}))
 }
 
 fn at_line_start(out: &str) -> bool {
@@ -182,41 +198,8 @@ fn at_line_start(out: &str) -> bool {
     before.is_empty() || before.ends_with('\n')
 }
 
-/// The path before the first filter, as shown in the marker.
-fn marker_name(expression: &str) -> String {
-    let name = expression.split('|').next().unwrap_or(expression);
-    name.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn expression_problem(printed: &str, name: &str, line: usize) -> Value {
-    if let Some(message) = printed.strip_prefix('E') {
-        return diagnostic(line, "liquid-error", message);
-    }
-    if name.starts_with("forloop.") {
-        return diagnostic(
-            line,
-            "liquid-error",
-            "Use loop instead of forloop in MiniJinja.",
-        );
-    }
-    if printed == "U" {
-        let message = format!("Unknown placeholder \"{name}\".");
-        return diagnostic(line, "unknown-placeholder", &message);
-    }
-    diagnostic(
-        line,
-        "blank-placeholder",
-        &format!("Placeholder \"{name}\" is blank."),
-    )
-}
-
 /// Turn an engine error into a message for people who write documents.
-fn explain(source: &str, error: &Error) -> String {
-    let line_number = error.line().unwrap_or(1).saturating_sub(1);
-    let line = source.lines().nth(line_number).unwrap_or_default();
-    if let Some(hint) = syntax::old_form_hint(line) {
-        return hint;
-    }
+fn explain(error: &Error) -> String {
     let detail = error.detail().unwrap_or_default();
     let unsupported = [
         "unsupported",
@@ -226,12 +209,6 @@ fn explain(source: &str, error: &Error) -> String {
     ];
     if unsupported.iter().any(|word| detail.contains(word)) {
         return format!("{detail}. For decimal amounts use a frontmatter formula.");
-    }
-    if error.kind() == ErrorKind::UnknownFilter {
-        let filter = line.split('|').next_back().unwrap_or_default();
-        let mut words = filter.split(|c: char| !c.is_alphanumeric() && c != '_');
-        let filter = words.find(|s| !s.is_empty()).unwrap_or_default();
-        return format!("undefined filter: {filter}");
     }
     if error.kind() == ErrorKind::OutOfFuel {
         return "Template work limit exceeded.".into();

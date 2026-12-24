@@ -30,6 +30,7 @@ pub struct Tree<'a> {
     /// The Markdown that was parsed, with directive tokens.
     pub source: &'a str,
     pub directives: &'a [Directive],
+    pub marks: directives::Marks,
 }
 
 fn text(value: String) -> Node {
@@ -41,11 +42,11 @@ fn text(value: String) -> Node {
 
 impl<'a> Tree<'a> {
     pub fn restore(&self, text: &str) -> String {
-        directives::restore(text, self.directives)
+        directives::restore(text, self.directives, self.marks)
     }
 
     fn directive_at(&self, line: &str) -> Option<&'a Directive> {
-        directives::token_index(line).and_then(|i| self.directives.get(i))
+        directives::token_index(line, self.marks).and_then(|i| self.directives.get(i))
     }
 
     pub fn has_token(&self, paragraph: &mdast::Paragraph) -> bool {

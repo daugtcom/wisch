@@ -163,14 +163,23 @@
   },
   {
     "input": "{% for item in items %}{{ forloop.index }}. {{ item }}{% if forloop.last %}!{% endif %} {% endfor %}",
-    "reason": "MiniJinja names the loop variable loop instead of forloop.",
+    "reason": "MiniJinja names the loop variable loop instead of forloop. Every use, also in conditions, is reported before rendering.",
     "rust": {
-      "markdown": "⟨forloop.index⟩. a ⟨forloop.index⟩. b ",
+      "markdown": "{% for item in items %}{{ forloop.index }}. {{ item }}{% if forloop.last %}!{% endif %} {% endfor %}",
       "diagnostics": [
         {
           "severity": "error",
           "code": "liquid-error",
-          "message": "Use loop instead of forloop in MiniJinja.",
+          "message": "Use loop.index instead of forloop.index in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use loop.last instead of forloop.last in MiniJinja.",
           "source": "placeholder",
           "location": {
             "line": 1

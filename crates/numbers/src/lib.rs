@@ -54,7 +54,14 @@ pub fn number(value: &Decimal, tag: &str, min: u8, max: u8) -> Result<String, Er
     if min > max {
         return Err(Error::Range);
     }
-    let mut n = fixed(&round(value, max.into()).normalized())?;
+    let rounded = round(value, max.into()).normalized();
+    // A tiny negative amount rounds to zero, and zero has no sign.
+    let rounded = if rounded.is_zero() {
+        Decimal::zero()
+    } else {
+        rounded
+    };
+    let mut n = fixed(&rounded)?;
     n.pad_end(-i16::from(min));
     let formatter = DecimalFormatter::try_new(locale(tag)?.into(), Default::default())
         .map_err(|_| Error::Locale)?;
@@ -62,6 +69,19 @@ pub fn number(value: &Decimal, tag: &str, min: u8, max: u8) -> Result<String, Er
 }
 
 pub fn money(value: &Decimal, tag: &str, code: &str) -> Result<String, Error> {
+    let text = money_text(value, tag, code)?;
+    // The formatter rounds to the currency's digits. When a negative amount
+    // rounds to zero, print zero without a minus sign.
+    if value < &Decimal::zero() {
+        let zero = money_text(&Decimal::zero(), tag, code)?;
+        if money_text(&value.abs(), tag, code)? == zero {
+            return Ok(zero);
+        }
+    }
+    Ok(text)
+}
+
+fn money_text(value: &Decimal, tag: &str, code: &str) -> Result<String, Error> {
     let loc = locale(tag)?;
     let currency = code
         .to_ascii_uppercase()
@@ -124,8 +144,29 @@ pub fn valid_date(s: &str) -> bool {
     calendar_day(s).is_some()
 }
 
+/// The day of a date and time without an offset, such as
+/// `2026-12-31T23:30` or `2026-12-31 10:00:05`: the day as written.
+fn day_of_local_time(s: &str) -> Option<time::Date> {
+    let day = calendar_day(s.get(..10)?)?;
+    let time = s.get(10..)?.strip_prefix(['T', ' '])?;
+    let (clock, fraction) = time.split_once('.').unwrap_or((time, "0"));
+    let parts: Vec<&str> = clock.split(':').collect();
+    let numbers: Vec<u8> = parts
+        .iter()
+        .filter(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_digit()))
+        .filter_map(|p| p.parse().ok())
+        .collect();
+    let valid = numbers.len() == parts.len()
+        && matches!(numbers.as_slice(), [h, m] | [h, m, _] if *h < 24 && *m < 60)
+        && numbers.get(2).is_none_or(|s| *s <= 60)
+        && !fraction.is_empty()
+        && fraction.bytes().all(|b| b.is_ascii_digit());
+    valid.then_some(day)
+}
+
 pub fn date(s: &str, tag: &str, style: Style) -> Result<String, Error> {
     let d = calendar_day(s)
+        .or_else(|| day_of_local_time(s))
         .or_else(|| {
             time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)
                 .ok()

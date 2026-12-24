@@ -42,9 +42,10 @@ struct Split<'a> {
 
 /// Separate the frontmatter from the body and read its fields.
 fn split<'a>(source: &'a str, problems: &mut Vec<Value>) -> Split<'a> {
+    // A byte order mark is never part of the body.
     let mut split = Split {
         data: json!({}),
-        body: source,
+        body: source.strip_prefix('\u{feff}').unwrap_or(source),
         body_line: 1,
     };
     match region(source) {

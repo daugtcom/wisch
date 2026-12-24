@@ -102,6 +102,16 @@ fn find_formulas(data: &mut Value, pointer: &str, found: &mut Vec<String>) {
     }
 }
 
+/// The objects and lists around the field at `pointer`, outermost first.
+/// A formula looks for names in its own item first, then outward.
+fn containers(pointer: &str) -> Vec<String> {
+    let ends = pointer
+        .match_indices('/')
+        .map(|(i, _)| i)
+        .filter(|i| *i > 0);
+    ends.map(|end| pointer[..end].to_owned()).collect()
+}
+
 /// A JSON pointer as the dotted field path used in messages.
 fn dotted(pointer: &str) -> String {
     pointer
@@ -172,7 +182,7 @@ impl Evaluation {
         }
         let tree = expression::parse(source)?;
         self.chain.push(pointer.into());
-        let result = self.eval(&tree, &mut Vec::new(), 0);
+        let result = self.eval(&tree, &mut containers(pointer), 0);
         self.chain.pop();
         let value = result?;
         self.results.insert(pointer.into(), value.clone());
@@ -222,7 +232,8 @@ impl Evaluation {
                 self.cell(&pointer)
             }
             Expr::Op(op, a, b) => {
-                let left = self.eval(a, scope, depth + 1)?;
+                // `a + b + c` nests to the left; the token limit bounds that.
+                let left = self.eval(a, scope, depth)?;
                 let right = self.eval(b, scope, depth + 1)?;
                 arithmetic(*op, left, right)
             }

@@ -5,6 +5,7 @@ mod convert;
 mod directives;
 mod html;
 mod line_map;
+mod nesting;
 mod tree;
 mod typst_escape;
 
@@ -18,18 +19,42 @@ fn parse_options() -> ParseOptions {
 struct Parsed {
     prepared: directives::Prepared,
     root: markdown::mdast::Node,
+    /// The line where the body is nested too deeply to parse safely.
+    too_deep: Option<usize>,
+}
+
+fn empty_root() -> markdown::mdast::Node {
+    markdown::mdast::Node::Root(markdown::mdast::Root {
+        children: Vec::new(),
+        position: None,
+    })
 }
 
 fn parse(body: &str) -> Parsed {
+    // CommonMark replaces U+0000 with U+FFFD.
+    let replaced;
+    let body = if body.contains('\0') {
+        replaced = body.replace('\0', "\u{FFFD}");
+        replaced.as_str()
+    } else {
+        body
+    };
+    if let Some(line) = nesting::too_deep(body) {
+        return Parsed {
+            prepared: directives::Prepared::unchanged(body),
+            root: empty_root(),
+            too_deep: Some(line),
+        };
+    }
     let prepared = directives::prepare(body);
     // Parsing only fails for MDX syntax, which is turned off.
-    let root = markdown::to_mdast(&prepared.markdown, &parse_options()).unwrap_or_else(|_| {
-        markdown::mdast::Node::Root(markdown::mdast::Root {
-            children: Vec::new(),
-            position: None,
-        })
-    });
-    Parsed { prepared, root }
+    let root =
+        markdown::to_mdast(&prepared.markdown, &parse_options()).unwrap_or_else(|_| empty_root());
+    Parsed {
+        prepared,
+        root,
+        too_deep: None,
+    }
 }
 
 impl Parsed {
@@ -37,6 +62,7 @@ impl Parsed {
         tree::Tree {
             source: &self.prepared.markdown,
             directives: &self.prepared.directives,
+            marks: self.prepared.marks,
         }
     }
     fn children(&self) -> &[markdown::mdast::Node] {
@@ -58,6 +84,15 @@ fn parse_inline(text: &str) -> Vec<markdown::mdast::Node> {
 /// Convert a Markdown body. Returns `{typst, diagnostics, lineMap}`.
 pub fn to_typst(body: &str) -> Value {
     let parsed = parse(body);
+    if let Some(line) = parsed.too_deep {
+        let message = format!(
+            "Markdown is nested more than {} levels deep here; the body is shown as plain text.",
+            nesting::MAX_DEPTH
+        );
+        let problem = json!({"severity": "error", "code": "nesting-too-deep", "message": message, "line": line});
+        let typst = typst_escape::escape_text(body, true);
+        return json!({"typst": typst, "diagnostics": [problem], "lineMap": {}});
+    }
     let mut converter = convert::Converter::new(&parsed.root, parsed.tree());
     let marked = converter.render_blocks(parsed.children());
     let (typst, lines) = line_map::extract(&marked);
@@ -106,6 +141,9 @@ pub fn images(body: &str) -> Vec<(String, usize)> {
 /// Render a Markdown body as an HTML fragment for the clipboard.
 pub fn to_html(body: &str) -> String {
     let parsed = parse(body);
+    if parsed.too_deep.is_some() {
+        return format!("<p>{}</p>", html::escape(body.trim_end()));
+    }
     let html = html::Html {
         tree: parsed.tree(),
     };
