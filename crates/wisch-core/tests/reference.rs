@@ -20,6 +20,12 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
         }
         "markdownToTypst" => markdown::to_typst(first),
         "markdownToHtml" => json!(markdown::to_html(first)),
+        "parseTheme" => theme::parse(&inputs[0]),
+        "themeToTypst" => json!(theme::preamble(
+            &inputs[0],
+            inputs[1].as_str().unwrap_or("a4")
+        )),
+        "typstString" => json!(theme::string(first)),
         "computeFormulas" => formulas::compute(&inputs[0]),
         "parseDocument" => document::parse(first, second),
         "recordSettings" => {

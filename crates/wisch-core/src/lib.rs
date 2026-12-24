@@ -3,10 +3,13 @@ use serde_json::{Value, json};
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;
+mod js;
 pub mod markdown;
+mod paths;
 pub mod placeholders;
 pub mod render;
 pub mod settings;
+pub mod theme;
 
 fn text(v: &Value) -> &str {
     v.as_str().unwrap_or_default()
