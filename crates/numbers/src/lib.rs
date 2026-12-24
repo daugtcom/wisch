@@ -54,7 +54,14 @@ pub fn number(value: &Decimal, tag: &str, min: u8, max: u8) -> Result<String, Er
     if min > max {
         return Err(Error::Range);
     }
-    let mut n = fixed(&round(value, max.into()).normalized())?;
+    let rounded = round(value, max.into()).normalized();
+    // A tiny negative amount rounds to zero, and zero has no sign.
+    let rounded = if rounded.is_zero() {
+        Decimal::zero()
+    } else {
+        rounded
+    };
+    let mut n = fixed(&rounded)?;
     n.pad_end(-i16::from(min));
     let formatter = DecimalFormatter::try_new(locale(tag)?.into(), Default::default())
         .map_err(|_| Error::Locale)?;
@@ -62,6 +69,19 @@ pub fn number(value: &Decimal, tag: &str, min: u8, max: u8) -> Result<String, Er
 }
 
 pub fn money(value: &Decimal, tag: &str, code: &str) -> Result<String, Error> {
+    let text = money_text(value, tag, code)?;
+    // The formatter rounds to the currency's digits. When a negative amount
+    // rounds to zero, print zero without a minus sign.
+    if value < &Decimal::zero() {
+        let zero = money_text(&Decimal::zero(), tag, code)?;
+        if money_text(&value.abs(), tag, code)? == zero {
+            return Ok(zero);
+        }
+    }
+    Ok(text)
+}
+
+fn money_text(value: &Decimal, tag: &str, code: &str) -> Result<String, Error> {
     let loc = locale(tag)?;
     let currency = code
         .to_ascii_uppercase()
