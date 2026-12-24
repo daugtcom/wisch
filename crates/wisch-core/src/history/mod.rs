@@ -27,7 +27,8 @@ pub use retention::{
 };
 pub use time::Timestamp;
 
-use crate::storage::{self, Error as StorageError, Expected, Storage, Tag};
+use crate::storage::{self, Error as StorageError, Storage, Tag};
+use filekit::Change;
 use serde_json::{Map, Value, json};
 
 /// Every history folder and metadata file lives below this path.
@@ -159,6 +160,22 @@ pub async fn record_entry(
     source: &str,
     record: &Record<'_>,
 ) -> Result<Option<Entry>> {
+    let (entry, changes) = plan_entry(storage, document_path, source, record).await?;
+    for change in changes {
+        change.write(storage).await?;
+    }
+    Ok(entry)
+}
+
+/// The caller checks the document tag and commits these together, with
+/// the document (if replacing it) last.
+pub(crate) async fn plan_entry(
+    storage: &impl Storage,
+    document_path: &str,
+    source: &str,
+    record: &Record<'_>,
+) -> Result<(Option<Entry>, Vec<Change>)> {
+    let mut changes = Vec::new();
     let path = storage::normalize(document_path)?;
     let index = load_index(storage).await?;
     let existing_folder = index.folder(&path).map(str::to_owned);
@@ -175,9 +192,9 @@ pub async fn record_entry(
         if existing_folder.is_none() {
             let mut map = index.map;
             map.push((path, folder));
-            write_index(storage, map, index.tag.as_deref()).await?;
+            changes.push(index_change(map, index.tag));
         }
-        return Ok(None);
+        return Ok((None, changes));
     }
 
     let created_at = record.now.to_iso();
@@ -193,16 +210,20 @@ pub async fn record_entry(
 
     // The entry file first: until the manifest lists it, it is invisible.
     let file = entry_path(&folder, &entry.file);
-    storage::write_text(storage, &file, source, Expected::Absent).await?;
+    changes.push(Change {
+        path: file,
+        bytes: source.as_bytes().to_vec(),
+        base: None,
+    });
     let mut entries = manifest.entries;
     entries.push(entry.clone());
-    write_manifest(storage, &folder, &entries, manifest.tag.as_deref()).await?;
+    changes.push(manifest_change(&folder, &entries, manifest.tag));
     if existing_folder.is_none() {
         let mut map = index.map;
         map.push((path, folder));
-        write_index(storage, map, index.tag.as_deref()).await?;
+        changes.push(index_change(map, index.tag));
     }
-    Ok(Some(entry))
+    Ok((Some(entry), changes))
 }
 
 /// Whether the newest entry holds exactly `source`. A missing file counts
@@ -373,17 +394,27 @@ async fn load_index(storage: &impl Storage) -> Result<Index> {
 /// Keys sorted like the TypeScript core, two-space indent, final newline.
 async fn write_index(
     storage: &impl Storage,
-    mut map: Vec<(String, String)>,
+    map: Vec<(String, String)>,
     tag: Option<&str>,
 ) -> Result<()> {
+    index_change(map, tag.map(str::to_owned))
+        .write(storage)
+        .await?;
+    Ok(())
+}
+
+fn index_change(mut map: Vec<(String, String)>, base: Option<Tag>) -> Change {
     map.sort_by(|a, b| crate::collation::compare(&a.0, &b.0));
     let object: Map<String, Value> = map
         .into_iter()
         .map(|(path, folder)| (path, json!(folder)))
         .collect();
     let text = pretty_json(&Value::Object(object));
-    storage::write_text(storage, HISTORY_INDEX_PATH, &text, storage::expect(tag)).await?;
-    Ok(())
+    Change {
+        path: HISTORY_INDEX_PATH.into(),
+        bytes: text.into_bytes(),
+        base,
+    }
 }
 
 async fn load_manifest(storage: &impl Storage, folder: &str) -> Result<Manifest> {
@@ -415,10 +446,20 @@ async fn write_manifest(
     entries: &[Entry],
     tag: Option<&str>,
 ) -> Result<()> {
+    manifest_change(folder, entries, tag.map(str::to_owned))
+        .write(storage)
+        .await?;
+    Ok(())
+}
+
+fn manifest_change(folder: &str, entries: &[Entry], base: Option<Tag>) -> Change {
     let list = Value::Array(entries.iter().map(Entry::to_json).collect());
     let text = pretty_json(&list);
-    storage::write_text(storage, &manifest_path(folder), &text, storage::expect(tag)).await?;
-    Ok(())
+    Change {
+        path: manifest_path(folder),
+        bytes: text.into_bytes(),
+        base,
+    }
 }
 
 /// Like `JSON.stringify(value, null, 2)` plus a newline.

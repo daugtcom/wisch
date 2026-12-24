@@ -4,7 +4,7 @@ use super::edits::{add_template_field, replace_exact_text, set_frontmatter_field
 use super::error::{AgentError, Code};
 use super::input;
 use super::{AgentCommands, Export, Preview, RenderOutput};
-use crate::history::{Kind as EntryKind, Record, record_entry};
+use crate::history::{Kind as EntryKind, Record, plan_entry};
 use crate::storage::{self, Entry, Error as StorageError, Storage, Tag};
 use crate::workspace::{self, Kind, classify_file};
 use serde_json::{Value, json};
@@ -70,13 +70,8 @@ impl<S: Storage> AgentCommands<'_, S> {
         }
     }
 
-    /// Write a document if it is still at `base`. Before an existing
-    /// document is replaced, its old source is recorded as "Before agent
-    /// edit"; a new document gets a `created` entry after writing.
-    ///
-    /// Either order leaves both readable if the second step fails: the
-    /// history entry is a separate file, and the document write is
-    /// conditional on the tag, so a stale write changes nothing.
+    /// Publish the document last. Nothing after its rename can turn a
+    /// successful edit into a reported failure.
     async fn commit_document(
         &self,
         path: &str,
@@ -85,15 +80,22 @@ impl<S: Storage> AgentCommands<'_, S> {
         source: &str,
     ) -> Result<Value, AgentError> {
         check_base(base, existing)?;
-        if let Existing::Found { source: old, .. } = existing {
-            let record = Record::new(EntryKind::AgentEdit, self.clock.now());
-            record_entry(&self.storage, path, old, &record).await?;
-        }
-        let tag = storage::write_text(&self.storage, path, source, storage::expect(base)).await?;
-        if let Existing::Missing = existing {
-            let record = Record::new(EntryKind::Created, self.clock.now());
-            record_entry(&self.storage, path, source, &record).await?;
-        }
+        let (kind, snapshot) = match existing {
+            Existing::Found { source, .. } => (EntryKind::AgentEdit, source.as_str()),
+            Existing::Missing => (EntryKind::Created, source),
+        };
+        let record = Record::new(kind, self.clock.now());
+        let (_, mut changes) = plan_entry(&self.storage, path, snapshot, &record).await?;
+        changes.push(filekit::Change {
+            path: path.into(),
+            bytes: source.as_bytes().to_vec(),
+            base: base.map(str::to_owned),
+        });
+        let tag = self
+            .storage
+            .commit(path, storage::expect(base), &changes)
+            .await?
+            .ok_or_else(|| AgentError::new(Code::Internal, "Missing document change."))?;
         Ok(write_result(path, &tag))
     }
 
@@ -138,8 +140,31 @@ impl<S: Storage> AgentCommands<'_, S> {
                 path,
             ));
         }
-        let file = storage::read_text(&self.storage, &path).await?;
-        Ok(json!({"path": path, "content": file.text, "versionTag": file.tag, "kind": kind.name()}))
+        let invalid = || {
+            AgentError::new(
+                Code::InvalidSource,
+                "read_file accepts UTF-8 text up to 1 MiB, not binary files.",
+            )
+            .with_path(&path)
+        };
+        if path.to_ascii_lowercase().ends_with(".pdf") {
+            return Err(invalid());
+        }
+        let file = self
+            .storage
+            .read_limited(&path, 1024 * 1024)
+            .await
+            .map_err(|e| match e {
+                StorageError::Io(e) if e.kind() == std::io::ErrorKind::FileTooLarge => invalid(),
+                other => other.into(),
+            })?;
+        let text = std::str::from_utf8(&file.bytes)
+            .map_err(|_| invalid())?
+            .trim_start_matches('\u{feff}');
+        if text.contains('\0') || text.starts_with("%PDF-") {
+            return Err(invalid());
+        }
+        Ok(json!({"path": path, "content": text, "versionTag": file.tag, "kind": kind.name()}))
     }
 
     pub async fn get_layout_fields(&self, input: &Value) -> Result<Value, AgentError> {
@@ -336,16 +361,18 @@ impl<S: Storage> AgentCommands<'_, S> {
             .and_then(Value::as_str)
             .filter(|name| !name.trim().is_empty())
             .ok_or_else(|| AgentError::invalid_input("name must be a non-empty string."))?;
-        let (source, _) = self.read_for_edit(&path, base).await?;
+        let (source, tag) = self.read_for_edit(&path, base).await?;
         let record = Record {
             name: Some(name),
             ..Record::new(EntryKind::Named, self.clock.now())
         };
-        let entry = record_entry(&self.storage, &path, &source, &record)
-            .await?
-            .ok_or_else(|| {
-                AgentError::new(Code::Internal, "Named history entry was not recorded.")
-            })?;
+        let (entry, changes) = plan_entry(&self.storage, &path, &source, &record).await?;
+        let entry = entry.ok_or_else(|| {
+            AgentError::new(Code::Internal, "Named history entry was not recorded.")
+        })?;
+        self.storage
+            .commit(&path, storage::Expected::Tag(&tag), &changes)
+            .await?;
         Ok(json!({"path": path, "entry": entry.to_json()}))
     }
 
@@ -363,7 +390,15 @@ impl<S: Storage> AgentCommands<'_, S> {
         }
         let output = self.render(&analyzed)?;
         let record = Record::new(EntryKind::Export, self.clock.now());
-        record_entry(&self.storage, &analysis.path, &analyzed.source, &record).await?;
+        let (_, changes) =
+            plan_entry(&self.storage, &analysis.path, &analyzed.source, &record).await?;
+        self.storage
+            .commit(
+                &analysis.path,
+                storage::Expected::Tag(&analyzed.tag),
+                &changes,
+            )
+            .await?;
         Ok(Export {
             pdf: output.pdf,
             page_count: output.page_count,

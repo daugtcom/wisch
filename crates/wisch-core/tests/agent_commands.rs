@@ -147,6 +147,33 @@ fn stale(current: Option<&str>) -> Value {
     json!({"ok": false, "error": {"code": "stale", "currentVersionTag": current}})
 }
 
+#[test]
+fn field_depth_includes_the_inserted_value() {
+    for (n, value) in [(65, json!(1)), (63, json!({"a":[1]}))] {
+        let field = vec!["part"; n].join(".");
+        let error = set_frontmatter_field("hello", "doc.md", &field, &value).unwrap_err();
+        assert_eq!(error.code, Code::InvalidInput);
+    }
+}
+
+#[test]
+fn export_checks_the_source_again_after_rendering() {
+    struct Editor(Memory);
+    impl Renderer for Editor {
+        fn render(&self, analysis: &Analysis, today: &str) -> Result<RenderOutput, String> {
+            block_on(self.0.write("a.md", b"changed", filekit::Expected::Any)).unwrap();
+            FakeRenderer::default().render(analysis, today)
+        }
+    }
+    let setup = Setup::new(&[("a.md", "old")]);
+    let editor = Editor(setup.storage.clone());
+    let mut commands = setup.commands();
+    commands.renderer = Some(&editor);
+    let result = block_on(commands.call("prepare_export", &json!({"path":"a.md"})));
+    assert_eq!(result, stale(Some(&setup.tag("a.md"))));
+    assert!(setup.kinds("a.md").is_empty());
+}
+
 mod schemas {
     use super::*;
 
@@ -1025,6 +1052,12 @@ mod robustness {
             // History is readable and every listed entry has its source.
             let entries =
                 block_on(list_entries(&setup.storage, "doc.md")).expect("history readable");
+            assert_eq!(
+                entries.len(),
+                usize::from(doc == "New\n"),
+                "write {fail_at}"
+            );
+            assert_eq!(result["ok"], doc == "New\n");
             for entry in &entries {
                 assert_eq!(
                     block_on(read_entry(&setup.storage, "doc.md", &entry.id))
@@ -1049,32 +1082,32 @@ mod robustness {
         }
     }
 
-    // Data safety: a new document that fails to get its `created` entry
-    // stays on disk and is never written twice.
     #[test]
-    fn a_failed_created_entry_keeps_the_new_document() {
-        let setup = Setup::new(&[]);
-        let spy = Spy::new(setup.storage.clone());
-        // Write 0 is the document, 1 the entry file.
-        spy.fail_write.set(Some(1));
-        let commands = AgentCommands {
-            storage: &spy,
-            clock: &setup.clock,
-            renderer: None,
-            browser_locale: "en".into(),
-        };
-        let result = block_on(commands.call(
-            "write_document",
-            &json!({"path": "new.md", "baseVersionTag": null, "content": "Kept\n"}),
-        ));
-        assert_eq!(error_code(&result), "internal");
-        assert_eq!(setup.text("new.md"), "Kept\n");
-        let again = block_on(commands.call(
-            "write_document",
-            &json!({"path": "new.md", "baseVersionTag": null, "content": "Other\n"}),
-        ));
-        assert_eq!(error_code(&again), "stale");
-        assert_eq!(setup.text("new.md"), "Kept\n");
+    fn failed_creation_leaves_neither_document_nor_snapshot() {
+        for fail_at in 0..4 {
+            let setup = Setup::new(&[]);
+            let spy = Spy::new(setup.storage.clone());
+            spy.fail_write.set(Some(fail_at));
+            let commands = AgentCommands {
+                storage: &spy,
+                clock: &setup.clock,
+                renderer: None,
+                browser_locale: "en".into(),
+            };
+            let result = block_on(commands.call(
+                "write_document",
+                &json!({"path": "new.md", "baseVersionTag": null, "content": "Kept\n"}),
+            ));
+            assert_eq!(error_code(&result), "internal");
+            assert!(block_on(common::file_paths(&setup.storage)).is_empty());
+            let again = block_on(commands.call(
+                "write_document",
+                &json!({"path": "new.md", "baseVersionTag": null, "content": "Other\n"}),
+            ));
+            assert_eq!(again["ok"], true);
+            assert_eq!(setup.text("new.md"), "Other\n");
+            assert_eq!(setup.kinds("new.md"), [Kind::Created]);
+        }
     }
 }
 

@@ -197,13 +197,33 @@ system notice, after saving, on a timer) and passes the events to `apply`.
 - History writes an entry's file before the manifest that lists it, and the
   manifest before the index. If a step fails, at worst an unlisted file is
   left behind; the next record of the document links it again.
-- Before an agent replaces a document, its old source is recorded. If that
-  succeeds and the document write fails, or the other way round, both the
-  document and its history stay readable (`tests/agent_commands.rs` fails
-  every write in turn to check this).
+- Agent edits publish the history first, then the document, for both new
+  and existing documents. The folder checks the captured source tag under
+  the same writer lock as the history changes, including `save_version`
+  and `prepare_export`. A failed write rolls back earlier changes by tag
+  (`tests/agent_commands.rs` fails every write in turn).
 - Moves and renames create the new files first and delete the old ones only
   if unchanged, so a failure leaves a file twice, never not at all.
 - Restoring records the current text before overwriting it.
+
+### Recovering an interrupted agent edit
+
+The document rename is the commit point. If Wisch stops before it, the old
+document (or its absence) is authoritative. History may contain an extra
+snapshot; it is not proof that the edit landed. Reopen the folder and read
+the document again before retrying. For an interrupted creation, compare
+the proposed text with the `created` snapshot and retry with a null base
+only if the document is still absent. To recover the proposed text manually,
+look up the path in `.wisch/history/index.json`, then the entry's `file`
+in that folder's `entries.json`. Copy the `.md` snapshot to a new path for
+review. If the index was not linked yet, inspect the history folders
+directly, including unlisted `.md` files. A later record can relink an
+unindexed manifest. Do not delete history to resolve a conflict.
+
+These are separate atomic renames, not a transaction across a crash.
+Readers and editors that do not use filekit's lock can see intermediate
+states. If rollback itself fails, the error names the file that could not
+be restored. Preserve the folder and follow the same recovery procedure.
 
 ## Intended differences from the TypeScript core
 

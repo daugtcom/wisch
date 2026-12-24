@@ -4,6 +4,20 @@ use super::error::{AgentError, Code};
 use crate::document;
 use serde_json::{Value, json};
 
+const MAX_DEPTH: usize = 64;
+
+fn fits_depth(value: &Value, remaining: usize) -> bool {
+    match value {
+        Value::Array(values) => {
+            remaining > 0 && values.iter().all(|v| fits_depth(v, remaining - 1))
+        }
+        Value::Object(fields) => {
+            remaining > 0 && fields.values().all(|v| fits_depth(v, remaining - 1))
+        }
+        _ => true,
+    }
+}
+
 /// Set one frontmatter value at a dotted path such as `recipient.name`.
 /// Comments, other fields and the body stay as they are. Creates the
 /// frontmatter when the document has none. Rejects a document that is
@@ -15,6 +29,11 @@ pub fn set_frontmatter_field(
     value: &Value,
 ) -> Result<String, AgentError> {
     let segments = parse_field_path(field)?;
+    if !fits_depth(value, MAX_DEPTH - segments.len()) {
+        return Err(AgentError::invalid_input(
+            "Field and value exceed 64 levels.",
+        ));
+    }
     let parsed = document::parse(source, file);
     if let Some(message) = first_error(&parsed) {
         return Err(invalid_source(format!(
@@ -55,6 +74,9 @@ pub(crate) fn parse_field_path(field: &str) -> Result<Vec<String>, AgentError> {
         return Err(AgentError::invalid_input(
             "field must be a non-empty dotted path.",
         ));
+    }
+    if field.split('.').nth(MAX_DEPTH).is_some() {
+        return Err(AgentError::invalid_input("Field path exceeds 64 levels."));
     }
     let segments: Vec<String> = field.split('.').map(str::to_owned).collect();
     let forbidden = ["__proto__", "constructor", "prototype"];
