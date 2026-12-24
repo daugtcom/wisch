@@ -14,6 +14,7 @@ crate-type = ["rlib", "cdylib"]
 numbers = { path = "../numbers" }
 frontmatter = { path = "../frontmatter" }
 markdown = "1"
+minijinja = { version = "=3.1.0", default-features = false, features = ["builtins", "debug", "fuel", "loop_controls", "std_collections"] }
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
@@ -22,4 +23,4 @@ typst-pdf = "=0.14.2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
-getrandom = { version = "0.3", features = ["wasm_js"] }
+js-sys = "0.3"
