@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
-import { fillPasteBox, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test as base, type Page } from './test'
 
 /** Fails the test on page errors and on any request that leaves the app's origin. */
@@ -145,6 +145,9 @@ test('problems block Download while the preview still renders placeholder marker
   await editor.click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.insertText('---\ntitle: Letter\nrecipient:\n  name: Alex\n---\nDear {{ recipient.name }},\n')
+  // The first save adds settings and renders again, which briefly disables the button.
+  await expectEditorText(editor, /^layout: plain$/m)
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled({ timeout: 10000 })
   expect(await pdfText(await downloadPdf(page))).toContain('Dear Alex,')
 })
