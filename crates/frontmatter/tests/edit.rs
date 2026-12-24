@@ -71,3 +71,13 @@ fn lines_of_paths() {
     assert_eq!(frontmatter::line_of(yaml, &[json!("list"), json!(1)]), 8);
     assert_eq!(frontmatter::line_of(yaml, &[]), 1);
 }
+
+#[test]
+fn writes_block_yaml() {
+    let data = json!({"title": "Offer: draft", "items": [{"a": 1, "b": [true]}], "empty": {}});
+    assert_eq!(
+        frontmatter::to_yaml(&data, "\n"),
+        "title: \"Offer: draft\"\nitems:\n  - a: 1\n    b:\n      - true\nempty: {}\n"
+    );
+    assert_eq!(frontmatter::to_yaml(&json!({}), "\r\n"), "");
+}

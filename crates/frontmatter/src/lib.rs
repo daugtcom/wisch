@@ -225,6 +225,17 @@ pub fn get<'a>(mut data: &'a Value, path: &[Value]) -> Option<&'a Value> {
     Some(data)
 }
 
+/// A mapping or list as block YAML, one line per field, each line ending
+/// in `nl`. Used where a whole frontmatter is written anew.
+pub fn to_yaml(v: &Value, nl: &str) -> String {
+    let text = render(v, 0, nl);
+    if text.is_empty() {
+        text
+    } else {
+        format!("{text}{nl}")
+    }
+}
+
 fn render(v: &Value, indent: usize, nl: &str) -> String {
     let pad = " ".repeat(indent);
     let mut lines = Vec::new();
