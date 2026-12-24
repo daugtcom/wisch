@@ -1,5 +1,6 @@
 //! In-memory document checking and rendering.
 use serde_json::{Value, json};
+pub mod assets;
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;

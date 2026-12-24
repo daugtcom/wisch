@@ -68,6 +68,41 @@ pub fn to_typst(body: &str) -> Value {
     json!({"typst": typst, "diagnostics": converter.diagnostics, "lineMap": line_map})
 }
 
+/// Images in a body as (path as written, 1-based line), including
+/// reference-style images whose definition exists, in document order.
+pub fn images(body: &str) -> Vec<(String, usize)> {
+    use markdown::mdast::Node;
+    fn walk<'a>(node: &'a Node, visit: &mut dyn FnMut(&'a Node)) {
+        visit(node);
+        for child in node.children().map(Vec::as_slice).unwrap_or_default() {
+            walk(child, visit);
+        }
+    }
+    let parsed = parse(body);
+    let mut definitions = std::collections::HashMap::new();
+    walk(&parsed.root, &mut |node| {
+        if let Node::Definition(d) = node {
+            definitions
+                .entry(d.identifier.clone())
+                .or_insert(d.url.clone());
+        }
+    });
+    let mut found = Vec::new();
+    walk(&parsed.root, &mut |node| {
+        let line = node.position().map_or(1, |p| p.start.line);
+        match node {
+            Node::Image(image) => found.push((image.url.clone(), line)),
+            Node::ImageReference(reference) => {
+                if let Some(url) = definitions.get(&reference.identifier) {
+                    found.push((url.clone(), line));
+                }
+            }
+            _ => {}
+        }
+    });
+    found
+}
+
 /// Render a Markdown body as an HTML fragment for the clipboard.
 pub fn to_html(body: &str) -> String {
     let parsed = parse(body);

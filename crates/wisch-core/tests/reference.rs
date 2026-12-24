@@ -28,6 +28,20 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
         "typstString" => json!(theme::string(first)),
         "parseLayoutFields" => layouts::parse(first),
         "validateAgainstLayout" => layouts::validate(&inputs[0], &inputs[1], &inputs[2]),
+        "collectMediaReferences" => {
+            let found = assets::collect_media_references(first);
+            json!(
+                found
+                    .iter()
+                    .map(|m| json!({"path": m.path, "line": m.line}))
+                    .collect::<Vec<_>>()
+            )
+        }
+        "rewriteTypstImagePaths" => {
+            let map = inputs[1].as_object().cloned().unwrap_or_default();
+            json!(assets::rewrite_image_paths(first, &map))
+        }
+        "resolveRenderAssets" => resolve_assets(inputs),
         "computeFormulas" => formulas::compute(&inputs[0]),
         "parseDocument" => document::parse(first, second),
         "recordSettings" => {
@@ -50,6 +64,124 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
         }
         _ => return None,
     })
+}
+
+/// Replay recorded workspace reads.
+struct Recorded(Value);
+
+impl assets::Workspace for Recorded {
+    fn read(&self, path: &str) -> Result<Vec<u8>, assets::ReadError> {
+        let read = &self.0[path];
+        if read["ok"] != true {
+            return Err(match read["error"]["code"].as_str() {
+                Some("invalid-path") => assets::ReadError::InvalidPath,
+                Some("conflict") => assets::ReadError::Conflict,
+                Some("not-found") | None => assets::ReadError::NotFound,
+                Some(_) => assets::ReadError::AccessLost,
+            });
+        }
+        let bytes = &read["value"]["bytes"];
+        if let Some(encoded) = bytes["base64"].as_str() {
+            return Ok(base64_decode(encoded));
+        }
+        let list = bytes.as_array().cloned().unwrap_or_default();
+        Ok(list
+            .iter()
+            .map(|b| b.as_u64().unwrap_or_default() as u8)
+            .collect())
+    }
+}
+
+// The recorder stores byte arrays over 4096 bytes as base64.
+const BASE64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64_decode(text: &str) -> Vec<u8> {
+    let values: Vec<u32> = text
+        .bytes()
+        .filter_map(|c| BASE64.iter().position(|b| *b == c))
+        .map(|v| v as u32)
+        .collect();
+    let mut out = Vec::new();
+    for chunk in values.chunks(4) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0, |n, (i, v)| n | v << (18 - 6 * i));
+        out.extend(n.to_be_bytes()[1..chunk.len()].iter());
+    }
+    out
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+        for i in 0..4 {
+            let c = if i <= chunk.len() {
+                BASE64[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            };
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Byte lists in the shape the recorder writes them.
+fn recorded_bytes(bytes: &[u8]) -> Value {
+    if bytes.len() > 4096 {
+        json!({"base64": base64_encode(bytes)})
+    } else {
+        json!(bytes)
+    }
+}
+
+fn resolve_assets(inputs: &Value) -> Value {
+    let input = &inputs[1];
+    let media: Vec<assets::MediaReference> = input["media"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|m| assets::MediaReference {
+            path: text(&m["path"]).into(),
+            line: m["line"].as_u64().unwrap_or(1) as usize,
+        })
+        .collect();
+    let theme = input["theme"].as_object().map(|t| assets::ThemeFiles {
+        id: text(&t["id"]).into(),
+        logo: t.get("logo").and_then(Value::as_str).map(str::to_owned),
+        fonts: input["theme"]["fonts"]["files"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .map(|f| text(f).to_owned())
+            .collect(),
+    });
+    let workspace = Recorded(inputs[0].clone());
+    let resolved = assets::resolve(
+        &workspace,
+        text(&input["documentPath"]),
+        &media,
+        theme.as_ref(),
+    );
+    let mut result = resolved.to_json();
+    for (path, bytes) in &resolved.files {
+        result["files"][path] = recorded_bytes(bytes);
+    }
+    result["fonts"] = json!(
+        resolved
+            .fonts
+            .iter()
+            .map(|f| recorded_bytes(f))
+            .collect::<Vec<_>>()
+    );
+    result
 }
 
 #[test]
