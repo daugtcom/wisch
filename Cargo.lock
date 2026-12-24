@@ -3554,15 +3554,19 @@ dependencies = [
 name = "wisch-core"
 version = "0.1.0"
 dependencies = [
+ "filekit",
  "frontmatter",
+ "futures-lite",
  "js-sys",
  "markdown",
  "minijinja",
  "numbers",
  "serde_json",
+ "tempfile",
  "thiserror",
  "typst",
  "typst-pdf",
+ "unicode-normalization",
  "wasm-bindgen",
 ]
 

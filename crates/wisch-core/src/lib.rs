@@ -1,6 +1,7 @@
-//! In-memory document checking and rendering.
+//! Document checking and rendering, workspaces, history and agent commands.
 use serde_json::{Value, json};
 pub mod assets;
+mod collation;
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;
@@ -12,6 +13,7 @@ pub mod pipeline;
 pub mod placeholders;
 pub mod render;
 pub mod settings;
+pub mod storage;
 pub mod theme;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
