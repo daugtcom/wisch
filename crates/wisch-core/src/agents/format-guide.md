@@ -70,12 +70,16 @@ Documents and templates use MiniJinja, a Jinja2 dialect, for placeholders, loops
 
 - Available data: the document's frontmatter fields, `profile.*` from the selected profile and `currentDate`. Both `{{ date }}` and `{{ currentDate }}` use the document date or today. Use `{{ currentDate | date }}` for localized output. Layouts can read `doc.at("currentDate")`. An invalid explicit `date` blocks export even though `currentDate` falls back to today.
 - Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
-- Wisch filters: `money` (uses the `currency` field and the locale; `money("USD")` picks another currency), `date` (uses the locale; `date("short")` for `full`, `long`, `medium` or `short`) and `number` (uses the locale; `number(2)` shows exactly two decimals, `number(1, 3)` between one and three). Filter arguments go in parentheses.
+- Wisch filters: `money` (uses the `currency` field and the locale; `money("USD")` picks another currency), `date` (uses the locale; `date("short")` for `full`, `long`, `medium` or `short`) and `number` (uses the locale; `number(2)` shows exactly two decimals, `number(1, 3)` between one and three). Arguments go in parentheses.
 - General filters: `upper`, `lower`, `trim`, `length`, `join`, `first`, `last` and `default`.
-- Conditions are `{% if x %}`, `{% elif y %}`, `{% else %}` and `{% endif %}`; `{% if not x %}` negates and `"b" in a` tests membership. Loops are `{% for item in items %}` … `{% endfor %}` with `loop.index` and `loop.last`; `{% for i in range(1, 4) %}` counts. `{% set x = 1 %}` assigns. Comments are `{## … ##}`, because `{#id}` labels headings.
-- Template arithmetic works on whole numbers. Calculate money and other decimals with formulas in the frontmatter instead.
+- Conditions are `{% if x %}`, `{% elif y %}`, `{% else %}` and `{% endif %}`; `{% if not x %}` negates and `"b" in a` tests membership. `0`, empty text, empty lists and missing values are false. Loops are `{% for item in items %}` … `{% endfor %}` with `loop.index` and `loop.last`; `{% for i in range(1, 4) %}` counts. `{% set x = 1 %}` assigns. Comments are `{## … ##}`, because `{#id}` labels headings.
+- Block `{% set x %}…{% endset %}` and `{% filter %}` are refused: they would hide placeholder problems.
+- `{{ note | default("none") }}` covers missing, blank or empty fields; a misspelled name still warns.
+- A blank or unknown field is a problem even behind a filter or an operator, as in `{{ note | upper }}`.
+- Yes/no values print as `true` and `false`. Print one item or field of a list or object, or `{{ tags | join(", ") }}`; never the whole.
+- Template arithmetic works on whole numbers; use frontmatter formulas for decimals.
 - A tag alone on its line disappears with that line.
-- Liquid forms such as `money: "USD"`, `upcase` or `{% unless %}` get a problem that names the MiniJinja form.
+- Liquid forms such as `money: "USD"`, `upcase`, `{% unless %}`, `items.size` or `x == blank` get a problem that names the MiniJinja form.
 - A blank or unknown placeholder is highlighted in the preview, for example as `⟨counterparty.name⟩`, and blocks export.
 
 ```md

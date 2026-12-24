@@ -359,3 +359,38 @@ mod format_guide {
         }
     }
 }
+
+// Rust-only: the template rules the guide states hold in the engine.
+#[test]
+fn guide_template_rules_hold() {
+    let fill = |source: &str, data: serde_json::Value| {
+        wisch_core::placeholders::fill(
+            source,
+            &json!({"data": data, "profile": null, "locale": "en-GB"}),
+        )
+    };
+    for rule in [
+        "default(\"none\")",
+        "join(\", \")",
+        "{% filter %}",
+        "{% set x %}",
+        "are false",
+    ] {
+        assert!(FORMAT_GUIDE.contains(rule), "{rule}");
+    }
+    let filled = fill(
+        "{{ note | default(\"none\") }}; {{ tags | join(\", \") }}",
+        json!({"note": "", "tags": ["a", "b"]}),
+    );
+    assert_eq!(filled["markdown"], "none; a, b");
+    assert_eq!(filled["diagnostics"], json!([]));
+    let falsy = fill(
+        "{% if discount %}Discount.{% endif %}End",
+        json!({"discount": 0}),
+    );
+    assert_eq!(falsy["markdown"], "End");
+    let whole = fill("{{ tags }}", json!({"tags": ["a"]}));
+    assert!(!whole["diagnostics"].as_array().expect("list").is_empty());
+    let captured = fill("{% set x %}y{% endset %}{{ x }}", json!({}));
+    assert!(!captured["diagnostics"].as_array().expect("list").is_empty());
+}
