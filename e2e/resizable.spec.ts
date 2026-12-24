@@ -35,6 +35,12 @@ test('all editor pane edges drag and remember their sizes', async ({ page }) => 
   await page.mouse.up()
   await expect.poll(() => width(page, 'files')).toBeGreaterThan(filesBefore + 40)
 
+  // The fields pane first fits its content; dragging before it settles misses the edge.
+  await expect(async () => {
+    const start = await height(page, 'fields')
+    await page.waitForTimeout(500)
+    expect(await height(page, 'fields')).toBe(start)
+  }).toPass({ timeout: 15_000 })
   const fieldsBefore = await height(page, 'fields')
   const fieldsHandle = page.getByRole('separator', { name: 'Resize fields and editor' })
   const fieldsBox = await fieldsHandle.boundingBox()

@@ -213,6 +213,6 @@ test('a draft whose file is gone can be downloaded', async ({ browserName, page 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download draft' }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe(downloadName('Gone (recovered).md', browserName))
+  expect(downloadName(download, browserName)).toBe('Gone (recovered).md')
   expect(await readFile((await download.path())!, 'utf8')).toBe('# Gone\n\nOriginal.\ndraft')
 })

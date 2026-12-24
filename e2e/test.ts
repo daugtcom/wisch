@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test as base, type BrowserContext } from '@playwright/test'
+import { test as base, type BrowserContext, type Download } from '@playwright/test'
 
 export { expect, type BrowserContext, type Page } from '@playwright/test'
 
@@ -66,9 +66,10 @@ async function clearOpfs(context: BrowserContext) {
 /** GitHub's shared runners are slower than a user's computer, so time limits are looser there. */
 export const slowdown = process.env.CI ? 3 : 1
 
-/** WebKit on Linux saves downloads with underscores instead of spaces. */
-export function downloadName(name: string, browserName: string) {
-  return browserName === 'webkit' && process.platform === 'linux' ? name.replaceAll(' ', '_') : name
+/** The suggested name of a download. Some Linux builds of WebKit replace its spaces with underscores. */
+export function downloadName(download: Download, browserName: string) {
+  const name = download.suggestedFilename()
+  return browserName === 'webkit' ? name.replaceAll('_', ' ') : name
 }
 
 /** Lets the page read and write the clipboard. Playwright knows a different set of clipboard permissions per browser. */
