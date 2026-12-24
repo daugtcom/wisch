@@ -4167,6 +4167,7 @@ dependencies = [
 name = "wisch-core"
 version = "0.1.0"
 dependencies = [
+ "comemo",
  "crc32fast",
  "filekit",
  "flate2",

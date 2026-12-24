@@ -39,6 +39,9 @@ pub struct Pdf {
     pub bytes: Vec<u8>,
     pub pages: usize,
 }
+/// Compiles for which an unused cache entry is kept.
+const CACHE_AGE: usize = 10;
+
 pub struct Compiler {
     library: LazyHash<Library>,
     fonts: Vec<Font>,
@@ -167,17 +170,19 @@ impl Compiler {
             files,
             today,
         };
-        typst::compile::<PagedDocument>(&world)
-            .output
-            .map_err(|errors| {
-                RenderError::Compile(
-                    errors
-                        .iter()
-                        .map(|e| e.message.as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n"),
-                )
-            })
+        let output = typst::compile::<PagedDocument>(&world).output;
+        // Typst caches its work for later compiles. Without eviction a long
+        // session, which renders after every edit, only ever grows.
+        comemo::evict(CACHE_AGE);
+        output.map_err(|errors| {
+            RenderError::Compile(
+                errors
+                    .iter()
+                    .map(|e| e.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )
+        })
     }
 }
 
