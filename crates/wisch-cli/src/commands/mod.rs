@@ -64,6 +64,7 @@ pub fn run(cli: Cli, context: &Context) -> Result<ExitCode> {
         Some(Command::Fields { layout }) => fields::run(context, &layout),
         Some(Command::Guide) => guide::run(context),
         Some(Command::Mcp { read_only }) => mcp::run(context, read_only),
+        Some(Command::McpRenderWorker) => mcp::worker::run(),
     }
 }
 

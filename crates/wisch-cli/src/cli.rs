@@ -47,6 +47,8 @@ pub enum Command {
         #[arg(long)]
         read_only: bool,
     },
+    #[command(hide = true)]
+    McpRenderWorker,
 }
 
 #[derive(Args, Debug, Default)]

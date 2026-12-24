@@ -17,11 +17,17 @@ struct Client {
 
 impl Client {
     fn start(read_only: bool, forbid_compiler: bool) -> Self {
+        Self::with_worker(read_only, forbid_compiler, "")
+    }
+
+    fn with_worker(read_only: bool, forbid_compiler: bool, mode: &str) -> Self {
         let root = tempfile::tempdir().unwrap();
         let state = tempfile::tempdir().unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_wisch"));
         command
             .arg("mcp")
+            .env("WISCH_TEST_WORKER", mode)
+            .env("WISCH_TEST_MARKER", state.path().join("started"))
             .current_dir(root.path())
             .env("HOME", state.path())
             .env("LOCALAPPDATA", state.path())
@@ -111,6 +117,163 @@ impl Client {
 }
 
 #[test]
+fn history_failure_does_not_publish_a_document() {
+    let mut c = Client::start(false, false);
+    c.initialize();
+    std::fs::write(c.root.path().join(".wisch"), "not a directory").unwrap();
+    let result = c.call(
+        "write_document",
+        json!({"path":"a.md","baseVersionTag":null,"content":"first"}),
+    );
+    assert_eq!(result["isError"], true);
+    assert!(!c.root.path().join("a.md").exists());
+    std::fs::remove_file(c.root.path().join(".wisch")).unwrap();
+    c.ok(
+        "write_document",
+        json!({"path":"a.md","baseVersionTag":null,"content":"first"}),
+    );
+    let path = c.root.path().join("a.md");
+    // A new source forces another history entry instead of deduplication.
+    std::fs::write(&path, "outside edit").unwrap();
+    let doc = c.ok("read_file", json!({"path":"a.md"}));
+    let history = c.root.path().join(".wisch/history");
+    let index: Value =
+        serde_json::from_slice(&std::fs::read(history.join("index.json")).unwrap()).unwrap();
+    let folder = history.join(index["a.md"].as_str().unwrap());
+    let manifest = folder.join("entries.json");
+    let before = std::fs::read(&manifest).unwrap();
+    let original = std::fs::metadata(&path).unwrap().permissions();
+    let mut locked = original.clone();
+    locked.set_readonly(true);
+    std::fs::set_permissions(&path, locked).unwrap();
+    let edit = c.call(
+        "write_document",
+        json!({"path":"a.md","baseVersionTag":doc["versionTag"],"content":"second"}),
+    );
+    std::fs::set_permissions(&path, original).unwrap();
+    assert_eq!(edit["isError"], true);
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "outside edit");
+    assert_eq!(std::fs::read(manifest).unwrap(), before);
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 2);
+    c.close();
+}
+
+#[test]
+fn rejects_unknown_keys_before_dispatch() {
+    let mut c = Client::start(false, false);
+    c.initialize();
+    for schema in tool_schemas().as_array().unwrap() {
+        let name = schema["name"].as_str().unwrap();
+        let result = c.call(name, json!({"unexpected":1}));
+        assert_eq!(
+            result["structuredContent"]["error"]["code"], "invalid-input",
+            "{name}"
+        );
+        assert!(
+            result["structuredContent"]["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("unexpected")
+        );
+    }
+    c.close();
+}
+
+#[test]
+#[cfg(debug_assertions)]
+fn preview_describes_image_blocks_and_keeps_renderer_noise_off_stdout() {
+    let mut c = Client::with_worker(false, false, "noise");
+    c.initialize();
+    std::fs::write(c.root.path().join("a.md"), "Hello").unwrap();
+    let result = c.call("render_preview", json!({"path":"a.md"}));
+    assert!(c._state.path().join("started").exists());
+    assert!(result["structuredContent"]["value"].get("pages").is_none());
+    assert_eq!(result["content"][1]["type"], "image");
+    let list = c.request("tools/list", json!({}));
+    let tool = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "render_preview")
+        .unwrap();
+    assert!(
+        tool["description"]
+            .as_str()
+            .unwrap()
+            .contains("image blocks")
+    );
+    assert!(!tool["outputSchema"].to_string().contains("\"pages\""));
+    c.close();
+}
+
+#[test]
+fn binary_and_oversized_text_are_not_returned() {
+    let mut c = Client::start(false, false);
+    c.initialize();
+    for (name, data) in [
+        ("a.pdf", b"%PDF-1.7".to_vec()),
+        ("bad.md", vec![0xff, 0]),
+        ("large.md", vec![b'a'; 1_048_577]),
+    ] {
+        std::fs::write(c.root.path().join(name), data).unwrap();
+        let reply = c.call("read_file", json!({"path":name}));
+        assert_eq!(reply["isError"], true, "{name}");
+    }
+    c.close();
+}
+
+#[test]
+fn bounded_response_for_highly_escaped_text() {
+    let mut c = Client::start(false, false);
+    c.initialize();
+    std::fs::write(c.root.path().join("large.md"), vec![1; 900_000]).unwrap();
+    let reply = c.call("read_file", json!({"path":"large.md"}));
+    assert!(reply.to_string().len() < 4 * 1024 * 1024);
+    assert_eq!(reply["isError"], true);
+    c.close();
+}
+
+#[test]
+#[cfg(debug_assertions)]
+fn cancellation_skips_a_queued_write_and_eof_stops_a_stuck_render() {
+    let mut c = Client::with_worker(false, false, "stall");
+    c.initialize();
+    std::fs::write(c.root.path().join("a.md"), "Hello").unwrap();
+    c.send(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"render_preview","arguments":{"path":"a.md"}}}));
+    let start = Instant::now();
+    while !c._state.path().join("started").exists() {
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "render did not enter isolated worker"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    c.send(json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"write_document","arguments":{"path":"no.md","baseVersionTag":null,"content":"no"}}}));
+    for id in [3, 2] {
+        c.send(
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":id}}),
+        );
+    }
+    c.send(json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_workspace","arguments":{}}}));
+    loop {
+        let line = c.lines.recv_timeout(Duration::from_secs(5)).unwrap();
+        let reply: Value = serde_json::from_str(&line).unwrap();
+        if reply["id"] == 4 {
+            break;
+        }
+    }
+    assert!(!c.root.path().join("no.md").exists());
+    std::fs::remove_file(c._state.path().join("started")).unwrap();
+    c.send(json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"render_preview","arguments":{"path":"a.md"}}}));
+    let start = Instant::now();
+    while !c._state.path().join("started").exists() {
+        assert!(start.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    c.close();
+}
+
+#[test]
 fn fast_start_without_compiler_and_clean_eof() {
     // macOS checks the newly linked, unstripped debug executable on first
     // launch. Keep that cost out of the debug test; time release builds cold.
@@ -132,6 +295,7 @@ fn fast_start_without_compiler_and_clean_eof() {
         start.elapsed()
     );
     assert_eq!(client.ok("list_workspace", json!({}))["files"], json!([]));
+    std::fs::write(client.root.path().join("a.md"), "Hello").unwrap();
     let failed = client.call("render_preview", json!({"path":"a.md"}));
     assert_eq!(
         failed["structuredContent"]["error"]["code"],

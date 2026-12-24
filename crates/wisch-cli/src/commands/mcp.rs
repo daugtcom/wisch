@@ -1,7 +1,8 @@
 //! One MCP connection owns one open folder. Only rmcp writes to stdout.
+pub(super) mod worker;
 use super::Context;
 use crate::failure::{Failure, Result};
-use crate::{fonts, workspace};
+use crate::workspace;
 use futures_lite::future::block_on;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
@@ -13,27 +14,31 @@ use serde_json::{Value, json};
 use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use tokio_util::{io::InspectReader, sync::CancellationToken};
 use wisch_core::agent_commands::{AgentCommands, tool_schemas};
-use wisch_core::render::Compiler;
+
+const MAX_RESULT: usize = 4 * 1024 * 1024;
+const MAX_INPUT: usize = 1024 * 1024;
 
 struct Server {
     tools: Vec<Tool>,
     session: Arc<Mutex<Session>>,
+    shutdown: CancellationToken,
 }
 
 struct Session {
     folder: filekit::Folder,
     clock: workspace::SystemClock,
-    compiler: Option<Compiler>,
 }
 
 pub fn run(context: &Context, read_only: bool) -> Result<ExitCode> {
+    let shutdown = CancellationToken::new();
     let server = Server {
+        shutdown: shutdown.clone(),
         tools: tools(read_only)?,
         session: Arc::new(Mutex::new(Session {
             folder: context.open()?.folder,
             clock: context.clock.clone(),
-            compiler: None,
         })),
     };
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -41,18 +46,28 @@ pub fn run(context: &Context, read_only: bool) -> Result<ExitCode> {
         .thread_stack_size(8 * 1024 * 1024)
         .build()
         .map_err(|e| Failure::new(format!("Could not start MCP: {e}")))?;
-    runtime.block_on(async {
-        let service = match server.serve(rmcp::transport::stdio()).await {
+    let result = runtime.block_on(async {
+        let (input, output) = rmcp::transport::stdio();
+        let eof = shutdown.clone();
+        let input = InspectReader::new(input, move |bytes| {
+            if bytes.is_empty() { eof.cancel(); }
+        });
+        let transport = rmcp::transport::async_rw::AsyncRwTransport::new_server(input, output)
+            .with_max_line_length(MAX_INPUT);
+        let service = match server.serve(transport).await {
             Ok(service) => service,
             Err(ServerInitializeError::ConnectionClosed(_)) => return Ok(ExitCode::SUCCESS),
             Err(e) => return Err(Failure::new(format!("Could not initialize MCP: {e}"))),
         };
-        service
-            .waiting()
-            .await
-            .map_err(|e| Failure::new(format!("MCP stopped: {e}")))?;
+        tokio::select! {
+            _ = shutdown.cancelled() => (),
+            result = service.waiting() => { result.map_err(|e| Failure::new(format!("MCP stopped: {e}")))?; }
+        }
         Ok(ExitCode::SUCCESS)
-    })
+    });
+    shutdown.cancel();
+    runtime.shutdown_timeout(std::time::Duration::from_secs(2));
+    result
 }
 
 fn tools(read_only: bool) -> Result<Vec<Tool>> {
@@ -76,6 +91,18 @@ fn tools(read_only: bool) -> Result<Vec<Tool>> {
     for schema in list {
         // Older clients require an explicit object type even with anyOf.
         schema["outputSchema"]["type"] = json!("object");
+        if schema["name"] == "render_preview" {
+            schema["description"] = json!(
+                "Return pageCount and warnings. Up to six page previews follow as JPEG image blocks."
+            );
+            let value = &mut schema["outputSchema"]["anyOf"][0]["properties"]["value"];
+            if let Some(fields) = value["properties"].as_object_mut() {
+                fields.shift_remove("pages");
+            }
+            if let Some(required) = value["required"].as_array_mut() {
+                required.retain(|name| name != "pages");
+            }
+        }
         if schema["name"] == "validate" {
             schema["description"] = json!(format!(
                 "{} Finish by checking the document and opening it for review when available.",
@@ -115,43 +142,61 @@ impl ServerHandler for Server {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> std::result::Result<CallToolResponse, ErrorData> {
-        if self.get_tool(&request.name).is_none() {
+        let Some(tool) = self.get_tool(&request.name) else {
             return Err(ErrorData::invalid_params(
                 "Unknown tool or disabled by --read-only.",
                 None,
             ));
+        };
+        let arguments = request.arguments.unwrap_or_default();
+        if let Some(key) = arguments
+            .keys()
+            .find(|k| tool.input_schema["properties"].get(*k).is_none())
+        {
+            return Ok(failure(
+                json!({"code":"invalid-input","message":format!("Unknown argument: {:.100}",key)}),
+            )
+            .into());
         }
         // Serialize edits and their history. Folder I/O and Typst are blocking;
         // keep the protocol loop free to handle pings while they run.
-        let mut session = self.session.clone().lock_owned().await;
-        let result = tokio::task::spawn_blocking(move || {
-            let input = Value::Object(request.arguments.unwrap_or_default());
-            session.call(&request.name, &input)
-        })
-        .await
-        .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        let cancelled = || ErrorData::internal_error("Request cancelled.", None);
+        let session = tokio::select! {
+            biased;
+            _ = context.ct.cancelled() => return Err(cancelled()),
+            _ = self.shutdown.cancelled() => return Err(cancelled()),
+            guard = self.session.clone().lock_owned() => guard,
+        };
+        let worker = worker::Worker(self.shutdown.child_token());
+        let _stop = worker.0.clone().drop_guard();
+        let token = context.ct.clone();
+        let work = tokio::task::spawn_blocking(move || {
+            if token.is_cancelled() || worker.0.is_cancelled() {
+                return Err(cancelled());
+            }
+            let result = session.call(&request.name, &Value::Object(arguments), &worker);
+            Ok(bounded(result))
+        });
+        let result = tokio::select! {
+            _ = context.ct.cancelled() => return Err(cancelled()),
+            result = work => result.map_err(|e| ErrorData::internal_error(e.to_string(), None))??,
+        };
         Ok(result.into())
     }
 }
 
 impl Session {
-    fn call(&mut self, name: &str, input: &Value) -> CallToolResult {
-        if matches!(name, "prepare_export" | "render_preview") && self.compiler.is_none() {
-            match fonts::compiler() {
-                Ok(compiler) => self.compiler = Some(compiler),
-                Err(e) => return failure(json!({"code":"render-failed","message":e.message})),
-            }
-        }
+    fn call(&self, name: &str, input: &Value, worker: &worker::Worker) -> CallToolResult {
         let commands = AgentCommands {
-            storage: self.folder.clone(),
+            storage: self
+                .folder
+                .clone()
+                .with_read_limits(16 * 1024 * 1024, 48 * 1024 * 1024),
             clock: &self.clock,
             browser_locale: workspace::system_locale(),
-            renderer: self
-                .compiler
-                .as_ref()
-                .map(|c| c as &dyn wisch_core::agent_commands::Renderer),
+            renderer: Some(worker),
         };
         // Use the byte-returning method so even a large PDF never becomes base64.
         if name == "prepare_export" {
@@ -171,9 +216,10 @@ impl Session {
         // Send images once, as MCP image blocks rather than text tokens.
         let mut images = Vec::new();
         if name == "render_preview"
-            && let Some(pages) = output["value"]["pages"].as_array_mut()
+            && let Some(value) = output["value"].as_object_mut()
+            && let Some(Value::Array(pages)) = value.shift_remove("pages")
         {
-            for page in pages.drain(..) {
+            for page in pages {
                 if let Value::String(data) = page {
                     images.push(ContentBlock::image(data, "image/jpeg"));
                 }
@@ -183,6 +229,17 @@ impl Session {
         result.content.extend(images);
         result
     }
+}
+
+fn bounded(result: CallToolResult) -> CallToolResult {
+    // Include both the structured result and its escaped text fallback.
+    let mut buffer = vec![0; MAX_RESULT];
+    if serde_json::to_writer(buffer.as_mut_slice(), &result).is_err() {
+        return failure(
+            json!({"code":"internal","message":"Tool response exceeds 4 MiB. Narrow the request or use the local CLI."}),
+        );
+    }
+    result
 }
 
 fn failure(error: Value) -> CallToolResult {
