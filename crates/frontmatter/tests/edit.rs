@@ -83,3 +83,12 @@ fn byte_order_mark() -> Result<(), frontmatter::Error> {
     assert_eq!(plain, "\u{feff}---\ntitle: B\n---\nBody");
     Ok(())
 }
+
+#[test]
+fn whole_numbers_in_exponent_form() -> Result<(), frontmatter::Error> {
+    let data = frontmatter::mapping("a: 1e3\nb: 1.5e3\nd: 0.10\n")?;
+    assert_eq!(data["a"].to_string(), "1000");
+    assert_eq!(data["b"].to_string(), "1500");
+    assert_eq!(data["d"].to_string(), "0.10");
+    Ok(())
+}

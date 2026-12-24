@@ -90,9 +90,12 @@ fn has_decimal(v: &Value) -> bool {
 // unusual keys), the decoded value stays.
 fn exact_numbers(v: &mut Value, node: YamlNode) {
     match v {
-        Value::Number(_) => {
-            if let Some(n) = node.as_scalar().and_then(|s| decimal(&s.value())) {
-                *v = Value::Number(n);
+        Value::Number(n) => {
+            if let Some(exact) = node.as_scalar().and_then(|s| decimal(&s.value())) {
+                *v = Value::Number(exact);
+            } else if let Some(whole) = whole_number(n) {
+                // `1e3` is 1000, not 1000.0.
+                *v = Value::Number(whole);
             }
         }
         Value::Object(m) => {
@@ -119,6 +122,13 @@ fn exact_numbers(v: &mut Value, node: YamlNode) {
         }
         _ => {}
     }
+}
+
+/// A float such as 1000.0 as the integer 1000, while it is exact.
+fn whole_number(n: &serde_json::Number) -> Option<serde_json::Number> {
+    let float = n.as_f64()?;
+    let exact = float.fract() == 0.0 && float.abs() < 9_007_199_254_740_992.0;
+    exact.then(|| serde_json::Number::from(float as i64))
 }
 
 /// `1.5`, `.5`, `-.5`, `5.` and `+1.5` as an exact JSON number.
