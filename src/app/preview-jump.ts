@@ -222,7 +222,7 @@ export function markdownLineText(line: string): string {
   return normalizeSpace(text)
 }
 
-const LIQUID_LINE = /^\s*\{%-?[\s\S]*?-?%\}\s*$/
+const LIQUID_LINE = /^\s*(?:\{%-?[\s\S]*?-?%\}|\{##[\s\S]*?##\})\s*$/
 const LIQUID_OUTPUT = /\{\{[\s\S]*?\}\}|\{%-?\s*echo\b[\s\S]*?%\}/g
 
 function isLiquidControlLine(line: string): boolean {

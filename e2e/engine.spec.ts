@@ -3,9 +3,6 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { fillPasteBox, sourceEditor } from './editor'
 import { expect, test, type Page } from './test'
 
-// Needs a build with the Rust engine: WISCH_RUST_ENGINE=1 npm run test:e2e
-test.skip(process.env.WISCH_RUST_ENGINE !== '1', 'The build does not include the Rust engine.')
-
 const DOCUMENT = `---
 title: Engine comparison
 date: 2026-03-04
@@ -48,60 +45,52 @@ async function pdfPages(page: Page) {
   return pages
 }
 
-const rustRenders = (page: Page) => page.evaluate(() => performance.getEntriesByName('wisch:rust-engine').length)
+const renders = (page: Page) => page.evaluate(() => performance.getEntriesByName('wisch:compile').length)
 
-test('the Rust engine renders the same document as the TypeScript path', async ({ page, baseURL }) => {
+test('one engine checks and typesets a document, loaded from parts', async ({ page, baseURL }) => {
   const errors: string[] = []
   const foreign: string[] = []
+  const parts: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (!request.url().startsWith(baseURL!) && /^https?:/.test(request.url())) foreign.push(request.url()) })
+  page.on('response', response => {
+    if (response.url().includes('.wasm')) parts.push(`${response.headers()['content-type']} ${/wisch_core_bg.*\.part\d+$/.test(response.url())}`)
+  })
 
   await page.goto('/')
   await fillPasteBox(page, DOCUMENT)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
-  const typescript = await pdfPages(page)
-  expect(await rustRenders(page)).toBe(0)
+  const pages = await pdfPages(page)
 
-  const cachedEngine = () => page.evaluate(async () => {
-    const urls = await Promise.all((await caches.keys()).map(async key => (await (await caches.open(key)).keys()).map(request => request.url)))
-    return urls.flat().filter(url => url.includes('wisch_core_bg')).length
-  })
-  // Visitors who have not chosen the engine do not download it for offline use.
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  expect(await cachedEngine()).toBe(0)
-  await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
-  // The engine is downloaded in parts, only once it is chosen.
-  const parts: string[] = []
-  page.on('response', response => {
-    if (response.url().includes('wisch_core_bg')) parts.push(response.headers()['content-type'])
-  })
-  await page.reload()
-  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
-  const rust = await pdfPages(page)
-  expect(await rustRenders(page)).toBeGreaterThan(0)
+  expect(pages).toHaveLength(2)
+  expect(pages[0]).toContain('Offer for Acme GmbH')
+  expect(pages[0]).toContain('120')
+  expect(pages[1]).toContain('Payment within 14 days.')
   expect(parts.length).toBeGreaterThan(1)
-  expect(new Set(parts)).toEqual(new Set(['application/wasm']))
-
-  await expect.poll(cachedEngine).toBeGreaterThan(1)
-
-  expect(rust).toHaveLength(2)
-  expect(rust).toEqual(typescript)
-  expect(rust[0]).toContain('Offer for Acme GmbH')
-  expect(rust[0]).toContain('120')
+  expect(new Set(parts)).toEqual(new Set(['application/wasm true']))
 
   // Typing renders again with the same engine.
-  const before = await rustRenders(page)
+  const before = await renders(page)
   await sourceEditor(page).click()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('\nTyped afterwards.')
-  await expect.poll(() => rustRenders(page)).toBeGreaterThan(before)
+  await expect.poll(() => renders(page)).toBeGreaterThan(before)
   await expect.poll(async () => (await pdfPages(page)).join(' ')).toContain('Typed afterwards.')
 
   expect(errors).toEqual([])
   expect(foreign).toEqual([])
 })
+
+const MINIJINJA = `---
+title: New syntax
+price: 5
+---
+# {{ title | upper }}
+
+Cost {{ price | money("EUR") }}
+`
 
 const LIQUID = `---
 title: Old syntax
@@ -112,15 +101,17 @@ price: 5
 Cost {{ price | money: "EUR" }}
 `
 
-test('a PDF the Rust engine rejects cannot be downloaded', async ({ page }) => {
+test('MiniJinja is accepted and Liquid forms block the download', async ({ page }) => {
   await page.goto('/')
-  await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
-  await page.reload()
+  await fillPasteBox(page, MINIJINJA)
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled({ timeout: 30_000 })
+  expect((await pdfPages(page)).join(' ')).toMatch(/NEW SYNTAX Cost .*5\.00/)
+
+  await page.goto('/start')
   await fillPasteBox(page, LIQUID)
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
-  await expect.poll(() => rustRenders(page)).toBeGreaterThan(0)
-
   const fix = page.getByRole('button', { name: /^Fix \d+/ })
   await expect(fix).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0)
@@ -135,26 +126,37 @@ test('a PDF the Rust engine rejects cannot be downloaded', async ({ page }) => {
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
 
-test('Mark as sent saves the previewed bytes, with an image from a dot folder', async ({ page, browserName }) => {
+test('renders an image without an extension from a dot folder', async ({ page }) => {
+  await page.goto('/start')
+  await page.evaluate(async pixel => {
+    let folder = await navigator.storage.getDirectory()
+    for (const name of ['workspaces', 'default', '.assets']) folder = await folder.getDirectoryHandle(name, { create: true })
+    const writable = await (await folder.getFileHandle('logo', { create: true })).createWritable()
+    await writable.write(Uint8Array.from(atob(pixel), c => c.charCodeAt(0)))
+    await writable.close()
+  }, PIXEL)
+  await fillPasteBox(page, '# Letter\n\n![Logo](.assets/logo)\n')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled({ timeout: 30_000 })
+})
+
+test('Mark as sent saves the previewed bytes', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Folder workspaces are Chromium-only')
   // The native picker cannot be automated, so a private folder stands in for the one the user picks.
   await page.addInitScript(() => {
-    localStorage.setItem('wisch:engine', 'rust')
     window.showDirectoryPicker = async () =>
       (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
   })
   await page.goto('/')
-  await page.evaluate(async pixel => {
+  await page.evaluate(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
-    const assets = await root.getDirectoryHandle('.assets', { create: true })
-    const write = async (folder: FileSystemDirectoryHandle, name: string, data: string | Uint8Array<ArrayBuffer>) => {
+    const write = async (folder: FileSystemDirectoryHandle, name: string, data: string) => {
       const writable = await (await folder.getFileHandle(name, { create: true })).createWritable()
       await writable.write(data)
       await writable.close()
     }
-    await write(assets, 'logo', Uint8Array.from(atob(pixel), c => c.charCodeAt(0)))
-    await write(root, 'Letter.md', '---\ndate: 2026-03-04\n---\n# Letter\n\n![Logo](.assets/logo)\n')
-  }, PIXEL)
+    await write(root, 'Letter.md', '---\ndate: 2026-03-04\n---\n# Letter\n')
+  })
   await page.getByRole('button', { name: 'Open local folder' }).click()
   await page.getByRole('link', { name: 'Letter.md' }).click()
 
@@ -179,10 +181,8 @@ test('Mark as sent saves the previewed bytes, with an image from a dot folder', 
   expect(Buffer.from(sent).equals(downloaded)).toBe(true)
 })
 
-test('the engine still renders offline after the app was updated', async ({ context, page }) => {
+test('still renders offline after the app was updated', async ({ context, page }) => {
   await page.goto('/')
-  await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
-  await page.reload()
   await fillPasteBox(page, '# Kept\n\nAcross an update.\n')
   await page.getByRole('button', { name: 'Create document' }).click()
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
@@ -208,5 +208,5 @@ test('the engine still renders offline after the app was updated', async ({ cont
   await context.setOffline(true)
   await next.reload()
   await expect(next.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
-  await expect.poll(() => rustRenders(next)).toBeGreaterThan(0)
+  await expect.poll(() => renders(next)).toBeGreaterThan(0)
 })

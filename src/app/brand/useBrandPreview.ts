@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { StorageProvider } from '../../core/storage'
 import type { WorkspaceIndex } from '../../core/workspace'
-import { analyzeEditorSource, type AnalyzedDocument } from '../preview-source'
+import { describeAnalysis, type AnalyzedDocument } from '../preview-source'
+import { engineWorkspace, indexPaths } from '../render'
 import { usePreview, type PreviewState } from '../usePreview'
 import { withOverrides, type OverrideContent } from './overlay'
 import { SAMPLE_LETTER_PATH } from './sample'
@@ -12,9 +13,18 @@ export interface BrandPreview {
   analyzed: AnalyzedDocument | undefined
 }
 
+/** One engine workspace for all drafts, so a newer draft replaces a waiting one. */
+function draftWorkspace(provider: StorageProvider, index: WorkspaceIndex) {
+  let drafts: Record<string, OverrideContent> = {}
+  const engine = engineWorkspace(
+    { read: path => withOverrides(provider, drafts).read(path) },
+    () => [...new Set([...indexPaths(index)(), ...Object.keys(drafts)])],
+  )
+  return { engine, use: (next: Record<string, OverrideContent>) => { drafts = next } }
+}
+
 /**
- * Analyses and renders the Brand area's sample letter through the real
- * pipeline, with the editor's current draft files laid over the workspace
+ * Checks and typesets the Brand area's sample letter with the engine, with the editor's current draft files laid over the workspace
  * provider. Draft changes re-render after a short pause so the preview keeps
  * up with typing; workspace changes re-run immediately.
  */
@@ -25,17 +35,22 @@ export function useBrandPreview(
   overrides: Record<string, OverrideContent>,
 ): BrandPreview {
   const [analyzed, setAnalyzed] = useState<AnalyzedDocument>()
+  const [failure, setFailure] = useState<string>()
   const firstRun = useRef(true)
-
+  const drafted = useMemo(() => draftWorkspace(provider, index), [provider, index])
   useEffect(() => {
     let cancelled = false
     const run = async () => {
-      const overlay = withOverrides(provider, overrides)
+      drafted.use(overrides)
+      if (!cancelled) setFailure(undefined)
       try {
-        const result = await analyzeEditorSource(overlay, index, SAMPLE_LETTER_PATH, sample, 'en')
-        if (!cancelled) setAnalyzed(result)
+        const analysis = await drafted.engine.analyze({ path: SAMPLE_LETTER_PATH, source: sample, locale: 'en' })
+        if (!cancelled) setAnalyzed(describeAnalysis(SAMPLE_LETTER_PATH, analysis))
       } catch (error) {
-        if (!cancelled) console.warn('Wisch could not analyse the sample letter.', error)
+        if (!cancelled) {
+          setFailure(error instanceof Error ? error.message : String(error))
+          console.warn('Wisch could not analyse the sample letter.', error)
+        }
       }
     }
     // The first analysis runs right away; draft edits wait a moment.
@@ -55,8 +70,8 @@ export function useBrandPreview(
       clearTimeout(timer)
       stop()
     }
-  }, [provider, index, sample, overrides])
+  }, [drafted, index, sample, overrides])
 
-  const { container, state } = usePreview(analyzed?.analysis)
+  const { container, state } = usePreview(drafted.engine, analyzed?.analysis, failure)
   return { container, state, analyzed }
 }

@@ -3,7 +3,8 @@ import { MemoryWorkspace, readText } from '../core/storage'
 import { addStarterTemplates, copyStarterTemplate, createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, STARTER_TEMPLATES, withTemplateField } from './documents'
 import { classifyFile } from '../core/workspace'
 import { trackDocument } from '../core/sync'
-import { analyzeEditorSource, fileNameFor } from './preview-source'
+import { analyzeEditorSource } from './analyze-typescript'
+import { fileNameFor } from './preview-source'
 
 /** Analyses `source` as the editor does, in a workspace holding only `files`. */
 async function analyze(source: string, path: string, files: Record<string, string> = {}) {

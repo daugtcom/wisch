@@ -2,7 +2,7 @@
 //! file access of its own: `run` asks for the workspace files it reads, and
 //! the caller supplies them and calls again.
 use crate::diagnostics;
-use crate::pipeline::{self, Input};
+use crate::pipeline::{self, Analysis, Input};
 use crate::render::{BUNDLED, Compiler};
 use crate::requested::Requested;
 use js_sys::{Map, Uint8Array};
@@ -22,16 +22,27 @@ pub struct Output {
     pdf: Option<Vec<u8>>,
 }
 
+impl Output {
+    fn report_only(report: &Value) -> Self {
+        Self {
+            report: report.to_string(),
+            pdf: None,
+        }
+    }
+}
+
 #[wasm_bindgen]
 impl Output {
-    /// JSON: `{missing}` when files are still needed, otherwise
-    /// `{missing: [], read, diagnostics, blocking, canExport, settings, error?}`.
+    /// JSON: `{missing}` when files are still needed, otherwise `missing: []`
+    /// with `read`, the problems (`diagnostics`, `blocking`, `canExport`),
+    /// `settings`, what the editor needs (`layout`, `body`, `bodyStartLine`,
+    /// `markdown`, `lineMap`) and, after rendering, `pageCount` or `error`.
     #[wasm_bindgen(getter)]
     pub fn report(&self) -> String {
         self.report.clone()
     }
 
-    /// The PDF, unless files are missing or typesetting failed.
+    /// The PDF, if one was asked for and could be made.
     #[wasm_bindgen(getter)]
     pub fn pdf(&self) -> Option<Vec<u8>> {
         self.pdf.clone()
@@ -65,8 +76,9 @@ impl Engine {
             .map_err(|e| e.to_string())
     }
 
-    /// Check a document and render it to PDF, even with problems, like the
-    /// preview. `paths` lists the workspace's files.
+    /// Check a document and, with `render`, typeset it to PDF, even with
+    /// problems, like the preview. `paths` lists the workspace's files.
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &self,
         paths: Vec<String>,
@@ -75,6 +87,7 @@ impl Engine {
         source: &str,
         locale: &str,
         today: &str,
+        render: bool,
     ) -> Result<Output, String> {
         let workspace = Requested::new(files_from(files));
         let input = Input {
@@ -88,29 +101,41 @@ impl Engine {
         let analysis = pipeline::analyze(&input).map_err(|e| e.to_string())?;
         let missing = workspace.missing();
         if !missing.is_empty() {
-            let report = json!({ "missing": missing }).to_string();
-            return Ok(Output { report, pdf: None });
+            return Ok(Output::report_only(&json!({ "missing": missing })));
         }
-        let gate = diagnostics::can_export(&analysis.diagnostics);
-        let mut report = json!({
-            "missing": [],
-            "read": workspace.read_paths(),
-            "diagnostics": analysis.diagnostics,
-            "blocking": gate.get("blocking").cloned().unwrap_or_else(|| Value::Array(Vec::new())),
-            "canExport": analysis.can_export,
-            "settings": analysis.settings,
-        });
-        // A typesetting failure still returns the problems found before it.
-        let pdf = match self.compiler.compile(&pipeline::compose(&analysis), today) {
-            Ok(pdf) => Some(pdf.bytes),
-            Err(error) => {
-                report["error"] = json!(error.to_string());
-                None
+        let mut report = report_of(&analysis, workspace.read_paths());
+        let mut output = None;
+        if render {
+            // A typesetting failure still returns the problems found before it.
+            match self.compiler.compile(&pipeline::compose(&analysis), today) {
+                Ok(pdf) => {
+                    report["pageCount"] = json!(pdf.pages);
+                    output = Some(pdf.bytes);
+                }
+                Err(error) => report["error"] = json!(error.to_string()),
             }
-        };
+        }
         Ok(Output {
             report: report.to_string(),
-            pdf,
+            pdf: output,
         })
     }
+}
+
+fn report_of(analysis: &Analysis, read: Vec<String>) -> Value {
+    let gate = diagnostics::can_export(&analysis.diagnostics);
+    let blocking = gate.get("blocking").cloned();
+    json!({
+        "missing": [],
+        "read": read,
+        "diagnostics": analysis.diagnostics,
+        "blocking": blocking.unwrap_or_else(|| Value::Array(Vec::new())),
+        "canExport": analysis.can_export,
+        "settings": analysis.settings,
+        "layout": {"declaration": analysis.declaration},
+        "body": analysis.body,
+        "bodyStartLine": analysis.body_start,
+        "markdown": analysis.markdown,
+        "lineMap": analysis.line_map,
+    })
 }

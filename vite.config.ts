@@ -1,19 +1,17 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import { enginePlugin } from './build/vite-plugin-engine.ts'
 import { serviceWorkerPlugin } from './build/vite-plugin-service-worker.ts'
-import { rustEnginePlugin } from './build/vite-plugin-rust-engine.ts'
-import { splitWasmPlugin } from './build/vite-plugin-split-wasm.ts'
 
 export default defineConfig({
   worker: {
     format: 'es',
     // The worker is built separately from the app, so it needs the plugin too.
-    plugins: () => [splitWasmPlugin(), rustEnginePlugin()],
+    plugins: () => [enginePlugin()],
   },
   plugins: [
-    splitWasmPlugin(),
-    rustEnginePlugin(),
+    enginePlugin(),
     serviceWorkerPlugin(),
     tanstackStart({ spa: { enabled: true } }),
     react(),

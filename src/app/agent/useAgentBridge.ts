@@ -8,7 +8,7 @@ import {
   type UndoResult,
   type WebMcpBridge,
 } from './bridge'
-import { createAgentRenderCallback } from './render'
+import { createAgentEngine } from './render'
 
 const EMPTY: BridgeState = {
   supported: false,
@@ -48,7 +48,7 @@ export function useAgentBridge(provider: StorageProvider, index: WorkspaceIndex)
     const bridge = createWebMcpBridge({
       provider,
       index,
-      render: createAgentRenderCallback(),
+      ...createAgentEngine(provider, typeof navigator === 'undefined' ? 'en' : navigator.language),
       browserLocale: typeof navigator === 'undefined' ? undefined : navigator.language,
       beforeToolCall: async () => { await flushRef.current?.() },
     })

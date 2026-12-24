@@ -1,16 +1,15 @@
-import { createRustEngine } from 'virtual:wisch-rust-engine'
-import type { StorageProvider } from '../core/storage/provider'
+import type { StorageProvider } from '../core/storage'
 import type { WorkspaceIndex } from '../core/workspace'
-import { createRenderer } from '../render'
+import { createEngine } from '../render/engine/client'
+import { createEngineWorkspace, type Engine } from '../render/engine/workspace'
 import { createPreview } from '../render/preview'
-import { createRustPreview, type RustEngine } from '../render/rust/preview'
 
-let renderer: ReturnType<typeof createRenderer> | undefined
+let engine: Engine | undefined
 let preview: ReturnType<typeof createPreview> | undefined
 
 let progress: number | undefined
 const listeners = new Set<() => void>()
-export const compilerProgress = {
+export const engineProgress = {
   read: () => progress,
   subscribe(listener: () => void) {
     listeners.add(listener)
@@ -23,33 +22,24 @@ function reportProgress(percent: number) {
   for (const listener of listeners) listener()
 }
 
-/** One Typst worker and one PDF.js worker for the whole tab, started on first use. */
-export function renderingWorkers() {
-  renderer ??= createRenderer(reportProgress)
+/** One PDF.js worker for the whole tab, started on first use. */
+export function pdfPreview() {
   preview ??= createPreview()
-  return { renderer, preview }
+  return preview
 }
 
-let rust: RustEngine | undefined
-const rustPreviews = new WeakMap<StorageProvider, ReturnType<typeof createRustPreview>>()
-
-/**
- * Whether the experimental Rust engine renders: only in builds that include
- * it, and only after `localStorage.setItem('wisch:engine', 'rust')`, so both
- * engines can be compared in one build.
- */
-export function rustSelected() {
-  return Boolean(createRustEngine) && typeof localStorage !== 'undefined' && localStorage.getItem('wisch:engine') === 'rust'
+/** Checks and typesets a workspace with the tab's one engine worker, started on first use. */
+export function engineWorkspace(provider: Pick<StorageProvider, 'read'>, listPaths: () => string[] | Promise<string[]>) {
+  engine ??= createEngine(reportProgress)
+  return createEngineWorkspace(engine, provider, listPaths)
 }
 
-/** The Rust preview of a workspace, if that engine is selected. */
-export function rustPreview(provider: StorageProvider, index: WorkspaceIndex) {
-  if (!rustSelected()) return undefined
-  let render = rustPreviews.get(provider)
-  if (!render) {
-    rust ??= createRustEngine!(reportProgress)
-    render = createRustPreview(rust, provider, () => index.files.map(file => file.path))
-    rustPreviews.set(provider, render)
-  }
-  return render
+/** The index's files, for reruns that follow its watch events. */
+export const indexPaths = (index: WorkspaceIndex) => () => index.files.map(file => file.path)
+
+/** Every file as listed now, for tools that must see a file written a moment ago. */
+export const livePaths = (provider: StorageProvider) => async () => {
+  const result = await provider.list()
+  if (!result.ok) throw new Error(`The workspace could not be read (${result.error.code}).`)
+  return result.value.filter(entry => entry.kind === 'file').map(entry => entry.path)
 }

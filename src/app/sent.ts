@@ -2,13 +2,8 @@ import { isCalendarDate as isSentDate, localDateString } from '../core/date'
 import { parseDocument } from '../core/frontmatter'
 import { setFieldValue } from '../core/frontmatter/edit'
 import { recordEntry, type HistoryEntry } from '../core/history'
-import {
-  renderDocument,
-  type LoadBuiltinFonts,
-  type RenderTypst,
-} from '../core/pipeline'
 import type { StorageError, StorageProvider, StorageResult } from '../core/storage'
-import type { WorkspaceIndex } from '../core/workspace'
+import { sameInputs, type Analysis, type EngineWorkspace, type Request } from '../render/engine/workspace'
 
 export { isSentDate, localDateString }
 
@@ -105,14 +100,10 @@ function storageMessage(error: StorageError, fallback: string): string {
   }
 }
 
-export interface RenderSentPdfInput {
-  provider: StorageProvider
-  index?: WorkspaceIndex
-  path: string
-  source: string
-  render: RenderTypst
-  loadBuiltinFonts?: LoadBuiltinFonts
-  browserLocale?: string
+/** The PDF on screen, with what it was made from. */
+export interface ShownPdf {
+  analysis: Analysis
+  pdf: Uint8Array
 }
 
 export type RenderSentPdfResult =
@@ -120,40 +111,34 @@ export type RenderSentPdfResult =
   | { ok: false; message: string }
 
 /**
- * Renders the PDF for "Mark as sent" through the export pipeline. Blocking
- * diagnostics stop the export and come back as a readable message.
+ * The PDF for "Mark as sent": the source is checked against the workspace as
+ * it is now, and blocking problems stop the export. The preview's bytes are
+ * used when it was made from exactly those inputs, otherwise the same engine
+ * typesets again.
  */
-export async function renderSentPdf(input: RenderSentPdfInput): Promise<RenderSentPdfResult> {
-  let rendered
+export async function renderSentPdf(
+  engine: EngineWorkspace,
+  request: Request,
+  shown?: ShownPdf,
+): Promise<RenderSentPdfResult> {
   try {
-    rendered = await renderDocument({
-      provider: input.provider,
-      ...(input.index ? { index: input.index } : {}),
-      path: input.path,
-      source: input.source,
-      render: input.render,
-      ...(input.loadBuiltinFonts ? { loadBuiltinFonts: input.loadBuiltinFonts } : {}),
-      ...(input.browserLocale ? { browserLocale: input.browserLocale } : {}),
-      mode: 'export',
-    })
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : 'The PDF could not be rendered.' }
-  }
-  if (!rendered.ok) {
-    return { ok: false, message: rendered.error.message ?? 'The document could not be read for export.' }
-  }
-  const result = rendered.value.result
-  if (result.ok) return { ok: true, pdf: result.pdf }
-  if (result.code === 'blocked') {
-    const count = result.blocking.length
-    return {
-      ok: false,
-      message: count === 1
-        ? 'The PDF cannot be saved while 1 problem blocks export.'
-        : `The PDF cannot be saved while ${count} problems block export.`,
+    const analysis = await engine.analyze(request, { keep: true })
+    if (!analysis.canExport) {
+      const count = analysis.blocking.length
+      return {
+        ok: false,
+        message: count === 1
+          ? 'The PDF cannot be saved while 1 problem blocks export.'
+          : `The PDF cannot be saved while ${count} problems block export.`,
+      }
     }
+    if (shown && sameInputs(shown.analysis, analysis)) return { ok: true, pdf: shown.pdf }
+    const { pdf } = await engine.render(analysis, { keep: true })
+    return { ok: true, pdf }
+  } catch (error) {
+    // The engine reports problems as strings.
+    return { ok: false, message: error instanceof Error ? error.message : String(error) || 'The PDF could not be rendered.' }
   }
-  return { ok: false, message: result.message || 'The PDF could not be rendered.' }
 }
 
 export interface MarkSentInput {

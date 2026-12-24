@@ -8,6 +8,7 @@ import {
   createAgentCommands,
   type AgentCommandName,
   type AgentCommands,
+  type AgentCommandsOptions,
   type AgentResult,
   type AgentToolSchema,
   type JsonSchema,
@@ -31,7 +32,7 @@ const EDIT_TOOLS = new Set<AgentCommandName>(['set_field', 'replace_text', 'writ
 
 export const FORMAT_GUIDE_POINTER =
   'Follow the Wisch format guide (docs/spec/document-format.md): Markdown with a flat YAML ' +
-  'frontmatter mapping, Liquid placeholders such as {{ field }}, formulas starting with =, and ' +
+  'frontmatter mapping, MiniJinja placeholders such as {{ field }}, formulas starting with =, and ' +
   'no raw HTML or raw Typst. Read a file for its versionTag before editing and pass it as baseVersionTag.'
 
 export function toolDescription(schema: AgentToolSchema): string {
@@ -121,6 +122,7 @@ export interface WebMcpBridgeOptions {
   provider: StorageProvider
   index?: WorkspaceIndex
   render?: RenderCallback
+  analyze?: AgentCommandsOptions['analyze']
   browserLocale?: string
   now?: () => Date
   /** Injectable context for tests; omit to feature-detect the browser API. */
@@ -188,6 +190,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     provider,
     ...(index ? { index } : {}),
     ...(options.render ? { render: options.render } : {}),
+    ...(options.analyze ? { analyze: options.analyze } : {}),
     ...(options.browserLocale ? { browserLocale: options.browserLocale } : {}),
     now,
   })

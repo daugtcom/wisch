@@ -21,6 +21,7 @@ import type {
   AgentError,
   AgentResult,
   CreateDocumentInput,
+  DocumentAnalysis,
   DocumentPathInput,
   GetLayoutFieldsInput,
   LayoutFieldsResult,
@@ -77,6 +78,9 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
   const { provider, render } = options
   const browserLocale = options.browserLocale ?? 'en'
   const now = options.now ?? (() => new Date())
+
+  const analyze = options.analyze
+    ?? (async (path: string) => analyzeDocument(provider, await getIndex(), path, browserLocale))
 
   let index: WorkspaceIndex | undefined = options.index
   let ownedIndex: WorkspaceIndex | undefined
@@ -401,8 +405,7 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
       return guard(async () => {
         if (!isRecord(input)) return invalidInput('Input must be an object.')
         if (typeof input.path !== 'string') return invalidInput('path must be a string.')
-        const workspaceIndex = await getIndex()
-        const analysis = await analyzeDocument(provider, workspaceIndex, input.path, browserLocale)
+        const analysis = await analyze(input.path)
         if (!analysis.ok) return analysis
         return {
           ok: true,
@@ -420,15 +423,14 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
       return guard(async () => {
         if (!isRecord(input)) return invalidInput('Input must be an object.')
         if (typeof input.path !== 'string') return invalidInput('path must be a string.')
-        const workspaceIndex = await getIndex()
-        const analysis = await analyzeDocument(provider, workspaceIndex, input.path, browserLocale)
+        const analysis = await analyze(input.path)
         if (!analysis.ok) return analysis
         if (!render) {
           return failure({ code: 'not-supported', message: 'No renderer is configured.' })
         }
         let output
         try {
-          output = await render(analysis.value)
+          output = await render(analysis.value as DocumentAnalysis)
         } catch (error) {
           return failure({
             code: 'render-failed',
@@ -483,8 +485,7 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
       return guard(async () => {
         if (!isRecord(input)) return invalidInput('Input must be an object.')
         if (typeof input.path !== 'string') return invalidInput('path must be a string.')
-        const workspaceIndex = await getIndex()
-        const analysis = await analyzeDocument(provider, workspaceIndex, input.path, browserLocale)
+        const analysis = await analyze(input.path)
         if (!analysis.ok) return analysis
         if (!analysis.value.canExport) {
           return failure({
@@ -499,7 +500,7 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
         }
         let output
         try {
-          output = await render(analysis.value)
+          output = await render(analysis.value as DocumentAnalysis)
         } catch (error) {
           return failure({
             code: 'render-failed',

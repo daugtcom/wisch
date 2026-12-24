@@ -1,20 +1,27 @@
-import { analyzeSource, type DocumentAnalysis } from '../core/agent-commands'
 import type { Diagnostic } from '../core/diagnostics'
 import { parseDocument } from '../core/frontmatter'
 import { INVALID_LAYOUT_FIELDS_CODE } from '../core/layouts'
-import type { StorageProvider } from '../core/storage'
-import { classifyFile, type WorkspaceIndex } from '../core/workspace'
+import { classifyFile } from '../core/workspace'
+import type { Analysis } from '../render/engine/workspace'
 import { frontmatterFieldLine, frontmatterTextOf } from './editor/frontmatter-lines'
 import { placeholderMarks, type PlaceholderMark } from './editor/liquid'
 import type { Problem } from './problems'
 
 export type { Problem } from './problems'
 
-export interface AnalyzedDocument {
+/** What a check of a document must report to be shown in the editor. */
+export interface CheckedSource {
+  source: string
+  diagnostics: Diagnostic[]
+  blocking: Diagnostic[]
+  settings: { theme: string; layout: string }
+}
+
+export interface AnalyzedDocument<Check extends CheckedSource = Analysis> {
   /** Title, then first heading, then filename. */
   label: string
-  /** The render pipeline's analysis: settings, layout, computed data and Typst body. */
-  analysis: DocumentAnalysis
+  /** The engine's analysis: settings, layout fields, problems and the filled body. */
+  analysis: Check
   /** Every diagnostic, located on full-source lines, fields or workspace files. */
   problems: Problem[]
   /** Errors that block PDF export. */
@@ -44,10 +51,10 @@ const FRONTMATTER_FIELDS: Record<string, string> = {
 }
 
 /**
- * The pipeline reserves templates/. A template is previewed as a new root-level
+ * The engine reserves templates/. A template is previewed as a new root-level
  * document, without creating it or adding a provenance line.
  */
-function previewPathOf(path: string) {
+export function previewPathOf(path: string) {
   return classifyFile(path).kind === 'template' ? path.slice(path.lastIndexOf('/') + 1) : path
 }
 
@@ -117,31 +124,19 @@ export function problemsIn(
 }
 
 /**
- * The editor's view of the render pipeline: analyses `source` as typed (not
- * as saved) against the workspace's profiles, themes and layouts, and maps
- * every diagnostic to a full-source line, a form field or a workspace file
- * for the editor, problems list and status bar.
+ * The editor's view of a check of `source` as typed (not as saved): maps every
+ * diagnostic to a full-source line, a form field or a workspace file for the
+ * editor, problems list and status bar.
  */
-export async function analyzeEditorSource(
-  provider: StorageProvider,
-  index: WorkspaceIndex | undefined,
-  path: string,
-  source: string,
-  locale = 'en',
-): Promise<AnalyzedDocument> {
-  const filename = path.slice(path.lastIndexOf('/') + 1)
-  const result = await analyzeSource(provider, index, previewPathOf(path), source, null, locale)
-  if (!result.ok) throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
-  const analysis = result.value
-  const settings = { theme: analysis.theme.id, layout: analysis.layout.id }
-
+export function describeAnalysis<Check extends CheckedSource>(path: string, analysis: Check): AnalyzedDocument<Check> {
+  const { source, settings, diagnostics, blocking } = analysis
   return {
-    label: parseDocument(source, filename).label,
+    label: parseDocument(source, path.slice(path.lastIndexOf('/') + 1)).label,
     analysis,
-    problems: problemsIn(source, path, settings, analysis.diagnostics),
-    blocking: problemsIn(source, path, settings, analysis.blocking),
+    problems: problemsIn(source, path, settings, diagnostics),
+    blocking: problemsIn(source, path, settings, blocking),
     // Placeholder diagnostics already carry full-source lines.
-    placeholders: placeholderMarks(source, 1, analysis.diagnostics.filter(d => d.source === 'placeholder')),
+    placeholders: placeholderMarks(source, 1, diagnostics.filter(d => d.source === 'placeholder')),
   }
 }
 

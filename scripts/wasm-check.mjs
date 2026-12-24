@@ -10,9 +10,9 @@ const names = ['Inter', 'Literata', 'Manrope'].flatMap(family => [`${family}-Reg
 const engine = new Engine(names.map(name => new Uint8Array(readFileSync(`src/render/fonts/${name}`))))
 // The workspace is empty: answer every request with "no such file".
 const files = new Map()
-function run(source) {
+function run(source, render = false) {
   for (;;) {
-    const output = engine.run([], files, 'doc.md', source, 'en-GB', '2026-12-21')
+    const output = engine.run([], files, 'doc.md', source, 'en-GB', '2026-12-21', render)
     const report = JSON.parse(output.report)
     if (report.missing.length === 0) return { ...report, pdf: output.pdf }
     for (const path of report.missing) files.set(path, null)
@@ -37,6 +37,6 @@ for (const [name, source] of Object.entries(deep)) {
   assert.equal(after.canExport, true, `${name}: the engine still works afterwards`)
   console.log(`${name}: ${result.diagnostics.map(d => d.code).join(', ')}; the engine still works`)
 }
-const { pdf } = run(`---\ntotal: 5\n---\n${plain}`)
+const { pdf } = run(`---\ntotal: 5\n---\n${plain}`, true)
 assert.ok(pdf.length > 1000, 'renders a PDF')
 console.log(`rendered a PDF of ${pdf.length} bytes`)

@@ -156,7 +156,15 @@ export interface DocumentAnalysis {
   blocking: Diagnostic[]
 }
 
-/** The injected renderer. Core never imports a browser or Typst engine directly. */
+/** What the commands themselves need to know about a checked document. */
+export type CheckedDocument = Pick<DocumentAnalysis,
+  'path' | 'source' | 'versionTag' | 'diagnostics' | 'canExport' | 'blocking'>
+
+/**
+ * The injected renderer. Core never imports a browser or Typst engine directly.
+ * It gets what `analyze` returned, so an app that injects `analyze` injects a
+ * renderer for its result.
+ */
 export type RenderCallback = (
   request: DocumentAnalysis,
 ) => RenderOutput | Promise<RenderOutput>
@@ -174,6 +182,8 @@ export interface AgentCommandsOptions {
   /** Optional workspace index. One is created lazily when omitted. */
   index?: import('../workspace').WorkspaceIndex
   render?: RenderCallback
+  /** Checks a document; defaults to the TypeScript pipeline. */
+  analyze?: (path: string) => Promise<AgentResult<CheckedDocument>>
   /** Used when neither the document nor the workspace sets a locale. */
   browserLocale?: string
   /** Clock for history entries; defaults to `new Date()`. */

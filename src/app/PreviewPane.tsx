@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { compilerProgress, rustSelected } from './render'
+import { engineProgress } from './render'
 import type { PreviewDoc, PreviewState } from './usePreview'
 import { useDarkMode, usePreferences, useT } from './preferences'
 import { usePagePainter } from './usePagePainter'
 
 function PreviewLoading() {
   const t = useT()
-  const percent = useSyncExternalStore(compilerProgress.subscribe, compilerProgress.read, () => undefined)
+  const percent = useSyncExternalStore(engineProgress.subscribe, engineProgress.read, () => undefined)
   const ready = percent === 100
   return (
     <div className="preview-starting">
       <p className="preview-note" role="status">{ready ? t('Typesetting your document…', 'Dokument wird gesetzt…') : t('Loading the PDF engine…', 'PDF-Engine wird geladen…')}</p>
       {!ready && <>
         <progress aria-label={t('PDF engine loading', 'PDF-Engine wird geladen')} value={percent} max={100} />
-        <span>{rustSelected()
-          ? t('About 9 MiB on first use', 'Beim ersten Mal etwa 9 MiB')
-          : t('About 10 MiB on first use', 'Beim ersten Mal etwa 10 MiB')}{percent !== undefined && ` (${percent}%)`}</span>
+        <span>{t('About 9 MiB on first use', 'Beim ersten Mal etwa 9 MiB')}{percent !== undefined && ` (${percent}%)`}</span>
       </>}
       <span>{t('You can keep editing.', 'Du kannst weiterbearbeiten.')}</span>
     </div>

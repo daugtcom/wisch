@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRustEngine } from './client'
-import type { EngineInput } from './preview'
+import { createEngine } from './client'
+import type { EngineInput } from './workspace'
 
 type Call = { worker: FakeWorker; input: EngineInput; resolve: (value: unknown) => void; reject: (error: unknown) => void }
 
@@ -34,10 +34,10 @@ const sent = () => new Promise(resolve => setTimeout(resolve))
 
 function setup() {
   vi.stubGlobal('Worker', FakeWorker)
-  return createRustEngine()
+  return createEngine()
 }
 
-describe('the Rust engine client', () => {
+describe('the engine client', () => {
   it('settles a waiting render after the running one trapped', async () => {
     const engine = setup()
     const first = engine.run(input('a'))
@@ -81,17 +81,38 @@ describe('the Rust engine client', () => {
 
   it('only sends the newest of the waiting renders', async () => {
     const engine = setup()
-    const running = engine.run(input('a'), 1)
-    const stale = engine.run(input('b'), 2)
+    const lane = {}
+    const running = engine.run(input('a'), { lane, number: 1 })
+    const stale = engine.run(input('b'), { lane, number: 2 })
     const kept = engine.run(input('export'))
-    const newest = engine.run(input('c'), 3)
+    const other = engine.run(input('other'), { lane: {}, number: 1 })
+    const newest = engine.run(input('c'), { lane, number: 3 })
     await expect(stale).rejects.toThrow('newer')
 
-    for (const source of ['a', 'export', 'c']) {
+    for (const source of ['a', 'export', 'other', 'c']) {
       await sent()
       expect(calls.at(-1)!.input.source).toBe(source)
       calls.at(-1)!.resolve(source)
     }
-    await expect(Promise.all([running, kept, newest])).resolves.toEqual(['a', 'export', 'c'])
+    await expect(Promise.all([running, kept, other, newest])).resolves.toEqual(['a', 'export', 'other', 'c'])
+  })
+
+  it('gives up on a job that stops responding and starts over', async () => {
+    vi.useFakeTimers()
+    try {
+      const engine = setup()
+      const first = engine.run(input('a')).catch(String)
+      await vi.advanceTimersByTimeAsync(59_000)
+      workers[0].dispatchEvent(new MessageEvent('message', { data: { type: 'engine-progress', percent: 5 } }))
+      await vi.advanceTimersByTimeAsync(59_000)
+      expect(workers[0].terminated).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      await expect(first).resolves.toContain('stopped responding')
+      expect(workers[0].terminated).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

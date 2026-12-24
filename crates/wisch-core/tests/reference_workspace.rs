@@ -14,7 +14,8 @@ use wisch_core::history::{self, Entry, Kind, Timestamp};
 use wisch_core::move_files::{self, find_link_occurrences, find_media_occurrences};
 use wisch_core::{templates, workspace};
 
-const TYPESCRIPT_GUIDE: &str = include_str!("../../../src/core/agents/format-guide.md");
+// The guide the recorded calls contain.
+const TYPESCRIPT_GUIDE: &str = include_str!("../../../fixtures/core/typescript-format-guide.md");
 
 fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
