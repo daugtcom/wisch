@@ -90,9 +90,12 @@ test('shows malformed YAML on its source line', async ({ page, errors }) => {
 })
 
 test('undo and redo work with the keyboard', async ({ page, errors }) => {
+  await page.clock.install()
   await pasteDocument(page, '# Undo\n\nText\n')
   const editor = sourceEditor(page)
   await expectEditorText(editor, '# Undo\n\nText\n')
+  // Stop the clock, so autosave does not add its settings in between.
+  await page.clock.pauseAt(Date.now() + 1000)
   await editor.click()
   await editor.press('ControlOrMeta+End')
   await page.keyboard.type('!')
