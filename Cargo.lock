@@ -3559,7 +3559,6 @@ dependencies = [
  "markdown",
  "minijinja",
  "numbers",
- "regex",
  "serde_json",
  "thiserror",
  "typst",

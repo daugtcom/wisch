@@ -15,7 +15,6 @@ numbers = { path = "../numbers" }
 frontmatter = { path = "../frontmatter" }
 markdown = "1"
 minijinja = { version = "=3.1.0", default-features = false, features = ["builtins", "debug", "fuel", "loop_controls", "std_collections"] }
-regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 typst = "=0.14.2"
