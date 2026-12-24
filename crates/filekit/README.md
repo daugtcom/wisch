@@ -1,8 +1,13 @@
 # filekit
 
 `Storage` works on a single tree of plain files. Start with `Memory::default()`
-and clone it to share files. Enable `folder` for `Folder::open(existing_directory)`.
+and clone it to share files. Enable `folder` for `Folder::open(root, state_dir)`.
 The default build has no runtime dependencies and supports `wasm32-unknown-unknown`.
+
+Both directories must exist. Pass a private local application state directory
+outside the tree and outside cloud sync. All writers on this machine should use
+the same directory. Filekit creates a subdirectory per root, keyed by filesystem
+and directory ID. Keep that state directory in place while the folder is open.
 
 ```rust
 use filekit::{Expected, Result, Storage};
@@ -15,9 +20,13 @@ async fn save(store: &impl Storage) -> Result<()> {
 ```
 
 Paths are UTF-8 and relative, with `/` separators. `normalize` resolves `.` and
-inner `..` and rejects escapes. Writes create parents. `Expected::Any` ignores
+inner `..` and rejects escapes. Path errors retain the input spelling. Writes
+create parents. Both providers enforce Windows filename rules for writes and
+directory creation, including reserved device names. Existing nonportable
+names can still be read on Unix if representable as storage paths.
+`Expected::Any` ignores
 the initial version. `delete` takes an optional tag; `delete_directory` removes
-only empty directories. A conflict includes the current tag, or `None` if the
+only empty directories (`DirectoryNotEmpty` otherwise). A conflict includes the current tag, or `None` if the
 file is missing. Compare tags only for equality at the same path.
 
 ## Scheduling and change detection
@@ -28,7 +37,9 @@ watch implementation. Use static dispatch (`impl Storage`). The native folder
 methods do blocking I/O, including lock acquisition; run them on a worker when
 using an event loop.
 
-`let mut watch = store.watch().await?` records the initial file tags. Call
+`let mut watch = store.watch().await?` records the initial file tags.
+`Watch<Folder>` owns a cheap clone of the connection and can live alongside
+the folder in an application struct. Call
 `watch.poll().await?` after a filesystem notification, after saving, and on a
 timer to catch missed notifications. The caller supplies those hints; there is
 no background task. Every poll lists metadata and returns the difference from
@@ -38,29 +49,54 @@ drop it to unsubscribe.
 
 ## Folder guarantees and limits
 
-- The root is a directory handle fixed at open. Each component is opened
-  relative to its parent without following links. Listing skips links, special
-  files and Windows reparse points (including junctions and some cloud
-  placeholders). Windows also rejects streams and trailing spaces or dots.
-- Listing never reads file contents. Unix tags use device, inode, size, mtime
-  and ctime with nanoseconds. Windows uses size, last-write time and creation
-  time in 100 ns units. Creation time is **not** Unix ctime. Outside changes
-  that preserve all these fields are indistinguishable.
-- Writers take an exclusive OS lock on `.filekit.lock`. Its modification
-  time records the highest timestamp reserved for a write, even across a
-  deletion or restart. The staged file receives a later, verified timestamp;
-  coarse clocks can push it into the future. If the clock cannot advance the
-  write fails before rename. Keep the lock file intact and use a filesystem
-  with reliable locking, timestamps and same-directory replacement. Locks
-  coordinate processes on the same filesystem, not synced copies.
-- Writes flush and sync a sibling temporary file, recheck the original tag,
-  then rename. An editor ignoring the lock can still win the race between
-  the last check and rename or delete, losing its edit. An ordinary failure
-  attempts cleanup. Process death before rename leaves the original intact
-  and can leave an orphan temporary file. `.filekit.lock` and names beginning
-  `.filekit-tmp-` are reserved and hidden. There is no directory sync or
-  guarantee against power loss. Replacement preserves Unix permission bits
-  but does not copy ownership, ACLs or extended attributes.
+### Access and listing
+
+The open root handle fixes the tree. Its original location must still identify
+that directory, or access ends with `PermissionLost`. `PermissionDenied` is
+local to an entry. Components are opened relative to their parents without
+following links. Listing ignores symlinks, junctions and special files, but
+allows non-link Windows cloud placeholders. It never reads file contents.
+`Entry::Skipped` reports an unreadable or unrepresentable entry with its native
+path and error kind. A watch retains known tags below skipped paths rather
+than inferring deletion.
+
+### Versions and locking
+
+Tags contain file ID (Unix inode or Windows file index), byte length and mtime
+in nanoseconds (Windows last-write time has 100 ns resolution). Device, ctime
+and creation time do not participate. Changing attributes or permissions
+alone does not cause a conflict. An outside rewrite preserving ID, length and
+mtime is invisible, including same-size edits within one coarse clock tick.
+
+Writers serialize on the keyed state directory on Unix and a non-deletable
+open lock file there on Windows. After three seconds a waiter gets
+`LockTimeout`. This does not coordinate machines or different state directories.
+The local `floor` file's mtime records the latest reserved timestamp across
+deletes and restarts. Writers wait for the filesystem clock to advance instead
+of assigning future dates. A floor over two seconds ahead is discarded.
+After a clock rollback, state loss or remount with a different device ID,
+reusing a file ID, size and timestamp could repeat a historical tag.
+
+### Replacement and recovery
+
+Writes sync a sibling temporary file, check the target again, then rename.
+Editors ignoring the lock can still lose an edit between the last check and
+rename or delete. A successful rename is the commit point. Unix parent
+directory sync after rename and deletion is best effort; a later sync failure
+cannot roll back the change. This is not a guarantee against power loss.
+
+Only `.filekit-tmp-` followed by exactly 32 hexadecimal digits is reserved.
+On the next mutation after a crash, the writer checks the local pending record
+under the lock and only removes a matching single-link regular file. A crash
+before recording the file ID can leave an untracked temporary file. No
+prefix-based cleanup is performed. A pre-existing `.filekit.lock` in the
+user folder is now an ordinary file.
+
+New Unix files respect the umask. Replacement preserves ordinary Unix mode
+bits, Finder tags and other supported extended attributes (Linux `user.*`).
+**Replacement does not preserve ownership, ACLs, Windows alternate streams,
+or protected system attributes.** Unix attribute-copy errors abort before
+rename, except on filesystems without attribute support.
 
 Run `cargo test -p filekit --features folder`. To exercise another provider,
 define `fresh()` returning the provider and an `Outside` writer on a fresh
