@@ -97,7 +97,8 @@ test('create a named theme directly, edit it and protect existing work', async (
   await expect.poll(async () => (await saved()).name).toBe('Pine Studio Ltd')
   await create()
   await expect(page.getByRole('alert')).toContainText('already exists')
-  expect((await saved()).name).toBe('Pine Studio Ltd')
+  // Replacing the file is atomic, but a read can still catch the rename.
+  await expect.poll(async () => (await saved()).name).toBe('Pine Studio Ltd')
 })
 
 test('editing a theme color updates the sample letter within a second and saves', async ({ page }) => {
