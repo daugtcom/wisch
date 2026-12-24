@@ -234,9 +234,7 @@ system notice, after saving, on a timer) and passes the events to `apply`.
     number. A date and time without an offset, such as `2026-12-31T00:30`,
     prints the day as written; TypeScript reads it in the machine's time
     zone, which can give the day before.
-11. A formula in a list item looks for names in its own item first, then
-    outward to the document. (The same rule is being added to TypeScript.)
-    Chains such as `a + b + c` may have up to 256 terms.
+11. Chains such as `a + b + c` may have up to 256 terms.
 12. Markdown nested more than 100 levels deep (quotes, lists, containers),
     or with more than 400 open emphasis markers or brackets, gets the
     blocking problem `nesting-too-deep` and the body is shown as plain text.
@@ -244,7 +242,7 @@ system notice, after saving, on a timer) and passes the events to `apply`.
 13. Currency symbols come from ICU4X data: `JP¥` where Intl writes `JPY` in
     French, Spanish and Italian, and `€` where Intl writes `EUR` in de-CH.
 
-In the workspace, history and agent parts (all 1 540 recorded calls of
+In the workspace, history and agent parts (all 1 615 recorded calls of
 their pure functions replay without a difference):
 
 14. The workspace index and the document tracker take watch events through
@@ -257,39 +255,33 @@ their pure functions replay without a difference):
 17. A broken `index.json` or `entries.json` is a `history::Error::Corrupt`
     (an `internal` error for agents) instead of a thrown error. Invalid JSON
     is worded by `serde_json`.
-18. When an automatic entry is skipped as unchanged but the index lacks the
-    document, the mapping is written. This repairs a record that stopped
-    before writing the index; TypeScript leaves those entries unlisted.
-19. Restoring first records the current source as an `idle` entry (skipped
-    when unchanged), checks that the entry exists before writing, takes the
-    time as a parameter, edits a restored list item or removed field in
-    place (TypeScript rewrites the whole frontmatter and drops comments),
-    and reports the document's current tag when it is stale (TypeScript
-    repeats the expected tag). In a document without frontmatter,
-    restoring text changes replaces the body; TypeScript appends the
-    restored body to the old text, so the text is there twice.
-20. Saving as a template removes `template:` only from the frontmatter;
-    TypeScript also removes body lines starting with `template:`.
-21. A tracked document that did not exist when it was opened is only
+18. Restoring takes the time as a parameter and edits a restored list item
+    or removed field in place, keeping comments; TypeScript rewrites the
+    whole frontmatter there.
+19. The top-level `template` field is found through the YAML syntax tree,
+    so a quoted key or a comment under the value is handled too; TypeScript
+    reads the indentation of lines. Both leave nested keys alone and take
+    every line of the value.
+20. A tracked document that did not exist when it was opened is only
     created if still missing when saved or kept; TypeScript writes it
     unconditionally. A save that finds the file deleted reports a deletion
     conflict. Paths are normalized when the tracker opens.
-22. The key-value recovery store only reads `wisch:recovery:` keys; there
+21. The key-value recovery store only reads `wisch:recovery:` keys; there
     is no `localStorage` fallback, the caller passes the store.
-23. ZIP archives use a fixed 1980-01-01 time, so the same files give the
+22. ZIP archives use a fixed 1980-01-01 time, so the same files give the
     same archive; fflate uses the current time. The reader checks every
     CRC and size and rejects ZIP64, encryption and other compression
     methods.
-24. `normalize` also rejects filekit's temporary names
+23. `normalize` also rejects filekit's temporary names
     (`.filekit-tmp-` and 32 hex digits) and, on Windows, names Windows
     cannot store.
-25. Agent tools: `render_preview` has no page images and no warnings yet
+24. Agent tools: `render_preview` has no page images and no warnings yet
     (the Rust engine makes PDFs only; Typst warnings are not passed on).
     PDF and page bytes in `call` results are base64. An unknown tool name is
     `invalid-input`. Folder-only storage failures (permission denied for
     one entry, lock timeout, I/O) are `internal` with the message. A
     non-integer `occurrence` is refused before an empty `find` is.
-26. Copy for AI and `AGENTS.md` carry the MiniJinja format guide.
+25. Copy for AI and `AGENTS.md` carry the MiniJinja format guide.
 
 ## Known gaps
 
@@ -338,7 +330,7 @@ by the Rust tests in `tests/`.
 - `storage/memory.test.ts` and `storage/contract.ts` test the TypeScript
   providers; filekit has its own contract tests for `Memory` and `Folder`.
 
-The 189 other test cases of the workspace, sync, history, move, templates,
+The 205 other test cases of the workspace, sync, history, move, templates,
 workspace ZIP, agents and agent command tests have Rust counterparts with
 the same names in `tests/`, plus Rust-only tests for the differences above,
 for stale edits through every tool and for failures between a document
