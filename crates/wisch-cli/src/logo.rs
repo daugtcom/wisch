@@ -2,33 +2,26 @@
 //! version and the commands people need first. Without a terminal (or with
 //! `NO_COLOR`) the mark is left out.
 
-/// The Wisch mark, a sharp four-point turn with a split arm, as in
-/// src/app/WischMark.tsx.
+use console::style;
+
 /// The Wisch mark, a sharp four-point turn with a split arm, drawn as half
 /// blocks from src/app/WischMark.tsx. It needs a font with block elements;
 /// piped output leaves it out.
-const MARK: [&str; 20] = [
-    r"                               ▄██▀",
-    r"                             ▄███▀",
-    r"  ██▄▄                     ▄████▀",
-    r"    ▀▀█▄▄▄             ▄▄██████▀",
-    r"        ▀▀██▄▄▄▄▄▄▄▄▄██████████",
-    r"           ▀▀█████████████████▀",
-    r"████▄▄▄▄      ▀███████████████",
-    r"  ▀▀██████▄▄    ▀█████████████",
-    r"     ▀████████▄▄  █████████████",
-    r"        ▀██████████████████████▄",
-    r"          ███████████████████████",
-    r"           ███████████████████████▄",
-    r"            ████████████████████████▄▄",
-    r"            ███████████████████████████▄",
-    r"            ██████████▀▀▀           ▀▀▀▀",
-    r"            ███████▀",
-    r"           █████▀▀",
-    r"          ▄███▀",
-    r"          ███",
-    r"         ▀▀▀",
+const MARK: [&str; 10] = [
+    r"               ▄█",
+    r" ▀▄▄        ▄▄██",
+    r"    ▀▀█▄▄▄█████",
+    r"▀██▄▄▄ ▀███████",
+    r"   ▀████▄██████▄",
+    r"     ▀███████████",
+    r"      ████████████▄▄",
+    r"      ████▀▀",
+    r"     ▄█▀",
+    r"     █",
 ];
+
+/// A soft green that reads on both light and dark terminals.
+const MARK_COLOR: (u8, u8, u8) = (125, 170, 135);
 
 const COMMANDS: [(&str, &str); 5] = [
     ("wisch init", "Set up this folder"),
@@ -53,14 +46,17 @@ pub fn home(decorated: bool) -> String {
         // The name and tagline sit beside the mark, level with its middle.
         let width = MARK.iter().map(|l| l.chars().count()).max().unwrap_or(0) + 5;
         for (i, line) in MARK.iter().enumerate() {
+            let mark = style(format!("  {line:<width$}")).true_color(
+                MARK_COLOR.0,
+                MARK_COLOR.1,
+                MARK_COLOR.2,
+            );
             let beside = match i {
-                8 => format!("{} {}", bold("Wisch"), dim(version)),
-                9 => dim(TAGLINE),
+                4 => format!("{} {}", bold("Wisch"), dim(version)),
+                5 => dim(TAGLINE),
                 _ => String::new(),
             };
-            let row = format!("  {line:<width$}{beside}");
-            out.push_str(row.trim_end());
-            out.push('\n');
+            out.push_str(&format!("{mark}{beside}\n"));
         }
     } else {
         out.push_str(&format!("Wisch {version}\n{TAGLINE}\n"));
