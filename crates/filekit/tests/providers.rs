@@ -83,18 +83,22 @@ mod folder {
     use std::fs;
     use tempfile::TempDir;
 
-    fn fresh() -> (filekit::Folder, TempDir) {
+    fn fresh() -> (filekit::Folder, (TempDir, TempDir)) {
         let root = tempfile::tempdir().unwrap();
-        (filekit::Folder::open(root.path()).unwrap(), root)
+        let state = tempfile::tempdir().unwrap();
+        (
+            filekit::Folder::open(root.path(), state.path()).unwrap(),
+            (root, state),
+        )
     }
-    impl Outside for TempDir {
+    impl Outside for (TempDir, TempDir) {
         async fn put(&self, path: &str, data: &[u8]) {
-            let target = self.path().join(path);
+            let target = self.0.path().join(path);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::write(target, data).unwrap();
         }
         async fn remove(&self, path: &str) {
-            let target = self.path().join(path);
+            let target = self.0.path().join(path);
             if target.is_dir() {
                 fs::remove_dir_all(target).unwrap();
             } else {

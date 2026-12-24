@@ -1,379 +1,244 @@
-use super::{Entry, Error, Expected, File, Result, Storage, Tag, normalize};
+use super::{
+    Entry, Error, Expected, File, Result, Storage, Tag, check_creation, is_temporary, normalize,
+};
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::fs::{Dir, Metadata, MetadataExt, OpenOptions};
 use std::fs::File as Handle;
-use std::io::{self, ErrorKind, Read, Write};
-use std::path::Path;
+use std::io::{self, ErrorKind, Read};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
 
-const LOCK: &str = ".filekit.lock";
-const TEMP: &str = ".filekit-tmp-";
-
+mod state;
 #[cfg(test)]
 mod tests;
+mod write;
 
 #[derive(Clone)]
 pub struct Folder {
     root: Arc<Dir>,
-}
-
-fn reserved(name: &str) -> bool {
-    name.eq_ignore_ascii_case(LOCK) || name.to_ascii_lowercase().starts_with(TEMP)
-}
-
-fn path_for(input: &str) -> Result<String> {
-    let path = normalize(input)?;
-    for part in path.split('/') {
-        if reserved(part) {
-            return Err(Error::InvalidPath(path));
-        }
-        // Avoid streams, drive prefixes, and aliases of "." or "..".
-        #[cfg(windows)]
-        if part.contains(':') || part.ends_with(['.', ' ']) {
-            return Err(Error::InvalidPath(path));
-        }
-    }
-    Ok(path)
+    location: PathBuf,
+    state: Arc<Dir>,
 }
 
 fn tag(meta: &Metadata) -> Tag {
+    let id = cap_fs_ext::MetadataExt::ino(meta);
     #[cfg(unix)]
-    return format!(
-        "{}:{}:{}:{}:{}:{}:{}",
-        meta.dev(),
-        meta.ino(),
-        meta.len(),
-        meta.mtime(),
-        meta.mtime_nsec(),
-        meta.ctime(),
-        meta.ctime_nsec()
-    );
+    let nanos = i128::from(meta.mtime()) * 1_000_000_000 + i128::from(meta.mtime_nsec());
     #[cfg(windows)]
-    return format!(
-        "{}:{}:{}",
-        meta.len(),
-        meta.last_write_time(),
-        meta.creation_time()
-    );
+    let nanos = u128::from(meta.last_write_time()) * 100;
+    format!("{id}:{}:{nanos}", meta.len())
 }
 
-fn linked(meta: &Metadata) -> bool {
-    #[cfg(windows)]
-    if meta.file_attributes() & 0x400 != 0 {
-        // FILE_ATTRIBUTE_REPARSE_POINT, including junctions
-        return true;
-    }
-    meta.is_symlink()
-}
-
-fn stat(dir: &Dir, name: &str) -> Result<Option<Metadata>> {
+fn stat(dir: &Dir, name: &str) -> io::Result<Option<Metadata>> {
     match dir.symlink_metadata(name) {
         Ok(meta) => Ok(Some(meta)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(e),
     }
 }
 
-fn file_meta(dir: &Dir, name: &str, path: &str) -> Result<Option<Metadata>> {
+fn file_meta(dir: &Dir, name: &str, input: &str) -> Result<Option<Metadata>> {
     let meta = stat(dir, name)?;
-    if meta.as_ref().is_some_and(|m| linked(m) || !m.is_file()) {
-        return Err(Error::InvalidPath(path.into()));
+    if meta.as_ref().is_some_and(|m| !m.is_file()) {
+        return Err(Error::InvalidPath(input.into()));
     }
     Ok(meta)
 }
 
+fn ensure_directory(dir: &Dir, name: &str) -> io::Result<()> {
+    match dir.create_dir(name) {
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+        result => result,
+    }
+}
+
+fn open_file(dir: &Dir, name: &str) -> io::Result<Handle> {
+    let mut options = OpenOptions::new();
+    options.read(true).follow(FollowSymlinks::No);
+    Ok(dir.open_with(name, &options)?.into_std())
+}
+
+fn writable(meta: &Metadata) -> Result<()> {
+    if meta.permissions().readonly() {
+        return Err(Error::PermissionDenied);
+    }
+    Ok(())
+}
+
+// The namespace change already succeeded. A sync failure cannot undo it.
+fn sync_parent(_dir: &Dir) {
+    #[cfg(unix)]
+    if let Ok(handle) = _dir.open(".") {
+        let _ = handle.sync_all();
+    }
+}
+
 impl Folder {
-    pub fn open(root: impl AsRef<Path>) -> Result<Self> {
-        Ok(Self {
-            root: Arc::new(Dir::open_ambient_dir(root, cap_std::ambient_authority())?),
-        })
-    }
-
-    fn lock(&self) -> Result<Handle> {
-        file_meta(&self.root, LOCK, LOCK)?;
-        let mut options = OpenOptions::new();
-        options
-            .read(true)
-            .write(true)
-            .create(true)
-            .follow(FollowSymlinks::No);
-        let file = match self.root.open_with(LOCK, &options) {
-            // On macOS concurrent first opens with O_CREAT | O_NOFOLLOW
-            // can report ENOENT to the losers. Open the winner's file.
-            Err(e) if e.kind() == ErrorKind::NotFound => {
-                self.root.open_with(LOCK, options.create(false))?
-            }
-            other => other?,
-        };
-        if cap_fs_ext::MetadataExt::nlink(&file.metadata()?) != 1 {
-            return Err(Error::InvalidPath(LOCK.into()));
-        }
-        let lock = file.into_std();
-        lock.lock()?;
-        Ok(lock)
-    }
-
-    // Resolve one component at a time. Retain the directory handle across
-    // the final operation so replacing a parent with a link cannot redirect it.
-    fn directory(&self, parts: &str, path: &str, create: bool) -> Result<Dir> {
+    // Keep an open parent through the final operation. Replacing a path
+    // component with a link cannot redirect these handle-relative operations.
+    fn directory(&self, parts: &str, input: &str, create: bool) -> Result<Dir> {
         let mut dir = self.root.try_clone()?;
-        for part in parts.split('/').filter(|s| !s.is_empty()) {
-            match stat(&dir, part)? {
-                Some(meta) if linked(&meta) || !meta.is_dir() => {
-                    return Err(Error::InvalidPath(path.into()));
-                }
-                Some(_) => (),
-                None if create => dir.create_dir(part)?,
-                None => return Err(Error::NotFound(path.into())),
+        for part in parts.split('/').filter(|p| !p.is_empty()) {
+            if create && stat(&dir, part)?.is_none() {
+                ensure_directory(&dir, part)?;
             }
-            dir = dir.open_dir_nofollow(part)?;
+            match stat(&dir, part)? {
+                Some(meta) if meta.is_dir() => dir = dir.open_dir_nofollow(part)?,
+                Some(_) => return Err(Error::InvalidPath(input.into())),
+                None => return Err(Error::NotFound(input.into())),
+            }
         }
         Ok(dir)
     }
 
-    fn parent<'a>(&self, path: &'a str, create: bool) -> Result<(Dir, &'a str)> {
+    fn parent<'a>(&self, path: &'a str, input: &str, create: bool) -> Result<(Dir, &'a str)> {
         let (parts, name) = path.rsplit_once('/').unwrap_or(("", path));
-        Ok((self.directory(parts, path, create)?, name))
+        Ok((self.directory(parts, input, create)?, name))
     }
 
-    fn replace(
-        &self,
-        path: &str,
-        bytes: &[u8],
-        expected: Expected<'_>,
-        staged: impl FnOnce(),
-    ) -> Result<Tag> {
-        let lock = self.lock()?;
-        let (dir, name) = match self.parent(path, false) {
-            Err(Error::NotFound(_)) => {
-                expected.check(path, None)?;
-                self.parent(path, true)?
-            }
-            other => other?,
+    fn read_once(&self, path: &str, input: &str) -> Result<File> {
+        let (dir, name) = self.parent(path, input, false)?;
+        let Some(meta) = file_meta(&dir, name, input)? else {
+            return Err(Error::NotFound(input.into()));
         };
-        let old = file_meta(&dir, name, path)?;
-        let before = old.as_ref().map(tag);
-        expected.check(path, before.as_deref())?;
-        let (mut temp, file) = Temporary::create(&dir)?;
-        let handle = stage(file, &lock, bytes, old.as_ref())?;
-        staged();
-        let now = file_meta(&dir, name, path)?.as_ref().map(tag);
-        if now != before {
+        let before = tag(&meta);
+        let mut bytes = Vec::new();
+        open_file(&dir, name)?.read_to_end(&mut bytes)?;
+        let actual = file_meta(&dir, name, input)?.as_ref().map(tag);
+        if actual.as_ref() != Some(&before) {
             return Err(Error::Conflict {
                 path: path.into(),
-                actual: now,
+                actual,
             });
         }
-        dir.rename(&temp.name, &dir, name)?;
-        temp.committed = true;
-        // Rename changes ctime. Use our handle so a subsequent replacement
-        // cannot make us return another writer's tag.
-        Ok(tag(&handle.metadata()?))
+        Ok(File { bytes, tag: before })
     }
 }
 
-struct Temporary<'a> {
-    dir: &'a Dir,
-    name: String,
-    committed: bool,
-}
-
-impl Drop for Temporary<'_> {
-    fn drop(&mut self) {
-        if !self.committed {
-            let _ = self.dir.remove_file(&self.name);
-        }
-    }
-}
-
-impl<'a> Temporary<'a> {
-    fn create(dir: &'a Dir) -> Result<(Self, Handle)> {
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use cap_std::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut count = 0u64;
-        loop {
-            let name = format!("{TEMP}{}-{count}", std::process::id());
-            match dir.open_with(&name, &options) {
-                Ok(file) => {
-                    return Ok((
-                        Self {
-                            dir,
-                            name,
-                            committed: false,
-                        },
-                        file.into_std(),
-                    ));
-                }
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => count += 1,
-                Err(e) => return Err(e.into()),
-            }
-        }
-    }
-}
-
-fn stage(
-    mut file: Handle,
-    lock: &Handle,
-    bytes: &[u8],
-    old: Option<&Metadata>,
-) -> Result<cap_std::fs::File> {
-    file.write_all(bytes)?;
-    file.flush()?;
-    #[cfg(unix)]
-    if let Some(meta) = old {
-        use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(std::fs::Permissions::from_mode(meta.mode() & 0o777))?;
-    }
-    let previous = old
-        .map(|meta| meta.modified())
-        .transpose()?
-        .map(|time| time.into_std());
-    stamp(&file, lock, previous)?;
-    file.sync_all()?;
-    Ok(cap_std::fs::File::from_std(file))
-}
-
-// Keep a persistent high-water mark even after deletion, inode reuse or a
-// clock rollback. Probe the actual filesystem resolution, not the wall clock.
-fn stamp(file: &Handle, lock: &Handle, previous: Option<SystemTime>) -> Result<()> {
-    let last = lock.metadata()?.modified()?;
-    let base = last.max(SystemTime::now());
-    for nanos in [
-        0,
-        100,
-        1_000,
-        1_000_000,
-        10_000_000,
-        1_000_000_000,
-        2_000_000_000,
-    ] {
-        let Some(next) = base.checked_add(Duration::from_nanos(nanos)) else {
-            break;
-        };
-        file.set_modified(next)?;
-        let actual = file.metadata()?.modified()?;
-        if actual > last && Some(actual) != previous {
-            lock.set_modified(actual)?;
-            if lock.metadata()?.modified()? >= actual {
-                lock.sync_all()?;
-                return Ok(());
-            }
-        }
-    }
-    Err(io::Error::other("filesystem cannot advance the file timestamp").into())
-}
-
-fn walk(dir: &Dir, prefix: &str, entries: &mut Vec<Entry>) -> Result<()> {
+fn walk(dir: &Dir, prefix: &str, entries: &mut Vec<Entry>) -> io::Result<()> {
     for item in dir.entries()? {
-        let name = item?
-            .file_name()
-            .into_string()
-            .map_err(|_| io::Error::new(ErrorKind::InvalidData, "non-UTF-8 filename"))?;
-        if reserved(&name) {
-            continue;
-        }
-        let path = path_for(&format!("{prefix}{name}"))?;
-        let Some(meta) = stat(dir, &name)? else {
-            continue;
+        let name = match item {
+            Ok(entry) => entry.file_name(),
+            Err(error) => {
+                entries.push(Entry::Skipped {
+                    path: prefix.into(),
+                    reason: error.kind(),
+                });
+                continue;
+            }
         };
-        if linked(&meta) {
-            continue;
-        }
-        if meta.is_file() {
-            entries.push(Entry::File {
-                path,
-                size: meta.len(),
-                tag: tag(&meta),
+        let result = match name.to_str() {
+            Some(name) if is_temporary(name) => continue,
+            Some(name) if normalize(&format!("{prefix}{name}")).is_ok() => {
+                visit(dir, prefix, name, entries)
+            }
+            _ => Err(ErrorKind::InvalidData.into()),
+        };
+        if let Err(error) = result
+            && error.kind() != ErrorKind::NotFound
+        {
+            entries.push(Entry::Skipped {
+                path: Path::new(prefix).join(name),
+                reason: error.kind(),
             });
-        } else if meta.is_dir() {
-            let child = match dir.open_dir_nofollow(&name) {
-                Err(e) if e.kind() == ErrorKind::NotFound => continue,
-                result => result?,
-            };
-            walk(&child, &format!("{path}/"), entries)?;
-            entries.push(Entry::Directory { path });
         }
     }
     Ok(())
 }
 
+fn visit(dir: &Dir, prefix: &str, name: &str, entries: &mut Vec<Entry>) -> io::Result<()> {
+    let Some(meta) = stat(dir, name)? else {
+        return Ok(());
+    };
+    let path = format!("{prefix}{name}");
+    // Rust classifies Windows name-surrogate reparse points (including
+    // junctions) as links. Cloud placeholders remain files or directories.
+    if meta.is_file() {
+        entries.push(Entry::File {
+            path,
+            size: meta.len(),
+            tag: tag(&meta),
+        });
+    } else if meta.is_dir() {
+        walk(&dir.open_dir_nofollow(name)?, &format!("{path}/"), entries)?;
+        entries.push(Entry::Directory { path });
+    }
+    Ok(())
+}
+
+fn retry_read(mut read: impl FnMut() -> Result<File>) -> Result<File> {
+    match read() {
+        Err(Error::Conflict { .. }) => read(),
+        Err(Error::Io(e)) if e.kind() == ErrorKind::NotFound => read(),
+        result => result,
+    }
+}
+
 impl Storage for Folder {
     async fn list(&self) -> Result<Vec<Entry>> {
+        self.check_root()?;
         let mut entries = Vec::new();
-        walk(&self.root, "", &mut entries)?;
+        let result = walk(&self.root, "", &mut entries);
+        self.check_root()?;
+        result.map_err(|e| match e.kind() {
+            ErrorKind::PermissionDenied | ErrorKind::NotFound => Error::PermissionLost,
+            _ => e.into(),
+        })?;
         Ok(entries)
     }
 
     async fn read(&self, input: &str) -> Result<File> {
-        let path = path_for(input)?;
-        let (dir, name) = self.parent(&path, false)?;
-        file_meta(&dir, name, &path)?.ok_or_else(|| Error::NotFound(path.clone()))?;
-        let mut options = OpenOptions::new();
-        options.read(true).follow(FollowSymlinks::No);
-        let mut handle = dir.open_with(name, &options)?;
-        let before = tag(&handle.metadata()?);
-        let mut bytes = Vec::new();
-        handle.read_to_end(&mut bytes)?;
-        let after = tag(&handle.metadata()?);
-        if after != before {
-            return Err(Error::Conflict {
-                path,
-                actual: Some(after),
-            });
-        }
-        Ok(File { bytes, tag: after })
+        self.check_root()?;
+        let path = normalize(input)?;
+        retry_read(|| self.read_once(&path, input))
     }
 
     async fn write(&self, input: &str, bytes: &[u8], expected: Expected<'_>) -> Result<Tag> {
-        self.replace(&path_for(input)?, bytes, expected, || {})
+        self.replace(input, bytes, expected, || {})
     }
 
     async fn delete(&self, input: &str, expected: Option<&str>) -> Result<()> {
-        let path = path_for(input)?;
-        let _lock = self.lock()?;
-        let (dir, name) = match self.parent(&path, false) {
+        let path = normalize(input)?;
+        let _guard = self.lock()?;
+        let (dir, name) = match self.parent(&path, input, false) {
             Err(Error::NotFound(_)) if expected.is_some() => {
                 return Err(Error::Conflict { path, actual: None });
             }
             other => other?,
         };
-        let actual = file_meta(&dir, name, &path)?.as_ref().map(tag);
-        if let Some(tag) = expected {
-            Expected::Tag(tag).check(&path, actual.as_deref())?;
+        let meta = file_meta(&dir, name, input)?;
+        if let Some(tag_expected) = expected {
+            Expected::Tag(tag_expected).check(&path, meta.as_ref().map(tag).as_deref())?;
         }
-        if actual.is_none() {
-            return Err(Error::NotFound(path));
-        }
+        writable(&meta.ok_or_else(|| Error::NotFound(input.into()))?)?;
         dir.remove_file(name)?;
+        sync_parent(&dir);
         Ok(())
     }
 
     async fn mkdir(&self, input: &str) -> Result<()> {
-        let path = path_for(input)?;
-        let _lock = self.lock()?;
-        self.directory(&path, &path, true)?;
+        let path = normalize(input)?;
+        check_creation(input, &path)?;
+        let _guard = self.lock()?;
+        self.directory(&path, input, true)?;
         Ok(())
     }
 
     async fn delete_directory(&self, input: &str) -> Result<()> {
-        let path = path_for(input)?;
-        let _lock = self.lock()?;
-        let (dir, name) = self.parent(&path, false)?;
-        let meta = stat(&dir, name)?.ok_or_else(|| Error::NotFound(path.clone()))?;
-        if linked(&meta) || !meta.is_dir() {
-            return Err(Error::InvalidPath(path));
+        let path = normalize(input)?;
+        let _guard = self.lock()?;
+        let (dir, name) = self.parent(&path, input, false)?;
+        let meta = stat(&dir, name)?.ok_or_else(|| Error::NotFound(input.into()))?;
+        if !meta.is_dir() {
+            return Err(Error::InvalidPath(input.into()));
         }
         match dir.remove_dir(name) {
             Err(e) if e.kind() == ErrorKind::DirectoryNotEmpty => {
-                Err(Error::DirectoryNotEmpty(input.into()))
+                return Err(Error::DirectoryNotEmpty(input.into()));
             }
-            result => Ok(result?),
+            result => result?,
         }
+        sync_parent(&dir);
+        Ok(())
     }
 }

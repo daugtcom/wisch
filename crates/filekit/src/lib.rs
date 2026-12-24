@@ -55,8 +55,19 @@ impl std::error::Error for Error {}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Entry {
-    Directory { path: String },
-    File { path: String, size: u64, tag: Tag },
+    Directory {
+        path: String,
+    },
+    File {
+        path: String,
+        size: u64,
+        tag: Tag,
+    },
+    /// The original OS path can contain bytes that are not UTF-8.
+    Skipped {
+        path: std::path::PathBuf,
+        reason: io::ErrorKind,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -172,7 +183,7 @@ pub trait Storage {
     {
         Ok(Watch {
             storage: self.clone(),
-            previous: Some(snapshot(self.list().await?)),
+            previous: Some(snapshot(self.list().await?, &BTreeMap::new())),
         })
     }
 }
@@ -184,14 +195,25 @@ pub enum Event {
     Deleted { path: String },
 }
 
-fn snapshot(entries: Vec<Entry>) -> BTreeMap<String, Tag> {
-    entries
-        .into_iter()
-        .filter_map(|entry| match entry {
-            Entry::File { path, tag, .. } => Some((path, tag)),
-            Entry::Directory { .. } => None,
-        })
-        .collect()
+fn snapshot(entries: Vec<Entry>, previous: &BTreeMap<String, Tag>) -> BTreeMap<String, Tag> {
+    let mut files = BTreeMap::new();
+    for entry in entries {
+        match entry {
+            Entry::File { path, tag, .. } => {
+                files.insert(path, tag);
+            }
+            Entry::Directory { .. } => (),
+            Entry::Skipped { path, .. } => {
+                // A failed scan is not evidence that a subtree disappeared.
+                for (key, tag) in previous {
+                    if std::path::Path::new(key).starts_with(&path) {
+                        files.entry(key.clone()).or_insert_with(|| tag.clone());
+                    }
+                }
+            }
+        }
+    }
+    files
 }
 
 /// Independent subscription. Drop to unsubscribe.
@@ -207,7 +229,7 @@ impl<S: Storage> Watch<S> {
             return Ok(Vec::new());
         };
         let current = match self.storage.list().await {
-            Ok(entries) => snapshot(entries),
+            Ok(entries) => snapshot(entries, previous),
             Err(error) => {
                 self.previous = None;
                 return Err(error);
