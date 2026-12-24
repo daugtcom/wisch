@@ -484,6 +484,41 @@ mod set_field {
         assert_eq!(error_code(&result), "invalid-source");
         assert_eq!(setup.text("doc.md"), "---\ntitle: Offer\n---\nBody\n");
     }
+
+    #[test]
+    fn set_field_depth_combined_path_value() {
+        // A path may use at most 64 segments; the inserted value may nest within the remaining budget.
+        let setup = Setup::new(&[("doc.md", "Hello\n")]);
+        let field_of = |n: usize| vec!["part"; n].join(".");
+        // 64 path segments + a scalar value: fits exactly.
+        let tag = setup.tag("doc.md");
+        let result = setup.call(
+            "set_field",
+            json!({"path": "doc.md", "baseVersionTag": tag, "field": field_of(64), "value": 1}),
+        );
+        assert!(result["ok"] == true, "{result}");
+        // 64 path segments + a nested value would exceed 64 levels.
+        let tag = setup.tag("doc.md");
+        let result = setup.call(
+            "set_field",
+            json!({"path": "doc.md", "baseVersionTag": tag, "field": field_of(64), "value": json!({"x": 1})}),
+        );
+        assert_eq!(error_code(&result), "invalid-input");
+        // 65 path segments + a scalar: rejected before any fallback builds objects.
+        let tag = setup.tag("doc.md");
+        let result = setup.call(
+            "set_field",
+            json!({"path": "doc.md", "baseVersionTag": tag, "field": field_of(65), "value": 1}),
+        );
+        assert_eq!(error_code(&result), "invalid-input");
+        // 63 path segments + one nested level in the value: fits.
+        let tag = setup.tag("doc.md");
+        let result = setup.call(
+            "set_field",
+            json!({"path": "doc.md", "baseVersionTag": tag, "field": field_of(63), "value": json!({"x": 1})}),
+        );
+        assert!(result["ok"] == true, "{result}");
+    }
 }
 
 mod replace_text {
