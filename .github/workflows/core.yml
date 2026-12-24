@@ -1,0 +1,33 @@
+name: Core
+
+on:
+  push:
+    branches: [main, rust-core]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust core, reference and wasm size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+      - run: cargo +stable fmt --all --check
+      - run: cargo +stable clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo +stable test --locked --workspace --all-features
+      - name: Sample PDF text matches the TypeScript core
+        run: node scripts/compare-pdfs.mjs
+      - name: Browser engine size
+        run: |
+          version=$(cargo +stable pkgid wasm-bindgen | sed 's/.*@//')
+          cargo +stable install --locked wasm-bindgen-cli --version "$version"
+          npm install --no-save binaryen@134.0.0
+          WASM_OPT=node_modules/.bin/wasm-opt node scripts/wasm-size.mjs
