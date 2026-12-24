@@ -10,6 +10,24 @@ const WASM_SPECIFIER = '@myriaddreamin/typst-ts-web-compiler/wasm'
 const PAGES_FILE_LIMIT = 25 * 1024 * 1024
 /** Split parts stay below 24 MiB, leaving headroom under the Pages limit. */
 const PART_LIMIT = 24 * 1024 * 1024
+/**
+ * The Rust engine sits just under the Pages limit and grows with the core. It
+ * is always split, so joining the parts is tested before it has to work.
+ */
+const RUST_PART_LIMIT = 16 * 1024 * 1024
+
+/** How many parts a WASM file of `bytes` is split into in production. */
+export function wasmPartCount(fileName: string, bytes: number) {
+  if (fileName.includes('wisch_core_bg')) return Math.ceil(bytes / RUST_PART_LIMIT)
+  return bytes > PAGES_FILE_LIMIT ? Math.ceil(bytes / PART_LIMIT) : 1
+}
+
+/** Source of a function returning the URLs that hold the WASM at `url`. */
+export function partUrlsFunction(count: number) {
+  return count === 1
+    ? 'url => [url]'
+    : `url => Array.from({ length: ${count} }, (_, index) => \`\${url}.part\${index}\`)`
+}
 
 const wasmPath = createRequire(import.meta.url).resolve(WASM_SPECIFIER)
 
@@ -36,22 +54,18 @@ export function splitWasmPlugin(): Plugin {
     load(id) {
       if (id !== RESOLVED_VIRTUAL_MODULE_ID) return
       const bytes = statSync(wasmPath).size
-      const count = isBuild && bytes > PAGES_FILE_LIMIT ? Math.ceil(bytes / PART_LIMIT) : 1
-      const body =
-        count === 1
-          ? 'return [url]'
-          : `return Array.from({ length: ${count} }, (_, index) => \`\${url}.part\${index}\`)`
-      return `export const wasmSize = ${bytes}\nexport default function typstWasmPartUrls(url) {\n  ${body}\n}\n`
+      const count = isBuild ? wasmPartCount(wasmPath, bytes) : 1
+      return `export const wasmSize = ${bytes}\nexport default ${partUrlsFunction(count)}\n`
     },
     generateBundle(_options, bundle) {
       if (!isBuild) return
       for (const [fileName, output] of Object.entries(bundle)) {
         if (output.type !== 'asset' || !fileName.endsWith('.wasm')) continue
         if (typeof output.source === 'string') continue
-        if (output.source.byteLength <= PAGES_FILE_LIMIT) continue
+        const count = wasmPartCount(fileName, output.source.byteLength)
+        if (count === 1) continue
 
         const bytes = Buffer.from(output.source)
-        const count = Math.ceil(bytes.byteLength / PART_LIMIT)
         const partSize = Math.ceil(bytes.byteLength / count)
         for (let index = 0; index < count; index++) {
           const start = index * partSize

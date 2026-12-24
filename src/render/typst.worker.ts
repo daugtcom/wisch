@@ -3,50 +3,17 @@ import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url'
 import { expose, transfer } from 'comlink'
 import typstWasmPartUrls, { wasmSize } from 'virtual:wisch-typst-wasm'
 import { loadBundledFonts } from './builtin-fonts'
+import { fetchWasm } from './wasm-parts'
 
 let compiler: TypstCompiler | undefined
 let activeFonts: Uint8Array[] = []
 let queue: Promise<unknown> = Promise.resolve()
-let wasmBytes: Promise<Uint8Array> | undefined
+let wasmBytes: Promise<Uint8Array<ArrayBuffer>> | undefined
 
 function loadTypstWasm() {
-  wasmBytes ??= (async () => {
-    // Production splits the compiler WASM into parts below the host's file
-    // limit. They are same-origin, immutable assets, so the browser caches
-    // them; concatenate the bytes before instantiating.
-    // Streams expose decoded bytes, even when Content-Length is compressed.
-    let loaded = 0
-    let percent = -1
-    const report = (count: number) => {
-      loaded += count
-      const next = Math.floor(100 * loaded / wasmSize)
-      if (next === percent) return
-      percent = next
-      self.postMessage({ type: 'compiler-progress', percent })
-    }
-    report(0)
-    const parts = await Promise.all(
-      typstWasmPartUrls(wasmUrl).map(async url => {
-        const response = await fetch(url)
-        if (!response.ok) throw new Error(`Failed to fetch Typst compiler part ${url}: ${response.status}`)
-        if (!response.body) throw new Error('Empty typesetter download')
-        const stream = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-          transform(chunk, controller) {
-            report(chunk.byteLength)
-            controller.enqueue(chunk)
-          },
-        }))
-        return new Uint8Array(await new Response(stream).arrayBuffer())
-      }),
-    )
-    const bytes = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0))
-    let offset = 0
-    for (const part of parts) {
-      bytes.set(part, offset)
-      offset += part.byteLength
-    }
-    return bytes
-  })().catch(error => {
+  wasmBytes ??= fetchWasm(typstWasmPartUrls(wasmUrl), wasmSize,
+    percent => self.postMessage({ type: 'compiler-progress', percent }),
+  ).catch(error => {
     wasmBytes = undefined
     throw error
   })

@@ -37,6 +37,8 @@ self.addEventListener('fetch', event => {
     // Every route renders from the same shell, and the cached shell matches the
     // cached assets. New versions arrive through a service worker update.
     event.respondWith(fromCache(SHELL, request))
+  } else if (url.pathname.includes('wisch_core_bg')) {
+    event.respondWith(cacheOnUse(url.pathname, request))
   } else if (url.pathname.startsWith('/assets/')) {
     // Hashed assets never change, so the cache is always right.
     event.respondWith(fromCache(url.pathname, request))
@@ -46,6 +48,16 @@ self.addEventListener('fetch', event => {
 async function fromCache(key, request) {
   const cache = await caches.open(CACHE)
   return (await cache.match(key)) ?? fetch(request)
+}
+
+/** For assets that are not precached: keep them once they have been asked for. */
+async function cacheOnUse(key, request) {
+  const cache = await caches.open(CACHE)
+  const cached = await cache.match(key)
+  if (cached) return cached
+  const response = await fetch(request)
+  if (response.ok) await cache.put(key, response.clone())
+  return response
 }
 
 async function fill() {

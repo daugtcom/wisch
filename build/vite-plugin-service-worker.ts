@@ -24,6 +24,9 @@ export function serviceWorkerPlugin(): Plugin {
       const assets = readdirSync(join(dir, 'assets'), { recursive: true, withFileTypes: true })
         .filter(entry => entry.isFile())
         .map(entry => `/${join(entry.parentPath, entry.name).slice(dir.length + 1).split('\\').join('/')}`)
+        // Only visitors who choose the experimental engine download it; the
+        // worker caches it when they do.
+        .filter(path => !path.includes('wisch_core_bg'))
         .sort()
       const precache = ['/_shell.html', ...assets]
       const version = createHash('sha256').update(template).update(precache.join('\n')).digest('hex').slice(0, 12)
