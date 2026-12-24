@@ -1103,3 +1103,35 @@ impl<S: Storage> Storage for &Spy<S> {
         (*self).delete_directory(path).await
     }
 }
+
+mod currency {
+    use super::*;
+
+    fn analyzed(files: &[(&str, &str)]) -> Analysis {
+        let storage = memory(files);
+        block_on(analyze_document(&storage, "a.md", "en-GB", "2026-12-24"))
+            .expect("analysed")
+            .analysis
+    }
+
+    #[test]
+    fn money_and_layouts_use_the_profiles_currency_by_default() {
+        let profile = ("profiles/ann.json", r#"{"name": "Ann", "currency": "CHF"}"#);
+        let plain = analyzed(&[
+            profile,
+            ("a.md", "---\nprofile: ann\nn: 12\n---\n{{ n | money }}\n"),
+        ]);
+        assert_eq!(plain.markdown.trim(), "CHF\u{a0}12.00");
+        let main = wisch_core::pipeline::compose(&plain).main;
+        assert!(main.contains("\"currency\": \"CHF\""), "{main}");
+        // The document's own currency wins.
+        let own = analyzed(&[
+            profile,
+            (
+                "a.md",
+                "---\nprofile: ann\ncurrency: EUR\nn: 12\n---\n{{ n | money }}\n",
+            ),
+        ]);
+        assert_eq!(own.markdown.trim(), "€12.00");
+    }
+}

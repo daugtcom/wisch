@@ -395,7 +395,12 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
 
     let fill = placeholders::fill(
         body,
-        &json!({"data": computed, "profile": profile_data, "locale": settings["locale"]}),
+        &json!({
+            "data": computed,
+            "profile": profile_data,
+            "locale": settings["locale"],
+            "currency": currency(&computed, &profile_data)
+        }),
     );
     let markdown_text = fill["markdown"].as_str().unwrap_or_default().to_owned();
     let placeholder_problems = shift_lines(&fill["diagnostics"], body_start - 1);
@@ -477,6 +482,17 @@ pub fn typst_value(value: &Value) -> String {
     }
 }
 
+/// The currency for `money` and layouts: the document's `currency`, or
+/// else the profile's, so `wisch init`'s answer applies to every document.
+/// (The TypeScript core reads only the document's.)
+fn currency(data: &Value, profile: &Value) -> Value {
+    [&data["currency"], &profile["currency"]]
+        .into_iter()
+        .find(|value| value.as_str().is_some_and(|text| !text.trim().is_empty()))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
 /// The Typst project for an analysed document: `main.typ` holds the theme
 /// preamble, `doc`, `profile` and the layout; `body.typ` the converted body,
 /// which the layout includes.
@@ -506,6 +522,10 @@ pub fn compose(analysis: &Analysis) -> Project {
     let mut doc = analysis.computed.clone();
     doc["locale"] = analysis.settings["locale"].clone();
     let profile = analysis.profile.clone().unwrap_or_else(|| json!({}));
+    // Layouts read the currency from `doc`, like `money` does.
+    if doc["currency"].is_null() && doc.is_object() {
+        doc["currency"] = currency(&doc, &profile);
+    }
     let layout = analysis
         .layout_source
         .as_deref()

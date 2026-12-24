@@ -282,6 +282,9 @@ their pure functions replay without a difference):
     one entry, lock timeout, I/O) are `internal` with the message. A
     non-integer `occurrence` is refused before an empty `find` is.
 25. Copy for AI and `AGENTS.md` carry the MiniJinja format guide.
+26. A document without `currency` uses its profile's `currency`, for
+    `money` and for layouts, so the currency `wisch init` asks for applies.
+    The TypeScript core reads only the document's.
 
 ## Known gaps
 
