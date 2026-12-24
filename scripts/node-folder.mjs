@@ -29,7 +29,10 @@ export function nodeFolder(root) {
   }
 
   async function walk(dir, prefix, out) {
-    for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
+    // readdir order differs between filesystems; fixtures must be byte-identical.
+    const entries = await readdir(join(root, dir), { withFileTypes: true })
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const entry of entries) {
       const path = prefix ? `${prefix}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
         out.push({ kind: 'directory', path })

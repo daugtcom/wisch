@@ -99,9 +99,10 @@ test('TypeScript writes history and a workspace ZIP', async () => {
   const described = await describeWorkspace(provider, [response, muller, 'archive/renamed.md', 'pruned.md'])
   writeFileSync(join(out, 'typescript-expected.json'), JSON.stringify(described, null, 2) + '\n')
 
-  // A fixed time keeps the archive bytes the same on every run.
+  // ZIP stores local DOS time, not UTC. Local midnight gives every timezone
+  // the same bytes; Date.UTC would differ by the host's UTC offset.
   const files = Object.fromEntries(Object.entries(described.files)
-    .map(([path, base64]) => [path, [new Uint8Array(Buffer.from(base64, 'base64')), { mtime: new Date(Date.UTC(2026, 11, 21)) }]]))
+    .map(([path, base64]) => [path, [new Uint8Array(Buffer.from(base64, 'base64')), { mtime: new Date(2026, 11, 21) }]]))
   writeFileSync(join(out, 'typescript.zip'), zipSync(files))
 })
 
