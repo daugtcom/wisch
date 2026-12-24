@@ -6,7 +6,7 @@ const dir = 'fixtures/core'
 mkdirSync(dir, { recursive: true })
 rmSync(`${dir}/calls.jsonl`, { force: true })
 const names = new Set(`parseDocument recordSettings setFieldValue getFieldValue replaceFrontmatterText
-  formatScalar frontmatterRegion computeFormulas markdownToTypst fillPlaceholders escapeMarkdown parseTheme
+  formatScalar frontmatterRegion computeFormulas markdownToTypst markdownToHtml fillPlaceholders escapeMarkdown parseTheme
   themeToTypst typstString parseLayoutFields validateAgainstLayout resolveSettings collectMediaReferences
   rewriteTypstImagePaths resolveRenderAssets fromFrontmatter fromMarkdown fromTheme fromWorkspace collect
   canExport isBlocking typstValue`.split(/\s+/))
