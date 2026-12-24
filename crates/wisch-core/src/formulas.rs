@@ -310,7 +310,7 @@ impl Evaluation {
                 let n = self.eval(b, scope, depth + 1)?;
                 let places = n
                     .to_u32()
-                    .filter(|p| *p <= 1_000_000_000 && Decimal::from(*p) == n)
+                    .filter(|p| *p <= 1_000_000_000 && n == *p)
                     .ok_or_else(|| {
                         bad("The second argument to round must be a non-negative integer.")
                     })?;
@@ -366,6 +366,21 @@ impl Evaluation {
         }
     }
 }
+// The TypeScript core stores results as JavaScript numbers (64-bit floats).
+// Do the same so printed results match: exact results up to 15 significant
+// digits print unchanged, and 10 / 3 prints 3.3333333333333335 rather than
+// the 64 digits of the internal division.
+fn stored_number(value: &Decimal) -> Option<serde_json::Number> {
+    let float: f64 = value.to_plain_string().parse().ok()?;
+    if !float.is_finite() {
+        return None;
+    }
+    if float.fract() == 0.0 && float.abs() < 9_007_199_254_740_992.0 {
+        return Some((float as i64).into());
+    }
+    serde_json::Number::from_f64(float)
+}
+
 pub fn compute(input: &Value) -> Value {
     let mut data = input.clone();
     let mut cells = Vec::new();
@@ -379,7 +394,7 @@ pub fn compute(input: &Value) -> Value {
     let mut diagnostics = Vec::new();
     for path in cells {
         match ctx.cell(&path).and_then(|v| {
-            v.to_f64().filter(|n| n.is_finite()).ok_or_else(|| {
+            stored_number(&v).ok_or_else(|| {
                 fault(
                     "formula-not-a-number",
                     "Formula result is not a finite number.",
@@ -388,11 +403,7 @@ pub fn compute(input: &Value) -> Value {
         }) {
             Ok(n) => {
                 if let Some(v) = data.pointer_mut(&path) {
-                    *v = if n.fract() == 0. && n.abs() < 9e15 {
-                        json!(n as i64)
-                    } else {
-                        json!(n)
-                    }
+                    *v = Value::Number(n)
                 }
             }
             Err(e) => {
