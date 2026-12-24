@@ -51,3 +51,71 @@ pub async fn file_paths(storage: &impl Storage) -> Vec<String> {
     paths.sort();
     paths
 }
+
+/// A storage that logs writes and can fail a chosen write, to test what is
+/// left behind when something goes wrong halfway.
+pub struct Spy<S> {
+    pub inner: S,
+    /// Every write: path and the expectation it was made with.
+    pub writes: std::cell::RefCell<Vec<(String, String)>>,
+    /// Fail the write with this 0-based number, without writing.
+    pub fail_write: std::cell::Cell<Option<usize>>,
+}
+
+impl<S> Spy<S> {
+    pub fn new(inner: S) -> Self {
+        Self {
+            inner,
+            writes: Default::default(),
+            fail_write: Default::default(),
+        }
+    }
+
+    pub fn written_paths(&self) -> Vec<String> {
+        self.writes
+            .borrow()
+            .iter()
+            .map(|(p, _)| p.clone())
+            .collect()
+    }
+}
+
+impl<S: Storage> Storage for Spy<S> {
+    async fn list(&self) -> filekit::Result<Vec<Entry>> {
+        self.inner.list().await
+    }
+    async fn read(&self, path: &str) -> filekit::Result<filekit::File> {
+        self.inner.read(path).await
+    }
+    async fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        expected: Expected<'_>,
+    ) -> filekit::Result<filekit::Tag> {
+        let number = self.writes.borrow().len();
+        let expectation = match expected {
+            Expected::Any => "any".to_owned(),
+            Expected::Absent => "absent".to_owned(),
+            Expected::Tag(tag) => tag.to_owned(),
+        };
+        self.writes
+            .borrow_mut()
+            .push((path.to_owned(), expectation));
+        if self.fail_write.get() == Some(number) {
+            return Err(filekit::Error::Io(std::io::Error::other(
+                "injected failure",
+            )));
+        }
+        self.inner.write(path, bytes, expected).await
+    }
+    async fn delete(&self, path: &str, expected: Option<&str>) -> filekit::Result<()> {
+        self.inner.delete(path, expected).await
+    }
+    async fn mkdir(&self, path: &str) -> filekit::Result<()> {
+        self.inner.mkdir(path).await
+    }
+    async fn delete_directory(&self, path: &str) -> filekit::Result<()> {
+        self.inner.delete_directory(path).await
+    }
+}

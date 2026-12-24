@@ -10,6 +10,7 @@ pub mod history;
 mod js;
 pub mod layouts;
 pub mod markdown;
+pub mod move_files;
 mod paths;
 pub mod pipeline;
 pub mod placeholders;
