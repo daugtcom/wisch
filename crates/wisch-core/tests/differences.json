@@ -1,0 +1,236 @@
+[
+  {
+    "input": "{{ amount | money: \"USD\" }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "{{ amount | money: \"USD\" }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "Date: {{ date | date: \"short\" }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "Date: {{ date | date: \"short\" }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "Date: {{ date | date: \"medium\" }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "Date: {{ date | date: \"medium\" }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "Date: {{ date | date: \"full\" }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "Date: {{ date | date: \"full\" }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{{ date | date: \"huge\" }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "{{ date | date: \"huge\" }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{{ amount | number: 2 }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "{{ amount | number: 2 }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{{ amount | number: 1, 3 }}",
+    "reason": "MiniJinja passes filter arguments in parentheses: money(\"USD\"), date(\"short\"), number(1, 3).",
+    "rust": {
+      "markdown": "{{ amount | number: 1, 3 }}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use parentheses for MiniJinja filter arguments, for example money(\"USD\") instead of money: \"USD\".",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% for item in items %}\n- {{ item.name | upcase }}\n{% endfor %}",
+    "reason": "MiniJinja names the filter upper instead of upcase.",
+    "rust": {
+      "markdown": "{% for item in items %}\n- {{ item.name | upcase }}\n{% endfor %}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use upper instead of upcase in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% unless hide %}Shown{% endunless %}",
+    "reason": "MiniJinja has no unless tag; use if not.",
+    "rust": {
+      "markdown": "{% unless hide %}Shown{% endunless %}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use if not instead of unless in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% for item in items %}{{ forloop.index }}. {{ item }}{% if forloop.last %}!{% endif %} {% endfor %}",
+    "reason": "MiniJinja names the loop variable loop instead of forloop.",
+    "rust": {
+      "markdown": "⟨forloop.index⟩. a ⟨forloop.index⟩. b ",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use loop instead of forloop in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% for item in items %}oops",
+    "reason": "The message for an unclosed tag comes from MiniJinja.",
+    "rust": {
+      "markdown": "{% for item in items %}oops",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "unexpected end of input, expected end of block",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% for i in (1..10001) %}{% endfor %}",
+    "reason": "MiniJinja writes ranges as range(start, exclusive_end); the limit itself is covered in tests/templates.rs.",
+    "rust": {
+      "markdown": "{% for i in (1..10001) %}{% endfor %}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use range(start, exclusive_end) instead of (start..end) in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "input": "{% for i in (1..10000) %}{{ \"123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\" }}{% endfor %}",
+    "reason": "MiniJinja writes ranges as range(start, exclusive_end); the limit itself is covered in tests/templates.rs.",
+    "rust": {
+      "markdown": "{% for i in (1..10000) %}{{ \"123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\" }}{% endfor %}",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "liquid-error",
+          "message": "Use range(start, exclusive_end) instead of (start..end) in MiniJinja.",
+          "source": "placeholder",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    }
+  }
+]

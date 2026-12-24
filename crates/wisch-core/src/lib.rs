@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;
+pub mod placeholders;
 pub mod render;
 pub mod settings;
 
@@ -21,7 +22,6 @@ fn string(v: &Value) -> String {
         Value::Null => String::new(),
         Value::Array(a) => a.iter().map(string).collect(),
         Value::Object(_) => "[object Object]".into(),
-        Value::Number(n) if n.is_f64() => n.as_f64().unwrap_or_default().to_string(),
         _ => v.to_string(),
     }
 }
