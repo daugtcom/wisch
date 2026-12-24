@@ -200,11 +200,11 @@ mod pages {
         let pixmap = typst_render::render(page, scale);
         // Pixels are premultiplied RGBA; put them on white.
         let rgb: Vec<u8> = pixmap
-            .data()
-            .chunks_exact(4)
+            .pixels()
+            .iter()
             .flat_map(|px| {
-                let paper = 255 - px[3];
-                [0, 1, 2].map(|i| px[i].saturating_add(paper))
+                let paper = 255 - px.alpha();
+                [px.red(), px.green(), px.blue()].map(|channel| channel.saturating_add(paper))
             })
             .collect();
         let mut out = Vec::new();
