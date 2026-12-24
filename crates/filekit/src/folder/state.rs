@@ -31,7 +31,7 @@ impl Folder {
         if state_path.starts_with(location.canonicalize()?) {
             return Err(Error::InvalidPath(state.as_ref().display().to_string()));
         }
-        let base = Dir::open_ambient_dir(state_path, cap_std::ambient_authority())?;
+        let base = Dir::open_ambient_dir(&state_path, cap_std::ambient_authority())?;
         let key = identity(&root)?;
         super::ensure_directory(&base, &key)?;
         let state = base.open_dir_nofollow(&key)?;
@@ -39,13 +39,23 @@ impl Folder {
             root: Arc::new(root),
             location,
             state: Arc::new(state),
+            state_location: state_path.join(key),
         })
     }
 
     pub(super) fn check_root(&self) -> Result<()> {
-        let current = open_root(&self.location).map_err(|_| Error::PermissionLost)?;
+        let current = open_root(&self.location)?;
         if identity(&current)? != identity(&self.root)? {
             return Err(Error::PermissionLost);
+        }
+        Ok(())
+    }
+
+    pub(super) fn check_writer(&self) -> Result<()> {
+        self.check_root()?;
+        let current = Dir::open_ambient_dir(&self.state_location, cap_std::ambient_authority())?;
+        if identity(&current)? != identity(&self.state)? {
+            return Err(io::Error::other("writer state directory was replaced").into());
         }
         Ok(())
     }
@@ -84,7 +94,7 @@ impl Folder {
                 Err(TryLockError::WouldBlock) => sleep(Duration::from_millis(10)),
             }
         }
-        self.check_root()?;
+        self.check_writer()?;
         self.recover()?;
         Ok(handle)
     }

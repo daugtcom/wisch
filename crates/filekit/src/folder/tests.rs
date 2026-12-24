@@ -28,6 +28,70 @@ fn reject_state_inside_tree() {
     assert!(Folder::open(root.path(), root.path()).is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn replacing_the_locked_state_directory_aborts_the_old_writer() {
+    let root = tempdir().unwrap();
+    let (s, state) = open(root.path());
+    let file = root.path().join("x");
+    fs::write(&file, b"old").unwrap();
+    let result = s.replace("x", b"new", Expected::Any, || {
+        let keyed = fs::read_dir(state.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        fs::rename(&keyed, state.path().join("detached")).unwrap();
+        fs::create_dir(keyed).unwrap();
+    });
+    assert!(result.is_err());
+    assert_eq!(fs::read(file).unwrap(), b"old");
+}
+
+#[cfg(unix)]
+#[test]
+fn inaccessible_subtree_does_not_emit_deletions() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempdir().unwrap();
+    let (s, _state) = open(root.path());
+    block_on(s.write("child/x", b"abc", Expected::Any)).unwrap();
+    let mut watch = block_on(s.watch()).unwrap();
+    let path = root.path().join("child");
+    let mode = fs::metadata(&path).unwrap().permissions();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0)).unwrap();
+    let denied = fs::read_dir(&path).is_err();
+    let listing = block_on(s.list());
+    let events = block_on(watch.poll());
+    fs::set_permissions(&path, mode).unwrap();
+    if denied {
+        assert!(listing.unwrap().iter().any(|entry| matches!(entry,Entry::Skipped{path,reason:ErrorKind::PermissionDenied} if path==Path::new("child"))));
+    }
+    assert!(events.unwrap().is_empty());
+    assert!(block_on(watch.poll()).unwrap().is_empty());
+}
+
+#[test]
+fn identical_rewrite_waits_for_the_next_tick() {
+    let root = tempdir().unwrap();
+    let (s, _state) = open(root.path());
+    let first = block_on(s.write("x", b"same", Expected::Any)).unwrap();
+    // Hold the floor a fraction of a tick ahead of the writer.
+    let floor = s.floor().unwrap();
+    floor
+        .set_modified(SystemTime::now() + Duration::from_millis(50))
+        .unwrap();
+    let tick = floor.metadata().unwrap().modified().unwrap();
+    drop(floor);
+    let second = block_on(s.write("x", b"same", Expected::Tag(&first))).unwrap();
+    let modified = fs::metadata(root.path().join("x"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_ne!(first, second);
+    assert!(modified > tick && modified <= SystemTime::now());
+}
+
 #[test]
 fn future_floor_does_not_date_writes_in_the_future() {
     let root = tempdir().unwrap();

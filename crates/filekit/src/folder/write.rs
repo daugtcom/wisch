@@ -35,7 +35,7 @@ impl Folder {
         stage(file, bytes, old.as_ref(), &dir, name, &self.floor()?)?;
         let new_tag = temp.tag()?;
         staged();
-        self.check_root()?;
+        self.check_writer()?;
         if temp.tag()? != new_tag {
             return Err(io::Error::other("temporary file changed while staging").into());
         }
@@ -163,7 +163,7 @@ fn copy_metadata(dir: &Dir, name: &str, meta: &Metadata, file: &Handle) -> Resul
     use cap_std::fs::MetadataExt;
     use std::os::unix::fs::PermissionsExt;
     use xattr::FileExt;
-    let source = super::open_file(dir, name)?;
+    let source = super::open_file(dir, name)?.into_std();
     file.set_permissions(std::fs::Permissions::from_mode(meta.mode() & 0o777))?;
     let names = match source.list_xattr() {
         Err(e) if e.kind() == ErrorKind::Unsupported => return Ok(()),

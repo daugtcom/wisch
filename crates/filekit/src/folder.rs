@@ -18,6 +18,7 @@ pub struct Folder {
     root: Arc<Dir>,
     location: PathBuf,
     state: Arc<Dir>,
+    state_location: PathBuf,
 }
 
 fn tag(meta: &Metadata) -> Tag {
@@ -52,10 +53,10 @@ fn ensure_directory(dir: &Dir, name: &str) -> io::Result<()> {
     }
 }
 
-fn open_file(dir: &Dir, name: &str) -> io::Result<Handle> {
+fn open_file(dir: &Dir, name: &str) -> io::Result<cap_std::fs::File> {
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
-    Ok(dir.open_with(name, &options)?.into_std())
+    dir.open_with(name, &options)
 }
 
 fn writable(meta: &Metadata) -> Result<()> {
@@ -98,12 +99,13 @@ impl Folder {
 
     fn read_once(&self, path: &str, input: &str) -> Result<File> {
         let (dir, name) = self.parent(path, input, false)?;
-        let Some(meta) = file_meta(&dir, name, input)? else {
+        if file_meta(&dir, name, input)?.is_none() {
             return Err(Error::NotFound(input.into()));
-        };
-        let before = tag(&meta);
+        }
+        let mut file = open_file(&dir, name)?;
+        let before = tag(&file.metadata()?);
         let mut bytes = Vec::new();
-        open_file(&dir, name)?.read_to_end(&mut bytes)?;
+        file.read_to_end(&mut bytes)?;
         let actual = file_meta(&dir, name, input)?.as_ref().map(tag);
         if actual.as_ref() != Some(&before) {
             return Err(Error::Conflict {
