@@ -560,7 +560,7 @@
   "name": "list marker before a directive",
   "kind": "markdown",
   "source": "- ::pagebreak",
-  "differs": "A block directive after a list marker stays text in Rust (README difference 4)."
+  "differs": "A block directive after a list marker stays text in Rust (README difference 5)."
  },
  {
   "name": "deep nesting",
