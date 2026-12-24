@@ -48,7 +48,7 @@ pub fn region(source: &str) -> Result<Option<Region>, Error> {
 }
 
 pub fn mapping(yaml: &str) -> Result<Value, Error> {
-    let data: Value = serde_yaml_bw::from_str(yaml).map_err(|e| {
+    let mut data: Value = serde_yaml_bw::from_str(yaml).map_err(|e| {
         let loc = e.location();
         Error::Syntax {
             message: e.to_string(),
@@ -58,9 +58,83 @@ pub fn mapping(yaml: &str) -> Result<Value, Error> {
     })?;
     match data {
         Value::Null => Ok(json!({})),
-        Value::Object(_) => Ok(data),
+        Value::Object(_) => {
+            if has_decimal(&data)
+                && let Ok(doc) = yaml.parse::<Document>()
+                && let Some(map) = doc.as_mapping()
+            {
+                exact_numbers(&mut data, YamlNode::Mapping(map));
+            }
+            Ok(data)
+        }
         _ => Err(Error::NotMapping),
     }
+}
+
+fn has_decimal(v: &Value) -> bool {
+    match v {
+        Value::Number(n) => !n.is_i64() && !n.is_u64(),
+        Value::Array(a) => a.iter().any(has_decimal),
+        Value::Object(m) => m.values().any(has_decimal),
+        _ => false,
+    }
+}
+
+// The YAML decoder determines types, but its floating point approximation
+// should not supply the digits of a decimal such as 19.99. Read the digits
+// from the source instead. Where the source node cannot be found (aliases,
+// unusual keys), the decoded value stays.
+fn exact_numbers(v: &mut Value, node: YamlNode) {
+    match v {
+        Value::Number(_) => {
+            if let Some(n) = node.as_scalar().and_then(|s| decimal(&s.value())) {
+                *v = Value::Number(n);
+            }
+        }
+        Value::Object(m) => {
+            let Some(map) = node.as_mapping() else { return };
+            for (k, x) in m.iter_mut() {
+                if has_decimal(x)
+                    && let Some(child) = map.get(k.as_str())
+                {
+                    exact_numbers(x, child)
+                }
+            }
+        }
+        Value::Array(a) => {
+            let Some(seq) = node.as_sequence() else {
+                return;
+            };
+            for (i, x) in a.iter_mut().enumerate() {
+                if has_decimal(x)
+                    && let Some(child) = seq.get(i)
+                {
+                    exact_numbers(x, child)
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `1.5`, `.5`, `-.5`, `5.` and `+1.5` as an exact JSON number.
+fn decimal(raw: &str) -> Option<serde_json::Number> {
+    let raw = raw.trim().trim_start_matches('+');
+    let normalized = if let Some(tail) = raw.strip_prefix('.') {
+        format!("0.{tail}")
+    } else if let Some(tail) = raw.strip_prefix("-.") {
+        format!("-0.{tail}")
+    } else if raw.ends_with('.') {
+        format!("{raw}0")
+    } else {
+        raw.to_owned()
+    };
+    let n: serde_json::Number = normalized.parse().ok()?;
+    // Only plain decimals; leave forms such as 1e3 or .inf to the decoder.
+    let plain = normalized
+        .bytes()
+        .all(|b| b.is_ascii_digit() || b == b'.' || b == b'-');
+    plain.then_some(n)
 }
 
 pub fn read(source: &str) -> Result<Value, Error> {

@@ -39,3 +39,16 @@ fn edits() -> Result<(), serde_json::Error> {
     assert_eq!(failures, 0);
     Ok(())
 }
+
+#[test]
+fn exact_decimals() -> Result<(), frontmatter::Error> {
+    let yaml = "price: 19.99\nitems:\n  - { name: A, price: 0.10 }\n  - .5\nbase: &b 1.25\ncopy: *b\nbig: 1e3\n";
+    let data = frontmatter::mapping(yaml)?;
+    assert_eq!(data["price"].to_string(), "19.99");
+    assert_eq!(data["items"][0]["price"].to_string(), "0.10");
+    assert_eq!(data["items"][1].to_string(), "0.5");
+    assert_eq!(data["base"].to_string(), "1.25");
+    assert_eq!(data["copy"].as_f64(), Some(1.25));
+    assert_eq!(data["big"].as_f64(), Some(1000.0));
+    Ok(())
+}

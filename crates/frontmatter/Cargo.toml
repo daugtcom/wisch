@@ -8,7 +8,7 @@ publish = false
 workspace = true
 
 [dependencies]
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 serde_yaml_bw = "2"
 yaml-edit = "0.3.6"
 thiserror = "2"
