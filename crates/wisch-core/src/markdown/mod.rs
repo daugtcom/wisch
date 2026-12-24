@@ -31,6 +31,14 @@ fn empty_root() -> markdown::mdast::Node {
 }
 
 fn parse(body: &str) -> Parsed {
+    // CommonMark replaces U+0000 with U+FFFD.
+    let replaced;
+    let body = if body.contains('\0') {
+        replaced = body.replace('\0', "\u{FFFD}");
+        replaced.as_str()
+    } else {
+        body
+    };
     if let Some(line) = nesting::too_deep(body) {
         return Parsed {
             prepared: directives::Prepared::unchanged(body),

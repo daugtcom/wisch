@@ -166,3 +166,10 @@ fn private_use_text_is_not_a_directive() {
     );
     assert!(codes(&signatures).is_empty());
 }
+
+#[test]
+fn null_characters_are_replaced() {
+    // CommonMark replaces U+0000 with U+FFFD, like the TypeScript core.
+    assert_eq!(typst("a\u{0}b"), "a\u{FFFD}b");
+    assert_eq!(to_html("a\u{0}b"), "<p>a\u{FFFD}b</p>");
+}
