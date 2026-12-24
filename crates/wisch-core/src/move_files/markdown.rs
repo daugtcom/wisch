@@ -229,7 +229,7 @@ pub struct Replacement {
 
 /// Apply non-overlapping replacements; overlapping ones are skipped.
 pub fn apply_replacements(text: &str, mut replacements: Vec<Replacement>) -> String {
-    replacements.sort_by(|a, b| b.start.cmp(&a.start));
+    replacements.sort_by_key(|r| std::cmp::Reverse(r.start));
     let mut out = text.to_owned();
     let mut last_start = usize::MAX;
     for replacement in replacements {

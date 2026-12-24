@@ -50,9 +50,10 @@ pub struct AgentError {
     pub current_version_tag: Option<Option<Tag>>,
     /// On `ambiguous`: how many times the text occurs.
     pub count: Option<usize>,
-    /// On `blocked`: the problems that prevent export.
-    pub blocking: Option<Value>,
-    pub diagnostics: Option<Value>,
+    /// On `blocked`: the problems that prevent export. Boxed to keep the
+    /// error small for the common cases.
+    pub blocking: Option<Box<Value>>,
+    pub diagnostics: Option<Box<Value>>,
 }
 
 impl AgentError {
@@ -103,10 +104,10 @@ impl AgentError {
             object.insert("count".into(), json!(count));
         }
         if let Some(blocking) = &self.blocking {
-            object.insert("blocking".into(), blocking.clone());
+            object.insert("blocking".into(), Value::clone(blocking));
         }
         if let Some(diagnostics) = &self.diagnostics {
-            object.insert("diagnostics".into(), diagnostics.clone());
+            object.insert("diagnostics".into(), Value::clone(diagnostics));
         }
         Value::Object(object)
     }

@@ -357,8 +357,8 @@ impl<S: Storage> AgentCommands<'_, S> {
                 Code::Blocked,
                 "Document has blocking diagnostics and cannot be exported.",
             );
-            error.blocking = Some(blocking(&analysis.diagnostics));
-            error.diagnostics = Some(analysis.diagnostics.clone());
+            error.blocking = Some(Box::new(blocking(&analysis.diagnostics)));
+            error.diagnostics = Some(Box::new(analysis.diagnostics.clone()));
             return Err(error);
         }
         let output = self.render(&analyzed)?;

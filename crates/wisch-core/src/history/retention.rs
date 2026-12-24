@@ -42,7 +42,8 @@ pub fn select_entries_to_keep(entries: &[Entry], now: Timestamp) -> Vec<Entry> {
     entries
         .iter()
         .zip(kept)
-        .filter_map(|(entry, keep)| keep.then(|| entry.clone()))
+        .filter(|(_, keep)| *keep)
+        .map(|(entry, _)| entry.clone())
         .collect()
 }
 

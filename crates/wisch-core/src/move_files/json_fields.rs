@@ -18,7 +18,7 @@ pub fn replace_string_field(text: &str, field: &str, old: &str, new: &str) -> Op
     if spans.is_empty() {
         return None;
     }
-    spans.sort_by(|a, b| b.start.cmp(&a.start));
+    spans.sort_by_key(|span| std::cmp::Reverse(span.start));
     let replacement = serde_json::to_string(new).ok()?;
     let mut out = text.to_owned();
     for span in spans {

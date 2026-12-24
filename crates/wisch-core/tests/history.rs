@@ -543,7 +543,7 @@ mod retention {
             recent.id.clone(),
         ];
         assert_eq!(ids(&result.kept), kept_ids);
-        assert_eq!(ids(&result.removed), [removed.id.clone()]);
+        assert_eq!(ids(&result.removed), std::slice::from_ref(&removed.id));
         assert_eq!(
             ids(&listed(&storage, DOC)),
             [

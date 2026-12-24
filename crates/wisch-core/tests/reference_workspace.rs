@@ -162,7 +162,7 @@ fn apply_replacements(source: &str, replacements: &Value) -> String {
         .collect();
     // The same rule as the TypeScript function: from the end, skipping
     // replacements that overlap one already applied.
-    list.sort_by(|a, b| b.0.cmp(&a.0));
+    list.sort_by_key(|r| std::cmp::Reverse(r.0));
     let mut out = source.to_owned();
     let mut last_start = usize::MAX;
     for (start, end, replacement) in list {
