@@ -25,6 +25,10 @@ jobs:
       - run: cargo +stable test --locked --workspace --all-features
       - name: Sample PDF text matches the TypeScript core
         run: node scripts/compare-pdfs.mjs
+      - name: History and ZIPs read across both cores
+        run: |
+          npx vitest run --config scripts/interop.config.mjs
+          git diff --exit-code fixtures/core/interop
       - name: Browser engine size
         run: |
           version=$(cargo +stable pkgid wasm-bindgen | sed 's/.*@//')

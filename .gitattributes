@@ -1,0 +1,2 @@
+# Interop fixtures compare exact bytes, including CRLF line breaks.
+fixtures/core/interop/** -text

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "2026-10-01T09-00-00.000Z-created",
+    "createdAt": "2026-10-01T09:00:00.000Z",
+    "kind": "created",
+    "file": "2026-10-01T09-00-00.000Z-created.md"
+  },
+  {
+    "id": "2026-10-02T09-00-00.000Z-named",
+    "createdAt": "2026-10-02T09:00:00.000Z",
+    "kind": "named",
+    "name": "Before moving",
+    "file": "2026-10-02T09-00-00.000Z-named.md"
+  }
+]

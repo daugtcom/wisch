@@ -1,0 +1,242 @@
+{
+  "documents": {
+    "bids/2026-12-stadt-wien/response.md": {
+      "entries": [
+        {
+          "id": "2026-12-04T12-30-00.000Z-sent",
+          "createdAt": "2026-12-04T12:30:00.000Z",
+          "kind": "sent",
+          "file": "2026-12-04T12-30-00.000Z-sent.md",
+          "note": "Sent to Stadt Wien"
+        },
+        {
+          "id": "2026-12-03T08-00-00.000Z-named-2",
+          "createdAt": "2026-12-03T08:00:00.000Z",
+          "kind": "named",
+          "file": "2026-12-03T08-00-00.000Z-named-2.md",
+          "name": "Same second"
+        },
+        {
+          "id": "2026-12-03T08-00-00.000Z-named",
+          "createdAt": "2026-12-03T08:00:00.000Z",
+          "kind": "named",
+          "file": "2026-12-03T08-00-00.000Z-named.md",
+          "name": "Entwurf für Prüfung"
+        },
+        {
+          "id": "2026-12-02T10-00-00.000Z-agent-edit",
+          "createdAt": "2026-12-02T10:00:00.000Z",
+          "kind": "agent-edit",
+          "file": "2026-12-02T10-00-00.000Z-agent-edit.md"
+        },
+        {
+          "id": "2026-12-01T09-00-00.000Z-created",
+          "createdAt": "2026-12-01T09:00:00.000Z",
+          "kind": "created",
+          "file": "2026-12-01T09-00-00.000Z-created.md"
+        }
+      ],
+      "sources": {
+        "2026-12-04T12-30-00.000Z-sent": "---\r\ntitle: Angebot\r\nterm_months: 24\r\n---\r\n# Angebot\r\n\r\nSehr geehrte Damen und Herren, wir bieten an:\r\nGrüße 😀\r\n",
+        "2026-12-03T08-00-00.000Z-named-2": "---\ntitle: Angebot\nterm_months: 24\n---\n# Angebot\n\nSehr geehrte Damen und Herren, wir bieten an:\n",
+        "2026-12-03T08-00-00.000Z-named": "---\ntitle: Angebot\nterm_months: 24\n---\n# Angebot\n\nSehr geehrte Damen und Herren, wir bieten an:\n",
+        "2026-12-02T10-00-00.000Z-agent-edit": "---\ntitle: Angebot\nterm_months: 24\n---\n# Angebot\n\nSehr geehrte Damen und Herren, wir bieten an:\n",
+        "2026-12-01T09-00-00.000Z-created": "---\ntitle: Angebot\nterm_months: 12\n---\n# Angebot\n\nSehr geehrte Damen und Herren,\n"
+      },
+      "compare": {
+        "from": "2026-12-01T09-00-00.000Z-created",
+        "to": "2026-12-04T12-30-00.000Z-sent",
+        "result": {
+          "fields": [
+            {
+              "path": "term_months",
+              "kind": "changed",
+              "before": 12,
+              "after": 24
+            }
+          ],
+          "text": [
+            {
+              "kind": "equal",
+              "value": "# Angebot"
+            },
+            {
+              "kind": "removed",
+              "value": "\n\n"
+            },
+            {
+              "kind": "added",
+              "value": "\r\n\r\n"
+            },
+            {
+              "kind": "equal",
+              "value": "Sehr geehrte Damen und Herren,"
+            },
+            {
+              "kind": "removed",
+              "value": "\n"
+            },
+            {
+              "kind": "added",
+              "value": " wir bieten an:\r\nGrüße 😀\r\n"
+            }
+          ]
+        }
+      }
+    },
+    "Angebot Müller.md": {
+      "entries": [
+        {
+          "id": "2026-11-02T09-00-00.000Z-agent-edit",
+          "createdAt": "2026-11-02T09:00:00.000Z",
+          "kind": "agent-edit",
+          "file": "2026-11-02T09-00-00.000Z-agent-edit.md"
+        },
+        {
+          "id": "2026-11-01T09-00-00.000Z-created",
+          "createdAt": "2026-11-01T09:00:00.000Z",
+          "kind": "created",
+          "file": "2026-11-01T09-00-00.000Z-created.md"
+        }
+      ],
+      "sources": {
+        "2026-11-02T09-00-00.000Z-agent-edit": "Hallo Herr Müller\n",
+        "2026-11-01T09-00-00.000Z-created": "Hallo\n"
+      },
+      "compare": {
+        "from": "2026-11-01T09-00-00.000Z-created",
+        "to": "2026-11-02T09-00-00.000Z-agent-edit",
+        "result": {
+          "fields": [],
+          "text": [
+            {
+              "kind": "equal",
+              "value": "Hallo"
+            },
+            {
+              "kind": "added",
+              "value": " Herr Müller"
+            },
+            {
+              "kind": "equal",
+              "value": "\n"
+            }
+          ]
+        }
+      }
+    },
+    "archive/renamed.md": {
+      "entries": [
+        {
+          "id": "2026-10-02T09-00-00.000Z-named",
+          "createdAt": "2026-10-02T09:00:00.000Z",
+          "kind": "named",
+          "file": "2026-10-02T09-00-00.000Z-named.md",
+          "name": "Before moving"
+        },
+        {
+          "id": "2026-10-01T09-00-00.000Z-created",
+          "createdAt": "2026-10-01T09:00:00.000Z",
+          "kind": "created",
+          "file": "2026-10-01T09-00-00.000Z-created.md"
+        }
+      ],
+      "sources": {
+        "2026-10-02T09-00-00.000Z-named": "# Moved\n",
+        "2026-10-01T09-00-00.000Z-created": "# Before the move\n"
+      },
+      "compare": {
+        "from": "2026-10-01T09-00-00.000Z-created",
+        "to": "2026-10-02T09-00-00.000Z-named",
+        "result": {
+          "fields": [],
+          "text": [
+            {
+              "kind": "equal",
+              "value": "# "
+            },
+            {
+              "kind": "removed",
+              "value": "Before the move"
+            },
+            {
+              "kind": "added",
+              "value": "Moved"
+            },
+            {
+              "kind": "equal",
+              "value": "\n"
+            }
+          ]
+        }
+      }
+    },
+    "pruned.md": {
+      "entries": [
+        {
+          "id": "2024-01-10T10-00-00.000Z-idle",
+          "createdAt": "2024-01-10T10:00:00.000Z",
+          "kind": "idle",
+          "file": "2024-01-10T10-00-00.000Z-idle.md"
+        },
+        {
+          "id": "2024-01-02T10-00-00.000Z-idle",
+          "createdAt": "2024-01-02T10:00:00.000Z",
+          "kind": "idle",
+          "file": "2024-01-02T10-00-00.000Z-idle.md"
+        }
+      ],
+      "sources": {
+        "2024-01-10T10-00-00.000Z-idle": "week 3\n",
+        "2024-01-02T10-00-00.000Z-idle": "week 2\n"
+      },
+      "compare": {
+        "from": "2024-01-02T10-00-00.000Z-idle",
+        "to": "2024-01-10T10-00-00.000Z-idle",
+        "result": {
+          "fields": [],
+          "text": [
+            {
+              "kind": "equal",
+              "value": "week "
+            },
+            {
+              "kind": "removed",
+              "value": "2"
+            },
+            {
+              "kind": "added",
+              "value": "3"
+            },
+            {
+              "kind": "equal",
+              "value": "\n"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "files": {
+    ".wisch/history/angebot-mu-ller-06104c42/2026-11-01T09-00-00.000Z-created.md": "SGFsbG8K",
+    ".wisch/history/angebot-mu-ller-06104c42/2026-11-02T09-00-00.000Z-agent-edit.md": "SGFsbG8gSGVyciBNw7xsbGVyCg==",
+    ".wisch/history/angebot-mu-ller-06104c42/entries.json": "WwogIHsKICAgICJpZCI6ICIyMDI2LTExLTAxVDA5LTAwLTAwLjAwMFotY3JlYXRlZCIsCiAgICAiY3JlYXRlZEF0IjogIjIwMjYtMTEtMDFUMDk6MDA6MDAuMDAwWiIsCiAgICAia2luZCI6ICJjcmVhdGVkIiwKICAgICJmaWxlIjogIjIwMjYtMTEtMDFUMDktMDAtMDAuMDAwWi1jcmVhdGVkLm1kIgogIH0sCiAgewogICAgImlkIjogIjIwMjYtMTEtMDJUMDktMDAtMDAuMDAwWi1hZ2VudC1lZGl0IiwKICAgICJjcmVhdGVkQXQiOiAiMjAyNi0xMS0wMlQwOTowMDowMC4wMDBaIiwKICAgICJraW5kIjogImFnZW50LWVkaXQiLAogICAgImZpbGUiOiAiMjAyNi0xMS0wMlQwOS0wMC0wMC4wMDBaLWFnZW50LWVkaXQubWQiCiAgfQpdCg==",
+    ".wisch/history/index.json": "ewogICJBbmdlYm90IE3DvGxsZXIubWQiOiAiYW5nZWJvdC1tdS1sbGVyLTA2MTA0YzQyIiwKICAiYXJjaGl2ZS9yZW5hbWVkLm1kIjogIm5hbWUtNTFiYjhhMTMiLAogICJiaWRzLzIwMjYtMTItc3RhZHQtd2llbi9yZXNwb25zZS5tZCI6ICJyZXNwb25zZS1lZWJmNDFmOCIsCiAgInBydW5lZC5tZCI6ICJwcnVuZWQtYmFiZDIyMTQiCn0K",
+    ".wisch/history/name-51bb8a13/2026-10-01T09-00-00.000Z-created.md": "IyBCZWZvcmUgdGhlIG1vdmUK",
+    ".wisch/history/name-51bb8a13/2026-10-02T09-00-00.000Z-named.md": "IyBNb3ZlZAo=",
+    ".wisch/history/name-51bb8a13/entries.json": "WwogIHsKICAgICJpZCI6ICIyMDI2LTEwLTAxVDA5LTAwLTAwLjAwMFotY3JlYXRlZCIsCiAgICAiY3JlYXRlZEF0IjogIjIwMjYtMTAtMDFUMDk6MDA6MDAuMDAwWiIsCiAgICAia2luZCI6ICJjcmVhdGVkIiwKICAgICJmaWxlIjogIjIwMjYtMTAtMDFUMDktMDAtMDAuMDAwWi1jcmVhdGVkLm1kIgogIH0sCiAgewogICAgImlkIjogIjIwMjYtMTAtMDJUMDktMDAtMDAuMDAwWi1uYW1lZCIsCiAgICAiY3JlYXRlZEF0IjogIjIwMjYtMTAtMDJUMDk6MDA6MDAuMDAwWiIsCiAgICAia2luZCI6ICJuYW1lZCIsCiAgICAibmFtZSI6ICJCZWZvcmUgbW92aW5nIiwKICAgICJmaWxlIjogIjIwMjYtMTAtMDJUMDktMDAtMDAuMDAwWi1uYW1lZC5tZCIKICB9Cl0K",
+    ".wisch/history/pruned-babd2214/2024-01-02T10-00-00.000Z-idle.md": "d2VlayAyCg==",
+    ".wisch/history/pruned-babd2214/2024-01-10T10-00-00.000Z-idle.md": "d2VlayAzCg==",
+    ".wisch/history/pruned-babd2214/entries.json": "WwogIHsKICAgICJpZCI6ICIyMDI0LTAxLTAyVDEwLTAwLTAwLjAwMFotaWRsZSIsCiAgICAiY3JlYXRlZEF0IjogIjIwMjQtMDEtMDJUMTA6MDA6MDAuMDAwWiIsCiAgICAia2luZCI6ICJpZGxlIiwKICAgICJmaWxlIjogIjIwMjQtMDEtMDJUMTAtMDAtMDAuMDAwWi1pZGxlLm1kIgogIH0sCiAgewogICAgImlkIjogIjIwMjQtMDEtMTBUMTAtMDAtMDAuMDAwWi1pZGxlIiwKICAgICJjcmVhdGVkQXQiOiAiMjAyNC0wMS0xMFQxMDowMDowMC4wMDBaIiwKICAgICJraW5kIjogImlkbGUiLAogICAgImZpbGUiOiAiMjAyNC0wMS0xMFQxMC0wMC0wMC4wMDBaLWlkbGUubWQiCiAgfQpdCg==",
+    ".wisch/history/response-eebf41f8/2026-12-01T09-00-00.000Z-created.md": "LS0tCnRpdGxlOiBBbmdlYm90CnRlcm1fbW9udGhzOiAxMgotLS0KIyBBbmdlYm90CgpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwK",
+    ".wisch/history/response-eebf41f8/2026-12-02T10-00-00.000Z-agent-edit.md": "LS0tCnRpdGxlOiBBbmdlYm90CnRlcm1fbW9udGhzOiAyNAotLS0KIyBBbmdlYm90CgpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwgd2lyIGJpZXRlbiBhbjoK",
+    ".wisch/history/response-eebf41f8/2026-12-03T08-00-00.000Z-named-2.md": "LS0tCnRpdGxlOiBBbmdlYm90CnRlcm1fbW9udGhzOiAyNAotLS0KIyBBbmdlYm90CgpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwgd2lyIGJpZXRlbiBhbjoK",
+    ".wisch/history/response-eebf41f8/2026-12-03T08-00-00.000Z-named.md": "LS0tCnRpdGxlOiBBbmdlYm90CnRlcm1fbW9udGhzOiAyNAotLS0KIyBBbmdlYm90CgpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwgd2lyIGJpZXRlbiBhbjoK",
+    ".wisch/history/response-eebf41f8/2026-12-04T12-30-00.000Z-sent.md": "77u/LS0tDQp0aXRsZTogQW5nZWJvdA0KdGVybV9tb250aHM6IDI0DQotLS0NCiMgQW5nZWJvdA0KDQpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwgd2lyIGJpZXRlbiBhbjoNCkdyw7zDn2Ug8J+YgA0K",
+    ".wisch/history/response-eebf41f8/entries.json": "WwogIHsKICAgICJpZCI6ICIyMDI2LTEyLTAxVDA5LTAwLTAwLjAwMFotY3JlYXRlZCIsCiAgICAiY3JlYXRlZEF0IjogIjIwMjYtMTItMDFUMDk6MDA6MDAuMDAwWiIsCiAgICAia2luZCI6ICJjcmVhdGVkIiwKICAgICJmaWxlIjogIjIwMjYtMTItMDFUMDktMDAtMDAuMDAwWi1jcmVhdGVkLm1kIgogIH0sCiAgewogICAgImlkIjogIjIwMjYtMTItMDJUMTAtMDAtMDAuMDAwWi1hZ2VudC1lZGl0IiwKICAgICJjcmVhdGVkQXQiOiAiMjAyNi0xMi0wMlQxMDowMDowMC4wMDBaIiwKICAgICJraW5kIjogImFnZW50LWVkaXQiLAogICAgImZpbGUiOiAiMjAyNi0xMi0wMlQxMC0wMC0wMC4wMDBaLWFnZW50LWVkaXQubWQiCiAgfSwKICB7CiAgICAiaWQiOiAiMjAyNi0xMi0wM1QwOC0wMC0wMC4wMDBaLW5hbWVkIiwKICAgICJjcmVhdGVkQXQiOiAiMjAyNi0xMi0wM1QwODowMDowMC4wMDBaIiwKICAgICJraW5kIjogIm5hbWVkIiwKICAgICJmaWxlIjogIjIwMjYtMTItMDNUMDgtMDAtMDAuMDAwWi1uYW1lZC5tZCIsCiAgICAibmFtZSI6ICJFbnR3dXJmIGbDvHIgUHLDvGZ1bmciCiAgfSwKICB7CiAgICAiaWQiOiAiMjAyNi0xMi0wM1QwOC0wMC0wMC4wMDBaLW5hbWVkLTIiLAogICAgImNyZWF0ZWRBdCI6ICIyMDI2LTEyLTAzVDA4OjAwOjAwLjAwMFoiLAogICAgImtpbmQiOiAibmFtZWQiLAogICAgImZpbGUiOiAiMjAyNi0xMi0wM1QwOC0wMC0wMC4wMDBaLW5hbWVkLTIubWQiLAogICAgIm5hbWUiOiAiU2FtZSBzZWNvbmQiCiAgfSwKICB7CiAgICAiaWQiOiAiMjAyNi0xMi0wNFQxMi0zMC0wMC4wMDBaLXNlbnQiLAogICAgImNyZWF0ZWRBdCI6ICIyMDI2LTEyLTA0VDEyOjMwOjAwLjAwMFoiLAogICAgImtpbmQiOiAic2VudCIsCiAgICAibm90ZSI6ICJTZW50IHRvIFN0YWR0IFdpZW4iLAogICAgImZpbGUiOiAiMjAyNi0xMi0wNFQxMi0zMC0wMC4wMDBaLXNlbnQubWQiCiAgfQpdCg==",
+    "Angebot Müller.md": "SGFsbG8gSGVyciBNw7xsbGVyCg==",
+    "archive/renamed.md": "IyBNb3ZlZAo=",
+    "bids/2026-12-stadt-wien/response.md": "77u/LS0tDQp0aXRsZTogQW5nZWJvdA0KdGVybV9tb250aHM6IDI0DQotLS0NCiMgQW5nZWJvdA0KDQpTZWhyIGdlZWhydGUgRGFtZW4gdW5kIEhlcnJlbiwgd2lyIGJpZXRlbiBhbjoNCkdyw7zDn2Ug8J+YgA0K",
+    "pruned.md": "d2VlayAzCg=="
+  }
+}

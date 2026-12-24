@@ -1,0 +1,35 @@
+[
+  {
+    "id": "2026-12-01T09-00-00.000Z-created",
+    "createdAt": "2026-12-01T09:00:00.000Z",
+    "kind": "created",
+    "file": "2026-12-01T09-00-00.000Z-created.md"
+  },
+  {
+    "id": "2026-12-02T10-00-00.000Z-agent-edit",
+    "createdAt": "2026-12-02T10:00:00.000Z",
+    "kind": "agent-edit",
+    "file": "2026-12-02T10-00-00.000Z-agent-edit.md"
+  },
+  {
+    "id": "2026-12-03T08-00-00.000Z-named",
+    "createdAt": "2026-12-03T08:00:00.000Z",
+    "kind": "named",
+    "file": "2026-12-03T08-00-00.000Z-named.md",
+    "name": "Entwurf für Prüfung"
+  },
+  {
+    "id": "2026-12-03T08-00-00.000Z-named-2",
+    "createdAt": "2026-12-03T08:00:00.000Z",
+    "kind": "named",
+    "file": "2026-12-03T08-00-00.000Z-named-2.md",
+    "name": "Same second"
+  },
+  {
+    "id": "2026-12-04T12-30-00.000Z-sent",
+    "createdAt": "2026-12-04T12:30:00.000Z",
+    "kind": "sent",
+    "note": "Sent to Stadt Wien",
+    "file": "2026-12-04T12-30-00.000Z-sent.md"
+  }
+]
