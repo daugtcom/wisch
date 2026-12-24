@@ -21,7 +21,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/11)). Visua
 
 - **Files:** documents, templates, folders and other workspace files. System files (profiles, themes, layouts, `wisch.json` and `AGENTS.md`) are hidden by default; the workspace menu's "Show system files" checkbox reveals them as plain files. Documents and templates can be dragged into folders or onto empty sidebar space to move them back to the workspace root.
 - **Fields:** a form built from the layout's field declarations, plus any extra frontmatter fields. Profile, theme and layout pickers sit at the top. "Edit as YAML" switches to the raw frontmatter; both edit the same file.
-- **Code editor:** a code editor with syntax highlighting for Markdown, YAML, Liquid and directives. Placeholders, agent edits and problems are highlighted inline.
+- **Code editor:** a code editor with syntax highlighting for Markdown, YAML, MiniJinja and directives. Placeholders, agent edits and problems are highlighted inline.
 - **PDF preview:** re-renders after a pause in typing. Clicking text in the PDF jumps to its source line, and scrolling stays in sync. Zoom cycles between fit-to-width, fit-to-height and manual zoom, and can be shown fullscreen or in a Document Picture-in-Picture window where supported.
 - **Status bar:** problem count, save state, and "Agent connected".
 

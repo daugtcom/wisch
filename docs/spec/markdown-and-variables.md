@@ -9,9 +9,9 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/4)).
 - Raw Typst is not allowed in documents. Anything special belongs in a layout.
 - The layout decides whether headings are numbered: `agreement` numbers them, `plain` does not.
 
-## Placeholders: Liquid
+## Placeholders: MiniJinja
 
-Documents and templates use [Liquid](https://shopify.github.io/liquid/) for placeholders, loops, conditions and filters. Most documents only use `{{ field }}`.
+Documents and templates use [MiniJinja](https://docs.rs/minijinja), a Jinja2 dialect, for placeholders, loops, conditions and filters. Most documents only use `{{ field }}`. `0`, empty text, empty lists and missing values are false, so `{% if discount %}` leaves its text out for `discount: 0`. The differences from Liquid, used before, are listed in [wisch-core](../../crates/wisch-core/README.md#templates).
 
 - Available data: the document's frontmatter fields, `profile.*` from the selected profile and the computed `currentDate`.
 - `{{ date }}` and `{{ currentDate }}` use the explicit document date or, if missing, null or blank, today's local date (`YYYY-MM-DD`). Use `{{ currentDate | date }}` for localized output. An invalid explicit `date` still blocks export; `currentDate` falls back to today. Mark as sent fixes both values to the chosen date by writing `date` into frontmatter.

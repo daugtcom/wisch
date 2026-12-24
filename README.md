@@ -16,7 +16,14 @@ English is the primary interface language. Document language is independent of i
 
 ## Development
 
-Requires Node.js 24 or newer and npm.
+Requires Node.js 24 or newer, npm and Rust with the wasm target. `wasm-bindgen` must match the version in `Cargo.lock`:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version "$(cargo pkgid wasm-bindgen | sed 's/.*@//')"
+```
+
+`vite` and `vite build` compile the engine first; restart the dev server after changing Rust code.
 
 ```sh
 npm install
@@ -27,7 +34,7 @@ npm run dev
 | Script | Does |
 |---|---|
 | `dev` | Start the dev server |
-| `build` | Build the static app into `dist/client/` (Typst WASM split under 25 MiB) |
+| `build` | Build the engine and the static app into `dist/client/` (engine WASM split under 25 MiB) |
 | `preview` | Serve the production build locally |
 | `lint` | Oxlint, including the `src/core` boundary rule |
 | `typecheck` | Type-check without emitting |
@@ -41,10 +48,11 @@ CI runs lint, typecheck, unit tests, browser tests and e2e in all three browsers
 
 ## Architecture
 
-- `src/core/` — the framework-free document engine: frontmatter, settings, formulas, Liquid placeholders, Markdown → Typst, themes, layouts, diagnostics, history, sync/recovery, templates, move/rename, ZIP, agent commands and the render pipeline. Must not import React, browser UI or `src/render`.
-- `src/render/` — Typst in a Web Worker (typst.ts) and PDF.js preview; bundled fonts, works offline.
+- `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly.
+- `src/core/` — the framework-free TypeScript workspace logic: frontmatter editing, history, sync/recovery, templates, move/rename, ZIP and agent commands. Its older check and render pipeline is only a reference for the Rust tests. Must not import React, browser UI or `src/render`.
+- `src/render/` — the engine in a Web Worker and the PDF.js preview; bundled fonts, works offline.
 - `src/storage/` — storage providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
 - `src/app/` — the editor UI (React, TanStack Start SPA, CodeMirror 6, Base UI). Design system in [DESIGN.md](DESIGN.md).
-- `src/core/pipeline/` builds one Typst project (theme, layout, body, media, fonts) for a single render function shared by editor preview, export and agents.
+- `src/render/engine/` is the one path from a document to its problems and PDF, shared by the editor preview, export, settings previews and agents.
 
 Deployment, headers and redirects are in [docs/deploy.md](docs/deploy.md).
