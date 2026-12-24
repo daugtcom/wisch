@@ -67,3 +67,114 @@ fn schema_problems_match_the_reference() {
     assert_eq!(problems("- a"), vec![(mapping.to_owned(), 2)]);
     assert_eq!(problems("fields:\n  a: \"date\""), vec![]);
 }
+
+/// Dotted paths of the top-level fields, with `.*` for objects, like the
+/// TypeScript test helper.
+fn top_level_paths(fields: &Value) -> Vec<String> {
+    let map = fields.as_object().cloned().unwrap_or_default();
+    map.iter()
+        .map(|(name, field)| {
+            if field["type"] == "object" {
+                format!("{name}.*")
+            } else {
+                name.clone()
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn builtin_layouts() {
+    assert_eq!(
+        layouts::BUILTIN_IDS,
+        ["plain", "letter", "proposal", "agreement", "invoice"]
+    );
+    assert_eq!(wisch_core::settings::LAYOUTS, layouts::BUILTIN_IDS);
+    let expected: [(&str, &[&str]); 5] = [
+        ("plain", &[]),
+        ("letter", &["recipient.*", "date", "subject"]),
+        (
+            "proposal",
+            &[
+                "title",
+                "date",
+                "recipient.*",
+                "currency",
+                "items",
+                "tax_rate",
+                "subtotal",
+                "tax",
+                "total",
+            ],
+        ),
+        (
+            "agreement",
+            &["title", "date", "counterparty.*", "term_months"],
+        ),
+        (
+            "invoice",
+            &[
+                "title",
+                "number",
+                "date",
+                "recipient.*",
+                "currency",
+                "items",
+                "tax_rate",
+                "subtotal",
+                "tax",
+                "total",
+                "payment_terms",
+            ],
+        ),
+    ];
+    for (id, paths) in expected {
+        let parsed = layouts::parse(layouts::builtin_source(id).unwrap_or_default());
+        assert_eq!(parsed["diagnostics"], serde_json::json!([]), "{id}");
+        let declaration = &parsed["declaration"];
+        assert_eq!(top_level_paths(&declaration["fields"]), paths, "{id}");
+        let profile: Vec<String> = top_level_paths(&declaration["profile"]);
+        let expected_profile: &[&str] = if id == "plain" {
+            &[]
+        } else {
+            &["name", "address"]
+        };
+        assert_eq!(profile, expected_profile, "{id}");
+        if ["letter", "proposal", "invoice"].contains(&id) {
+            assert_eq!(
+                declaration["fields"]["recipient"]["fields"]["address"]["type"],
+                "text"
+            );
+            assert_eq!(declaration["fields"]["date"]["type"], "date");
+        }
+        if ["proposal", "invoice"].contains(&id) {
+            let items = &declaration["fields"]["items"]["of"];
+            assert_eq!(items["description"]["required"], true);
+            assert_eq!(items["amount"]["required"], false);
+        }
+    }
+}
+
+#[test]
+fn iso_dates() {
+    for date in ["2026-12-21", "2024-02-29", "2000-02-29", "1999-12-31"] {
+        assert!(numbers::valid_date(date), "{date}");
+    }
+    let invalid = [
+        "2026-2-1",
+        "21.12.2026",
+        "2026-13-01",
+        "2026-00-10",
+        "2026-01-00",
+        "2026-04-31",
+        "2026-02-30",
+        "2026-02-29",
+        "1900-02-29",
+        "2026-12-21T00:00:00Z",
+        "",
+        "tomorrow",
+    ];
+    for date in invalid {
+        assert!(!numbers::valid_date(date), "{date}");
+    }
+}
