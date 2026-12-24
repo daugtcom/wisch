@@ -1,10 +1,12 @@
 //! Document checking and rendering, workspaces, history and agent commands.
 use serde_json::{Value, json};
+pub mod agent_commands;
 pub mod assets;
 mod collation;
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;
+pub mod history;
 mod js;
 pub mod layouts;
 pub mod markdown;
