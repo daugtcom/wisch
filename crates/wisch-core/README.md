@@ -37,7 +37,8 @@ node scripts/wasm-size.mjs              # browser download size
 
 `npx vitest run --config scripts/fixtures.config.mjs` records every call to
 the reference functions made by the TypeScript tests into
-`fixtures/core/calls.jsonl`, and renders the sample documents into
+`fixtures/core/calls.jsonl`, and renders the sample documents (the spec
+examples and the longer ones in `scripts/samples/`) into
 `fixtures/core/samples.json`. `tests/reference.rs` replays every call; the
 `frontmatter` crate replays the YAML edit calls. `tests/pdf.rs` runs the
 samples through the whole pipeline, compares `main.typ`, `body.typ`, settings
@@ -120,5 +121,5 @@ by the Rust tests in `tests/`.
 - `pipeline.test.ts`, two `typstValue` calls with a JavaScript `Date` and
   `NaN`: neither can come from YAML or JSON input.
 - `layouts/builtin/builtin.test.ts` and `pipeline.test.ts` compile layouts
-  with every built-in theme through typst.ts. Rust compiles the five sample
+  with every built-in theme through typst.ts. Rust compiles the eight sample
   documents, which cover every built-in layout with the default theme.

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { writeFileSync, readFileSync } from 'node:fs'
+import { writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createTypstCompiler, loadFonts } from '@myriaddreamin/typst.ts'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -25,7 +25,10 @@ test('reference documents', async () => {
     new Uint8Array(readFileSync(`src/render/fonts/${family}-${weight}.ttf`))))
   await compiler.init({ getModule: () => wasm, beforeBuild: [loadFonts(fonts, { assets: false })] })
   const samples = []
-  for (const [path, source] of Object.entries({ ...SPEC_EXAMPLES, 'plain.md': '# A note\n\nHello.' })) {
+  // Longer documents with several pages, tables, lists, footnotes and signatures.
+  const long = Object.fromEntries(readdirSync('scripts/samples').sort()
+    .map(file => [file, readFileSync(`scripts/samples/${file}`, 'utf8')]))
+  for (const [path, source] of Object.entries({ ...SPEC_EXAMPLES, 'plain.md': '# A note\n\nHello.', ...long })) {
     const provider = new MemoryWorkspace({ 'profiles/daugt.json': EXAMPLE_PROFILE, [path]: source }).open()
     const rendered = await renderDocument({ provider, path, mode: 'export', browserLocale: 'en-GB',
       render: async ({ files, main }) => {
