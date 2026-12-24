@@ -5,15 +5,19 @@ Wisch is a static single-page app deployed to Cloudflare Pages at
 
 ## Pages project settings
 
+> **Do not use the old Git-connected `npm run build` setting on a Rust branch.**
+> The Pages build image does not provide Rust. Use the manual
+> **Deploy to Cloudflare Pages (manual)** Actions workflow instead; it builds
+> and verifies the app before uploading `dist/client`.
+
 | Setting | Value |
 | --- | --- |
-| Git repository | `daugtcom/wisch` (GitHub) |
+| Project name | `wisch` |
 | Production branch | `main` |
-| Framework preset | `None` |
-| Build command | `npm run build` |
-| Build output directory | `dist/client` |
-| Root directory | empty (repository root) |
-| Environment variable | `NODE_VERSION=24` |
+| Deployment | Direct Upload from GitHub Actions |
+| Build | `.github/workflows/deploy-pages.yml` (manual only) |
+| Uploaded directory | `dist/client` |
+| CI environment | `NODE_VERSION=24`, Rust with `wasm32-unknown-unknown` |
 
 There is no Pages Function and no server runtime. The output directory already
 contains `_shell.html`, `_headers` and `_redirects` (the last two are copied
@@ -23,9 +27,9 @@ from `public/` by Vite).
 
 `npm run build` compiles the Rust engine first, so the build needs Rust with
 the `wasm32-unknown-unknown` target and the `wasm-bindgen` version of
-`Cargo.lock` (see the [README](../README.md#development)). **The Pages settings
-above do not provide these yet**: they must be added to the build command, or
-the build done in CI and uploaded, before a branch with the engine is deployed.
+`Cargo.lock` (see the [README](../README.md#development)). The manual Actions
+workflow installs those tools, runs the build and asset checks, and only then
+uploads the finished directory. Pages itself only receives static files.
 
 Cloudflare Pages rejects any single file larger than 25 MiB. The engine is
 about 25 MiB (26,123,916 bytes), so `build/vite-plugin-engine.ts` splits it:
@@ -129,15 +133,20 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
 1. **Cloudflare account and domain.** Sign in to Cloudflare with access to the
    `daugt.com` zone. If `daugt.com` is not already on Cloudflare, add it as a
    site and change its nameservers at the registrar first.
-2. **Connect the repository.** In the Cloudflare dashboard go to
-   **Workers & Pages → Create → Pages → Connect to Git**, authorize the
-   Cloudflare Pages GitHub app for `daugtcom/wisch`, and select the repository.
-3. **Create the project.** Set the project name to `wisch`, production branch
-   `main`, and use the build settings from the table above (`npm run build`,
-   output `dist/client`, `NODE_VERSION=24`). Click **Save and Deploy** and wait
-   for the first deployment to finish. Check `https://wisch.pages.dev/`: paste some text,
-   create a document and check that the preview renders and Download PDF works.
-4. **Attach the custom domain.** In the `wisch` Pages project open
+2. **Create a Direct Upload project.** In **Workers & Pages → Create → Pages**,
+   choose **Direct Upload** and create a project named `wisch` with production
+   branch `main`. Do not configure a Pages build command: CI builds the app.
+3. **Add GitHub secrets.** In the repository open **Settings → Secrets and
+   variables → Actions** and add `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_API_TOKEN`. The account ID is shown in the dashboard's API
+   section. Create the token under **Account API tokens → Custom Token** with
+   **Account → Cloudflare Pages → Edit** permission. Never commit either value.
+4. **Deploy manually.** In GitHub open **Actions → Deploy to Cloudflare Pages
+   (manual) → Run workflow**. Run it on `web-rust` for a preview, or on `main`
+   after the migration is merged for production. The workflow installs Rust,
+   builds and checks the app, then uploads `dist/client` with Wrangler. It has
+   no push trigger, so nothing deploys accidentally.
+5. **Attach the custom domain.** In the `wisch` Pages project open
    **Custom domains → Set up a custom domain** and enter `wisch.daugt.com`.
    Because `daugt.com` is in the same Cloudflare account, Pages normally creates
    the DNS record automatically. If it does not, add this record in the
@@ -149,16 +158,18 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
    - TTL: Auto
    Do not add an `A` or `AAAA` record for `wisch`. Wait until the custom domain
    shows **Active** and the certificate is issued.
-5. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
-   (for example `/start`), create a document and check that the PDF renders. Optionally
-   check response headers on an asset: `Cache-Control: public,
-   max-age=31536000, immutable` and `Content-Type: application/wasm` for the
-   split parts. Check that `/robots.txt`, `/sitemap.xml`, `/llms.txt` and
-   `/og/wisch.png` return the files, not the HTML shell.
+6. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
+   (for example `/start`), create a document and check that the PDF renders and
+   Download PDF works. Reload offline, then simulate an update and check that
+   the engine still renders offline. Optionally check response headers on an
+   asset: `Cache-Control: public, max-age=31536000, immutable` and
+   `Content-Type: application/wasm` for the split parts. Check that
+   `/robots.txt`, `/sitemap.xml`, `/llms.txt` and `/og/wisch.png` return the
+   files, not the HTML shell.
 7. **Search consoles.** Optionally add `wisch.daugt.com` to Google Search
    Console and Bing Webmaster Tools, submit
    `https://wisch.daugt.com/sitemap.xml`, and check the share card with a
    preview tool such as the LinkedIn Post Inspector.
-6. **Ongoing deploys.** Pushes to `main` deploy to production automatically.
-   Pull requests create preview deployments under `*.wisch.pages.dev` unless
-   preview deployments are disabled in the project settings.
+8. **Ongoing deploys.** Deployment is manual for now; pushes do not deploy.
+   When the owner is ready, add a `push` trigger for `main` to
+   `.github/workflows/deploy-pages.yml`. Keep the manual trigger for previews.
