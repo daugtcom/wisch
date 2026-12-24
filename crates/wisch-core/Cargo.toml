@@ -11,7 +11,9 @@ workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+crc32fast = "1.5"
 filekit = { path = "../filekit" }
+flate2 = "1.1"
 numbers = { path = "../numbers" }
 frontmatter = { path = "../frontmatter" }
 markdown = "1"

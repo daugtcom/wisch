@@ -3554,7 +3554,9 @@ dependencies = [
 name = "wisch-core"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "filekit",
+ "flate2",
  "frontmatter",
  "futures-lite",
  "js-sys",

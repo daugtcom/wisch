@@ -23,6 +23,7 @@ pub mod theme;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 pub mod workspace;
+pub mod workspace_zip;
 
 fn text(v: &Value) -> &str {
     v.as_str().unwrap_or_default()
