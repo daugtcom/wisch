@@ -4,3 +4,16 @@ resolver = "3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# The browser download: smaller code, and panics abort instead of unwinding.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+# Keep the section wasm-bindgen reads; wasm-opt strips names afterwards.
+strip = "debuginfo"
