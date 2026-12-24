@@ -2,3 +2,5 @@
 fixtures/core/interop/** -text
 # The CLI prints the same guide bytes on every operating system.
 /crates/wisch-core/src/agents/format-guide.md text eol=lf
+# Starter and packaging sources must pack identically on every runner.
+/packaging/** text eol=lf

@@ -1,0 +1,23 @@
+# Default locale manifest for winget.
+#
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: daugt.wisch
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: daugt
+PublisherUrl: https://daugt.com
+PackageName: wisch
+ShortDescription: Plain text. Proper paperwork. Markdown-to-PDF CLI tool and MCP server.
+License: MIT
+LicenseUrl: https://github.com/daugtcom/wisch/blob/main/packaging/npm/LICENSE
+Copyright: Copyright (c) daugt
+Tags:
+  - pdf
+  - markdown
+  - cli
+  - mcp
+  - document
+Homepage: https://wisch.daugt.com
+Moniker: wisch
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

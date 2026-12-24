@@ -39,6 +39,10 @@ npm run dev
 
 CI runs lint, typecheck, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
 
+## CLI packaging
+
+Packaging sources for the native CLI and MCP server are in [`packaging/`](packaging/README.md): npm/`npx`, direct downloads, Homebrew and winget. **Nothing is published yet.** The manual release checklist and current verification steps are in that guide.
+
 ## Architecture
 
 - `src/core/` — the framework-free document engine: frontmatter, settings, formulas, Liquid placeholders, Markdown → Typst, themes, layouts, diagnostics, history, sync/recovery, templates, move/rename, ZIP, agent commands and the render pipeline. Must not import React, browser UI or `src/render`.

@@ -122,6 +122,65 @@ also renders the sample documents into `target/cli-samples`;
 `node scripts/compare-pdfs.mjs target/cli-samples` then compares their text
 with the web app's.
 
+## Distribution
+
+The `wisch` binary can be distributed in three ways. None of these are
+published yet: see the manual release checklist in `packaging/README.md`
+(npm scope + trusted publishing, GitHub Release assets, Homebrew tap, and
+a winget PR are still pending).
+
+### npm `npx` (Node.js required only for npx)
+
+```sh
+npx -y wisch@<version> mcp --workspace /path/to/docs
+
+# Or install a specific version and use locally
+npm i wisch@<version>
+npx wisch@<version> init --name "My practice" --language en-GB --currency EUR
+```
+
+The npm starter package `wisch@<version>` is a pure JavaScript starter with
+optional dependencies for the native binary per platform. On installation,
+npm picks only the matching optional dependency. The native packages are
+scoped as `@daugt/wisch-<platform>` (`@daugt/wisch-darwin-arm64`,
+`@daugt/wisch-darwin-x64`, `@daugt/wisch-linux-arm64`,
+`@daugt/wisch-linux-x64`, `@daugt/wisch-windows-x64`); the `@daugt` npm
+scope and the `wisch` starter name must be verified and owned before
+publication.
+
+Unsupported platforms get a clear error instead of a crash.
+
+### Homebrew (macOS / Linux)
+
+The formula source is prepared at `packaging/homebrew/wisch.rb`
+(`url`/`sha256` are placeholders). It is **not** installable until a
+versioned formula/tap exists and a maintainer has opened the tap PR after
+the first release:
+
+```sh
+# Future command once the tap is published
+brew install daugt/tap/wisch
+```
+
+### winget (Windows)
+
+Manifests are prepared under `packaging/winget/` (`version`, `installer`,
+`locale`). They are **not** installable until the release zip is uploaded
+and the manifests are accepted into `microsoft/winget-pkgs` (a maintainer
+submits the PR). Afterward:
+
+```sh
+winget install --id daugt.wisch
+```
+
+### Direct download
+
+Direct-download archives (`wisch-<platform>-<version>.tar.gz` on macOS/Linux,
+`wisch-windows-x64-<version>.zip` on Windows) are attached to the GitHub
+Release once CI has archived them and a release has been tagged by hand —
+see <https://github.com/daugtcom/wisch/releases>. Node.js is only needed for
+`npm i`/`npx`; unpacked binaries need no Node.js.
+
 ### MCP smoke check, 2026-12-24
 
 On Apple silicon, the first launch of a fresh release binary took 714 ms

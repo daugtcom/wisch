@@ -1,0 +1,9 @@
+# Version manifest for winget. Bump PackageVersion together with
+# crates/wisch-cli/Cargo.toml and packaging/npm/wisch/package.json.
+#
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+PackageIdentifier: daugt.wisch
+PackageVersion: 0.1.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0

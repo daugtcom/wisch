@@ -1,0 +1,248 @@
+name: Build, test, package and smoke-test wisch
+
+on:
+  push:
+    branches: [main, rust-core, packaging]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WISCH_VERSION: '0.1.0'
+  # Avoid oversized debug test binaries on the hosted runners.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_BUILD_JOBS: 2
+
+jobs:
+  build:
+    name: Build ${{ matrix.triplet }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            triplet: aarch64-apple-darwin
+          - os: macos-latest
+            triplet: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            triplet: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04
+            triplet: aarch64-unknown-linux-gnu
+          - os: windows-latest
+            triplet: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Rust target
+        shell: bash
+        run: rustup target add ${{ matrix.triplet }}
+      - name: Install Linux cross linker (arm64 only)
+        if: matrix.triplet == 'aarch64-unknown-linux-gnu'
+        shell: bash
+        run: sudo apt-get install -y gcc-aarch64-linux-gnu
+      - name: Build wisch-cli
+        shell: bash
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: cargo +stable build --locked --release -p wisch-cli --bin wisch --target ${{ matrix.triplet }}
+      - name: Unit tests (native host arch only)
+        shell: bash
+        run: |
+          set -e
+          host=$(rustc -vV | awk '/^host:/{print $2}')
+          if [[ "${{ matrix.triplet }}" == "$host" ]]; then
+            cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test mcp --target ${{ matrix.triplet }}
+          else
+            echo "Skipping tests for cross-compiled ${{ matrix.triplet }} (host is $host)"
+          fi
+      - name: Collect third-party notices
+        shell: bash
+        run: node packaging/collect-notices.mjs --out target/notices
+      - name: Determine release asset name
+        shell: bash
+        id: names
+        run: |
+          case "${{ matrix.triplet }}" in
+            aarch64-apple-darwin) asset="wisch-darwin-arm64" ;;
+            x86_64-apple-darwin) asset="wisch-darwin-x64" ;;
+            x86_64-unknown-linux-gnu) asset="wisch-linux-x64" ;;
+            aarch64-unknown-linux-gnu) asset="wisch-linux-arm64" ;;
+            x86_64-pc-windows-msvc) asset="wisch-windows-x64" ;;
+          esac
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+      - name: Archive binary, licences and SHA-256
+        shell: bash
+        run: |
+          set -e
+          asset="${{ steps.names.outputs.asset }}-${WISCH_VERSION}"
+          rm -rf dist/package
+          mkdir -p dist/package
+          if [[ "${{ matrix.triplet }}" == *"windows"* ]]; then
+            cp target/${{ matrix.triplet }}/release/wisch.exe dist/package/wisch.exe
+          else
+            cp target/${{ matrix.triplet }}/release/wisch dist/package/wisch
+          fi
+          cp packaging/npm/LICENSE dist/package/LICENSE
+          cp -R target/notices dist/package/notices
+          if [[ "${{ matrix.triplet }}" == *"windows"* ]]; then
+            (cd dist/package && 7z a -tzip -bd ../${asset}.zip wisch.exe LICENSE notices) >/dev/null
+            sha=$(sha256sum dist/${asset}.zip | awk '{print $1}')
+            echo "$sha  ${asset}.zip" >> dist/SHA256SUMS
+          else
+            tar -czf "dist/${asset}.tar.gz" -C dist/package wisch LICENSE notices
+            sha=$(sha256sum dist/${asset}.tar.gz | awk '{print $1}')
+            echo "$sha  ${asset}.tar.gz" >> dist/SHA256SUMS
+          fi
+          rm -rf dist/package
+          cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Stage npm packages
+        shell: bash
+        run: node packaging/npm/stage-packages.js --version "$WISCH_VERSION" --out dist
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: wisch-${{ matrix.triplet }}-${{ matrix.os }}
+          path: dist/*
+          retention-days: 30
+
+  assemble:
+    name: Assemble release artifacts
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wisch-*
+          path: ${{ runner.temp }}/wisch-artifacts
+      - name: Collect direct downloads, npm packages and checksums
+        shell: bash
+        run: |
+          set -e
+          rm -rf dist
+          mkdir -p dist/direct dist/npm
+          find "$RUNNER_TEMP/wisch-artifacts" -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec cp {} dist/direct/ \;
+          find "$RUNNER_TEMP/wisch-artifacts" -type f -name '*.tgz' -exec cp {} dist/npm/ \;
+          find "$RUNNER_TEMP/wisch-artifacts" -type f -name SHA256SUMS -exec cat {} + | sort -k2 > dist/SHA256SUMS
+          test "$(find dist/direct -type f | wc -l)" -eq 5
+          test "$(find dist/npm -type f -name '*.tgz' | wc -l)" -eq 6
+          test "$(wc -l < dist/SHA256SUMS)" -eq 5
+          (cd dist/direct && sha256sum -c ../SHA256SUMS)
+      - name: Upload assembled release folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: wisch-release
+          path: dist/
+          retention-days: 30
+
+  smoke:
+    name: Smoke test packed packages on ${{ matrix.os }}
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Download assembled release folder
+        uses: actions/download-artifact@v7
+        with:
+          name: wisch-release
+          path: ${{ runner.temp }}/wisch-release
+      - name: Test npm starter
+        shell: bash
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          node packaging/npm/wisch/test/starter.test.mjs
+      - name: Pick tarballs and verify direct-download checksums
+        id: pick
+        shell: bash
+        run: |
+          set -e
+          root="$RUNNER_TEMP/wisch-release"
+          starter="$root/npm/wisch-${WISCH_VERSION}.tgz"
+          case "$RUNNER_OS" in
+            Linux) native="$root/npm/daugt-wisch-linux-x64-${WISCH_VERSION}.tgz" ;;
+            macOS)
+              case "$(uname -m)" in
+                arm64) native="$root/npm/daugt-wisch-darwin-arm64-${WISCH_VERSION}.tgz" ;;
+                x86_64) native="$root/npm/daugt-wisch-darwin-x64-${WISCH_VERSION}.tgz" ;;
+                *) echo "Unsupported macOS architecture: $(uname -m)"; exit 1 ;;
+              esac
+              ;;
+            Windows) native="$root/npm/daugt-wisch-windows-x64-${WISCH_VERSION}.tgz" ;;
+          esac
+          test -f "$starter"
+          test -f "$native"
+          (cd "$root/direct" && sha256sum -c ../SHA256SUMS)
+          echo "starter=$starter" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+      - name: Install packed packages outside repo
+        shell: bash
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/wisch-smoke"
+          mkdir -p "$RUNNER_TEMP/wisch-smoke"
+          cd "$RUNNER_TEMP/wisch-smoke"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "${{ steps.pick.outputs.starter }}" "${{ steps.pick.outputs.native }}"
+      - name: Run wisch --version, init, validate, render
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/wisch-smoke"
+          if [[ "$RUNNER_OS" != "Windows" ]]; then
+            node -e "const fs=require('node:fs'),path=require('node:path');const real=fs.realpathSync('node_modules/.bin/wisch');if(!real.endsWith(path.join('wisch','bin','wisch.js')))throw new Error('starter bypassed: '+real)"
+          fi
+          ./node_modules/.bin/wisch --version
+          mkdir -p docs
+          printf '# Offer\n\nA smoke test document.\n' > docs/offer.md
+          ./node_modules/.bin/wisch init --name "Smoke Test" --language en-GB --currency EUR
+          ./node_modules/.bin/wisch validate docs/offer.md
+          ./node_modules/.bin/wisch render docs/offer.md
+          test -f docs/offer.pdf
+      - name: MCP smoke test
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/wisch-smoke"
+          node "$GITHUB_WORKSPACE/packaging/smoke/mcp-smoke.mjs" . --read-only
+      - name: Measure download size and cold start
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/wisch-smoke"
+          starter_size=$(stat -c%s "${{ steps.pick.outputs.starter }}" 2>/dev/null || stat -f%z "${{ steps.pick.outputs.starter }}")
+          native_size=$(stat -c%s "${{ steps.pick.outputs.native }}" 2>/dev/null || stat -f%z "${{ steps.pick.outputs.native }}")
+          cold_start_ms=$(node -e "
+            const { execFileSync } = require('node:child_process');
+            const t0 = Date.now();
+            execFileSync(process.execPath, ['node_modules/wisch/bin/wisch.js', '--version'], { stdio: 'ignore' });
+            console.log(Date.now() - t0);
+          ")
+          {
+            echo '## wisch package smoke measurements'
+            echo ''
+            echo '| Metric | Value |'
+            echo '|---|---|'
+            echo "| starter tarball ($RUNNER_OS) | $starter_size bytes |"
+            echo "| native tarball ($RUNNER_OS) | $native_size bytes |"
+            echo "| cold start --version ($RUNNER_OS) | $cold_start_ms ms |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/wisch-release" "$RUNNER_TEMP/wisch-smoke"
