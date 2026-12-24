@@ -16,6 +16,7 @@ pub mod placeholders;
 pub mod render;
 pub mod settings;
 pub mod storage;
+pub mod templates;
 pub mod theme;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
