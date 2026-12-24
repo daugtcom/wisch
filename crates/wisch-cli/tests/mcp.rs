@@ -213,6 +213,7 @@ fn binary_and_oversized_text_are_not_returned() {
     for (name, data) in [
         ("a.pdf", b"%PDF-1.7".to_vec()),
         ("bad.md", vec![0xff, 0]),
+        ("data.bin", vec![1, 2, 3]),
         ("large.md", vec![b'a'; 1_048_577]),
     ] {
         std::fs::write(c.root.path().join(name), data).unwrap();
@@ -226,7 +227,7 @@ fn binary_and_oversized_text_are_not_returned() {
 fn bounded_response_for_highly_escaped_text() {
     let mut c = Client::start(false, false);
     c.initialize();
-    std::fs::write(c.root.path().join("large.md"), vec![1; 900_000]).unwrap();
+    std::fs::write(c.root.path().join("large.md"), vec![b'"'; 900_000]).unwrap();
     let reply = c.call("read_file", json!({"path":"large.md"}));
     assert!(reply.to_string().len() < 4 * 1024 * 1024);
     assert_eq!(reply["isError"], true);

@@ -56,7 +56,7 @@ process. Compiler output cannot appear on the MCP connection.
 - Requests are limited to 1 MiB per JSON line. Extra argument names are
   rejected. A field path and the value inserted there may nest 64 levels
   in total. `read_file` accepts UTF-8 text up to 1 MiB and rejects PDFs,
-  NUL bytes and invalid UTF-8.
+  invalid UTF-8 and ASCII control bytes other than tab, CR, LF and form feed.
 - The server limits folder reads to 16 MiB per file and 48 MiB per tool
   call, including assets and history. Tool results are limited to 4 MiB,
   counting the JSON text fallback and images. For larger results use the

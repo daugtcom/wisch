@@ -161,7 +161,10 @@ impl<S: Storage> AgentCommands<'_, S> {
         let text = std::str::from_utf8(&file.bytes)
             .map_err(|_| invalid())?
             .trim_start_matches('\u{feff}');
-        if text.contains('\0') || text.starts_with("%PDF-") {
+        let binary = text
+            .bytes()
+            .any(|byte| byte.is_ascii_control() && !matches!(byte, b'\t' | b'\r' | b'\n' | 0x0c));
+        if binary || text.starts_with("%PDF-") {
             return Err(invalid());
         }
         Ok(json!({"path": path, "content": text, "versionTag": file.tag, "kind": kind.name()}))
