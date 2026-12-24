@@ -2,7 +2,7 @@ name: Core
 
 on:
   push:
-    branches: [main, rust-core]
+    branches: [main, rust-core, web-rust]
   pull_request:
 
 permissions:
@@ -36,34 +36,8 @@ jobs:
         run: |
           npx vitest run --config scripts/interop.config.mjs
           git diff --exit-code fixtures/core/interop
-      - name: Browser engine size
+      - uses: ./.github/actions/wasm-tools
+      - name: Browser engine size and deep input
         run: |
-          version=$(cargo +stable pkgid wasm-bindgen | sed 's/.*@//')
-          cargo +stable install --locked wasm-bindgen-cli --version "$version"
-          npm install --no-save binaryen@134.0.0
-          WASM_OPT=node_modules/.bin/wasm-opt node scripts/wasm-size.mjs
-
-  web:
-    name: Web app with the Rust engine
-    runs-on: ubuntu-latest
-    env:
-      WISCH_RUST_ENGINE: '1'
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: npm
-      - run: npm ci
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
-      - name: Wasm tools
-        run: |
-          version=$(cargo +stable pkgid wasm-bindgen | sed 's/.*@//')
-          cargo +stable install --locked wasm-bindgen-cli --version "$version"
-          npm install --no-save binaryen@134.0.0
-          echo "WASM_OPT=$PWD/node_modules/.bin/wasm-opt" >> "$GITHUB_ENV"
-          echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: node scripts/check-asset-sizes.mjs
-      - run: npx playwright test rust-engine --project=chromium
+          node scripts/wasm-size.mjs
+          node scripts/wasm-check.mjs

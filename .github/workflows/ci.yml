@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, web-rust]
   pull_request:
 
 permissions:
@@ -39,6 +39,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
+      - uses: ./.github/actions/wasm-tools
       - name: Playwright version
         id: playwright
         run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -51,6 +52,10 @@ jobs:
         run: npx vitest run --project browser
       - name: End-to-end tests (Chromium, Firefox, WebKit)
         run: npm run test:e2e:all
+      - name: The engine survives deep input and its parts fit the host
+        run: |
+          node scripts/wasm-check.mjs
+          node scripts/check-asset-sizes.mjs
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
