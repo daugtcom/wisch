@@ -8,7 +8,17 @@ import { initSync, Engine } from '../target/wasm-pkg/wisch_core.js'
 initSync({ module: readFileSync('target/wasm-pkg/wisch_core_bg.wasm') })
 const names = ['Inter', 'Literata', 'Manrope'].flatMap(family => [`${family}-Regular.ttf`, `${family}-Bold.ttf`])
 const engine = new Engine(names.map(name => new Uint8Array(readFileSync(`src/render/fonts/${name}`))))
-const check = source => JSON.parse(engine.check(new Map(), 'doc.md', source, 'en-GB', '2026-12-21'))
+// The workspace is empty: answer every request with "no such file".
+const files = new Map()
+function run(source) {
+  for (;;) {
+    const output = engine.run([], files, 'doc.md', source, 'en-GB', '2026-12-21')
+    const report = JSON.parse(output.report)
+    if (report.missing.length === 0) return { ...report, pdf: output.pdf }
+    for (const path of report.missing) files.set(path, null)
+  }
+}
+const check = run
 
 const plain = '# Offer\n\nTotal: {{ total }}\n'
 const deep = {
@@ -27,6 +37,6 @@ for (const [name, source] of Object.entries(deep)) {
   assert.equal(after.canExport, true, `${name}: the engine still works afterwards`)
   console.log(`${name}: ${result.diagnostics.map(d => d.code).join(', ')}; the engine still works`)
 }
-const pdf = engine.render(new Map(), 'doc.md', `---\ntotal: 5\n---\n${plain}`, 'en-GB', '2026-12-21')
+const { pdf } = run(`---\ntotal: 5\n---\n${plain}`)
 assert.ok(pdf.length > 1000, 'renders a PDF')
 console.log(`rendered a PDF of ${pdf.length} bytes`)

@@ -44,29 +44,25 @@ const FRONTMATTER_FIELDS: Record<string, string> = {
 }
 
 /**
- * The editor's view of the render pipeline: analyses `source` as typed (not
- * as saved) against the workspace's profiles, themes and layouts, and maps
- * every diagnostic to a full-source line, a form field or a workspace file
- * for the editor, problems list and status bar.
+ * The pipeline reserves templates/. A template is previewed as a new root-level
+ * document, without creating it or adding a provenance line.
  */
-export async function analyzeEditorSource(
-  provider: StorageProvider,
-  index: WorkspaceIndex | undefined,
-  path: string,
+function previewPathOf(path: string) {
+  return classifyFile(path).kind === 'template' ? path.slice(path.lastIndexOf('/') + 1) : path
+}
+
+/** Maps diagnostics of `source`, rendered with `theme` and `layout`, to problems of the editor. */
+export function problemsIn(
   source: string,
-  locale = 'en',
-): Promise<AnalyzedDocument> {
-  // The document pipeline reserves templates/. Preview the draft as a new
-  // root-level document, without creating it or adding a provenance line.
-  const filename = path.slice(path.lastIndexOf('/') + 1)
-  const previewPath = classifyFile(path).kind === 'template' ? filename : path
-  const result = await analyzeSource(provider, index, previewPath, source, null, locale)
-  if (!result.ok) throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
-  const analysis = result.value
-  const parsed = parseDocument(source, filename)
+  path: string,
+  { theme, layout }: { theme: string; layout: string },
+  diagnostics: readonly Diagnostic[],
+): Problem[] {
+  const previewPath = previewPathOf(path)
+  const parsed = parseDocument(source, path.slice(path.lastIndexOf('/') + 1))
   const frontmatterText = frontmatterTextOf(source)
-  const themeFile = `themes/${analysis.theme.id}/theme.json`
-  const layoutFile = `layouts/${analysis.layout.id}.typ`
+  const themeFile = `themes/${theme}/theme.json`
+  const layoutFile = `layouts/${layout}.typ`
 
   const toProblem = (diagnostic: Diagnostic): Problem => {
     const location = diagnostic.location
@@ -117,11 +113,33 @@ export async function analyzeEditorSource(
     return problem
   }
 
+  return diagnostics.map(toProblem)
+}
+
+/**
+ * The editor's view of the render pipeline: analyses `source` as typed (not
+ * as saved) against the workspace's profiles, themes and layouts, and maps
+ * every diagnostic to a full-source line, a form field or a workspace file
+ * for the editor, problems list and status bar.
+ */
+export async function analyzeEditorSource(
+  provider: StorageProvider,
+  index: WorkspaceIndex | undefined,
+  path: string,
+  source: string,
+  locale = 'en',
+): Promise<AnalyzedDocument> {
+  const filename = path.slice(path.lastIndexOf('/') + 1)
+  const result = await analyzeSource(provider, index, previewPathOf(path), source, null, locale)
+  if (!result.ok) throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
+  const analysis = result.value
+  const settings = { theme: analysis.theme.id, layout: analysis.layout.id }
+
   return {
-    label: parsed.label,
+    label: parseDocument(source, filename).label,
     analysis,
-    problems: analysis.diagnostics.map(toProblem),
-    blocking: analysis.blocking.map(toProblem),
+    problems: problemsIn(source, path, settings, analysis.diagnostics),
+    blocking: problemsIn(source, path, settings, analysis.blocking),
     // Placeholder diagnostics already carry full-source lines.
     placeholders: placeholderMarks(source, 1, analysis.diagnostics.filter(d => d.source === 'placeholder')),
   }

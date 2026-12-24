@@ -4,7 +4,7 @@ import { fillPasteBox, sourceEditor } from './editor'
 import { expect, test, type Page } from './test'
 
 // Needs a build with the Rust engine: WISCH_RUST_ENGINE=1 npm run test:e2e
-test.skip(!process.env.WISCH_RUST_ENGINE, 'The build does not include the Rust engine.')
+test.skip(process.env.WISCH_RUST_ENGINE !== '1', 'The build does not include the Rust engine.')
 
 const DOCUMENT = `---
 title: Engine comparison
@@ -48,16 +48,13 @@ async function pdfPages(page: Page) {
   return pages
 }
 
-const rustRenders = (page: Page) => page.evaluate(() => performance.getEntriesByName('wisch:rust-check').length)
+const rustRenders = (page: Page) => page.evaluate(() => performance.getEntriesByName('wisch:rust-engine').length)
 
 test('the Rust engine renders the same document as the TypeScript path', async ({ page, baseURL }) => {
   const errors: string[] = []
   const foreign: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  // The old compiler warns about its own setup, so only the adapter's warning counts.
-  page.on('console', message => {
-    if (message.type() === 'error' || message.text().includes('Rust engine')) errors.push(message.text())
-  })
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (!request.url().startsWith(baseURL!) && /^https?:/.test(request.url())) foreign.push(request.url()) })
 
   await page.goto('/')
@@ -67,13 +64,27 @@ test('the Rust engine renders the same document as the TypeScript path', async (
   const typescript = await pdfPages(page)
   expect(await rustRenders(page)).toBe(0)
 
+  const cachedEngine = () => page.evaluate(async () => {
+    const urls = await Promise.all((await caches.keys()).map(async key => (await (await caches.open(key)).keys()).map(request => request.url)))
+    return urls.flat().filter(url => url.includes('wisch_core_bg')).length
+  })
+  // Visitors who have not chosen the engine do not download it for offline use.
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  expect(await cachedEngine()).toBe(0)
   await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
-  const wasm = page.waitForEvent('response', response => response.url().includes('wisch_core_bg'))
+  // The engine is downloaded in parts, only once it is chosen.
+  const parts: string[] = []
+  page.on('response', response => {
+    if (response.url().includes('wisch_core_bg')) parts.push(response.headers()['content-type'])
+  })
   await page.reload()
-  expect((await wasm).headers()['content-type']).toBe('application/wasm')
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
   const rust = await pdfPages(page)
   expect(await rustRenders(page)).toBeGreaterThan(0)
+  expect(parts.length).toBeGreaterThan(1)
+  expect(new Set(parts)).toEqual(new Set(['application/wasm']))
+
+  await expect.poll(cachedEngine).toBeGreaterThan(1)
 
   expect(rust).toHaveLength(2)
   expect(rust).toEqual(typescript)
@@ -90,4 +101,80 @@ test('the Rust engine renders the same document as the TypeScript path', async (
 
   expect(errors).toEqual([])
   expect(foreign).toEqual([])
+})
+
+const LIQUID = `---
+title: Old syntax
+price: 5
+---
+# {{ title | upcase }}
+
+Cost {{ price | money: "EUR" }}
+`
+
+test('a PDF the Rust engine rejects cannot be downloaded', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('wisch:engine', 'rust'))
+  await page.reload()
+  await fillPasteBox(page, LIQUID)
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => rustRenders(page)).toBeGreaterThan(0)
+
+  const fix = page.getByRole('button', { name: /^Fix \d+/ })
+  await expect(fix).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open PDF in new tab' })).toBeDisabled()
+  let downloads = 0
+  page.on('download', () => downloads++)
+  await page.keyboard.press('ControlOrMeta+Shift+E')
+  await fix.click()
+  await expect(page.getByText('upper', { exact: false }).first()).toBeVisible()
+  expect(downloads).toBe(0)
+})
+
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+
+test('Mark as sent saves the previewed bytes, with an image from a dot folder', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Folder workspaces are Chromium-only')
+  // The native picker cannot be automated, so a private folder stands in for the one the user picks.
+  await page.addInitScript(() => {
+    localStorage.setItem('wisch:engine', 'rust')
+    window.showDirectoryPicker = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
+  })
+  await page.goto('/')
+  await page.evaluate(async pixel => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
+    const assets = await root.getDirectoryHandle('.assets', { create: true })
+    const write = async (folder: FileSystemDirectoryHandle, name: string, data: string | Uint8Array<ArrayBuffer>) => {
+      const writable = await (await folder.getFileHandle(name, { create: true })).createWritable()
+      await writable.write(data)
+      await writable.close()
+    }
+    await write(assets, 'logo', Uint8Array.from(atob(pixel), c => c.charCodeAt(0)))
+    await write(root, 'Letter.md', '---\ndate: 2026-03-04\n---\n# Letter\n\n![Logo](.assets/logo)\n')
+  }, PIXEL)
+  await page.getByRole('button', { name: 'Open local folder' }).click()
+  await page.getByRole('link', { name: 'Letter.md' }).click()
+
+  const download = page.getByRole('button', { name: 'Download PDF' })
+  await expect(download).toBeEnabled({ timeout: 30_000 })
+  const saved = page.waitForEvent('download')
+  await download.click()
+  const downloaded = await readFile(await (await saved).path())
+
+  await page.getByRole('button', { name: 'Mark as sent' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Mark as sent' })
+  await dialog.getByLabel('Date sent').fill('2026-03-04')
+  await dialog.getByLabel('Also save the PDF next to the document').check()
+  await dialog.getByRole('button', { name: 'Mark as sent' }).click()
+  await expect(dialog).toBeHidden()
+
+  const sent = await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder')
+    const file = await (await root.getFileHandle('Letter.2026-03-04.pdf')).getFile()
+    return Array.from(new Uint8Array(await file.arrayBuffer()))
+  })
+  expect(Buffer.from(sent).equals(downloaded)).toBe(true)
 })

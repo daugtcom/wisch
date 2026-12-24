@@ -27,9 +27,12 @@ import { MarkSentDialog, type MarkSentDialogInput, type MarkSentDialogOutcome } 
 import { PreviewPane } from './PreviewPane'
 import { useT } from './preferences'
 import { ProblemsPopover } from './ProblemsPopover'
+import { problemsIn } from './preview-source'
 import { problemTarget, renderFailureProblem, type Problem } from './problems'
 import { forgetDocument, remember } from './recents'
-import { renderingWorkers } from './render'
+import { rustSentRender } from '../render/rust/sent'
+import type { RenderTypst } from '../core/pipeline'
+import { renderingWorkers, rustPreview } from './render'
 import { PaneGroup, PaneHandle, Panel, useFitPanel } from './resizable'
 import { useNamedHotkey } from './shortcuts'
 import { applySentDate, markSent, renderSentPdf } from './sent'
@@ -244,7 +247,8 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   // The whole render pipeline runs on the text as typed: settings, profile,
   // theme and layout from the workspace, formulas, placeholders and Typst.
   const analyzed = useAnalysis(provider, index, path, analysisText)
-  const { container, state: preview } = usePreview(analyzed?.analysis, provider)
+  const engineWorkspace = useMemo(() => ({ provider, index }), [provider, index])
+  const { container, state: preview, checked } = usePreview(analyzed?.analysis, engineWorkspace)
 
   // The form comes from the selected layout's field declaration.
   const layoutFields = analyzed?.analysis.layout.declaration.fields ?? NO_FIELDS
@@ -394,6 +398,17 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     noticeTimer.current = setTimeout(() => setNotice(undefined), 5000)
   }
 
+  // The sent PDF comes from the engine that drew the preview.
+  const sentRender = (source: string): RenderTypst => {
+    const rust = rustPreview(provider, index)
+    if (!rust) return project => renderingWorkers().renderer.render(project)
+    const current = previewRef.current
+    const shown = current.status === 'ready' && current.report
+      ? { path: current.analysis.path, source: current.analysis.source, canExport: current.report.canExport, pdf: current.pdf }
+      : undefined
+    return rustSentRender(rust, shown, { path, source, locale: navigator.language })
+  }
+
   const markAsSent = async ({ note, date, savePdf }: MarkSentDialogInput): Promise<MarkSentDialogOutcome> => {
     if (text === undefined) return { ok: false, message: 'The document is not open.' }
     const dated = applySentDate(text, date)
@@ -408,7 +423,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
         index,
         path,
         source: flushed.source,
-        render: project => renderingWorkers().renderer.render(project),
+        render: sentRender(flushed.source),
         loadBuiltinFonts: loadBuiltinThemeFonts,
         ...(typeof navigator === 'undefined' ? {} : { browserLocale: navigator.language }),
       })
@@ -451,13 +466,28 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (state.status === 'missing') forgetDocument(workspace, path)
   }, [state.status, workspace, path])
 
+  // With the Rust engine its findings are the problems. Until the TypeScript
+  // checker is gone, its blocking problems also count whenever the two disagree.
+  const found = useMemo(() => {
+    // A report of the document shown before must not describe this one.
+    if (!analyzed || checked?.analysis.path !== analyzed.analysis.path) {
+      return analyzed && { problems: analyzed.problems, blocking: analyzed.blocking.length }
+    }
+    const { report } = checked
+    const problems = problemsIn(checked.analysis.source, path, report.settings, report.diagnostics)
+    const onlyTypescript = report.canExport ? analyzed.blocking : []
+    return {
+      problems: [...problems, ...onlyTypescript],
+      blocking: report.blocking.length || analyzed.blocking.length,
+    }
+  }, [analyzed, checked, path])
   const problems = useMemo(
-    () => analyzed && (preview.status === 'failed'
-      ? [...analyzed.problems, renderFailureProblem(preview.message)]
-      : analyzed.problems),
-    [analyzed, preview],
+    () => found && (preview.status === 'failed'
+      ? [...found.problems, renderFailureProblem(preview.message)]
+      : found.problems),
+    [found, preview],
   )
-  const blockingCount = (analyzed?.blocking.length ?? 0) + (preview.status === 'failed' ? 1 : 0)
+  const blockingCount = (found?.blocking ?? 0) + (preview.status === 'failed' ? 1 : 0)
   const currentPdf = preview.status === 'ready' && preview.analysis === analyzed?.analysis && preview.analysis.source === text
     ? preview.pdf : undefined
 
@@ -597,7 +627,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
       ref={editorRef}
       value={text ?? ''}
       disabled={text === undefined}
-      problems={analyzed?.problems ?? []}
+      problems={found?.problems ?? []}
       placeholders={analyzed?.placeholders ?? []}
       analysisText={analysisText}
       agentEditRange={agentEditRange}

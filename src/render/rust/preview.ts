@@ -1,9 +1,12 @@
 import { localDateString } from '../../core/date'
+import type { Diagnostic } from '../../core/diagnostics'
 import type { StorageProvider } from '../../core/storage/provider'
-import { createFileReader } from './files'
 
 export interface EngineInput {
-  files: Map<string, Uint8Array>
+  /** Every file of the workspace, to find profiles, themes and layouts. */
+  paths: string[]
+  /** Files the engine asked for; `null` for one that does not exist. */
+  files: Map<string, Uint8Array | null>
   path: string
   source: string
   locale: string
@@ -11,15 +14,30 @@ export interface EngineInput {
   today: string
 }
 
-export interface EngineOutput {
-  pdf: Uint8Array
+/** What the engine found out about a document. */
+export interface EngineReport {
+  diagnostics: Diagnostic[]
+  /** The diagnostics that block export. */
+  blocking: Diagnostic[]
   canExport: boolean
-  checkMs: number
-  renderMs: number
+  settings: { theme: string; layout: string }
+  /** Why typesetting failed. */
+  error?: string
 }
 
+/** Either the files still needed, or the finished result. */
+export type EngineOutput =
+  | { missing: string[] }
+  | { missing: []; read: string[]; report: EngineReport; pdf?: Uint8Array; ms: number }
+
+export type FinishedOutput = Extract<EngineOutput, { read: string[] }>
+
 export interface RustEngine {
-  run(input: EngineInput): Promise<EngineOutput>
+  /**
+   * Runs one job at a time. Of the waiting jobs with a `ticket` only the one
+   * with the highest runs; the others reject. Jobs without one always run.
+   */
+  run(input: EngineInput, ticket?: number): Promise<EngineOutput>
 }
 
 export interface PreviewRequest {
@@ -28,11 +46,55 @@ export interface PreviewRequest {
   locale: string
 }
 
-/** Checks and renders one document of a workspace with the Rust engine. */
-export function createRustPreview(engine: RustEngine, provider: StorageProvider, now = () => new Date()) {
-  const readFiles = createFileReader(provider)
-  return async ({ path, source, locale }: PreviewRequest): Promise<EngineOutput> => {
-    const files = await readFiles()
-    return engine.run({ files, path, source, locale, today: localDateString(now()) })
+/** Rounds of asking for files: settings, profile, theme and its files, then spare ones. */
+const MAX_ROUNDS = 8
+
+/** A file that does not exist, or vanished while being read, is `null`. */
+async function readFile(provider: StorageProvider, path: string): Promise<Uint8Array | null> {
+  try {
+    const result = await provider.read(path)
+    if (result.ok) return result.value.bytes
+    if (result.error.code === 'not-found' || result.error.code === 'invalid-path') return null
+    throw new Error(`The workspace could not be read (${result.error.code}).`)
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'NotFoundError' || error.name === 'NotReadableError')) return null
+    throw error
+  }
+}
+
+// Counted across workspaces, since they share one engine.
+let tickets = 0
+
+/**
+ * Checks and renders documents of a workspace with the Rust engine, reading
+ * only the files the engine asks for.
+ */
+export function createRustPreview(
+  engine: RustEngine,
+  provider: StorageProvider,
+  listPaths: () => string[],
+  now = () => new Date(),
+) {
+  // What the last document read, so the next run usually needs no second round.
+  let wanted: string[] = []
+
+  /** `keep` renders for an export, which a newer preview must not replace. */
+  return async ({ path, source, locale }: PreviewRequest, { keep = false } = {}): Promise<FinishedOutput> => {
+    const own = keep ? undefined : ++tickets
+    const paths = listPaths()
+    const today = localDateString(now())
+    const files = new Map<string, Uint8Array | null>()
+    let missing = wanted
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      const bytes = await Promise.all(missing.map(file => readFile(provider, file)))
+      missing.forEach((file, index) => files.set(file, bytes[index]))
+      const output = await engine.run({ paths, files, path, source, locale, today }, own)
+      if ('read' in output) {
+        wanted = output.read
+        return output
+      }
+      missing = output.missing
+    }
+    throw new Error('The workspace changed too often to be read.')
   }
 }

@@ -75,12 +75,13 @@ them with filekit's `Folder`, goes on writing, and writes its own into
 
 ## In the web app (experimental)
 
-The editor preview can use this engine instead of the TypeScript path. It is
-a first slice of issue 79 and off by default:
+The editor can use this engine instead of the TypeScript path. It is a first
+slice of issue 79 and off by default:
 
 ```sh
 WISCH_RUST_ENGINE=1 npm run dev        # or npm run build
 WISCH_RUST_ENGINE=1 npm run test:e2e -- rust-engine
+node scripts/check-asset-sizes.mjs     # after a flagged build
 ```
 
 The build needs what `scripts/wasm-build.mjs` names; a normal build needs no
@@ -88,11 +89,15 @@ Rust and contains no Rust engine. In such a build, choose the engine in the
 browser console with `localStorage.setItem('wisch:engine', 'rust')` and
 reload. Changes to Rust code need a restart of the dev server.
 
-Only the editor's preview, and so Download PDF and Open PDF, use it. The
-problems list, the export gate, Mark as sent, agent tools and the settings
-previews still use TypeScript, so templates with Liquid-only syntax differ as
-listed below. Each render copies the workspace settings, profiles, themes,
-layouts and images into the worker.
+With it, the preview, Download PDF, Open PDF, Mark as sent and the problems
+list come from this engine. The TypeScript checker still runs: its blocking
+problems also block export while the two disagree. Agent tools, including the
+PDF they prepare, and the settings previews still use TypeScript.
+
+`Engine.run` asks for the workspace files it reads and is called again with
+them, so no other file is read or copied. The production build splits the
+module into parts and the service worker caches them only once used, so
+offline use needs one visit with the engine selected.
 
 ## Templates
 
