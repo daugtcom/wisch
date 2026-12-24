@@ -1,5 +1,8 @@
+import { createRustEngine } from 'virtual:wisch-rust-engine'
+import type { StorageProvider } from '../core/storage/provider'
 import { createRenderer } from '../render'
 import { createPreview } from '../render/preview'
+import { createRustPreview, type RustEngine } from '../render/rust/preview'
 
 let renderer: ReturnType<typeof createRenderer> | undefined
 let preview: ReturnType<typeof createPreview> | undefined
@@ -22,4 +25,23 @@ export function renderingWorkers() {
   })
   preview ??= createPreview()
   return { renderer, preview }
+}
+
+let rust: RustEngine | undefined
+const rustPreviews = new WeakMap<StorageProvider, ReturnType<typeof createRustPreview>>()
+
+/**
+ * The experimental Rust preview of a workspace: only in builds that include
+ * the engine, and only after `localStorage.setItem('wisch:engine', 'rust')`,
+ * so both engines can be compared in one build.
+ */
+export function rustPreview(provider: StorageProvider) {
+  if (!createRustEngine || localStorage.getItem('wisch:engine') !== 'rust') return undefined
+  let render = rustPreviews.get(provider)
+  if (!render) {
+    rust ??= createRustEngine()
+    render = createRustPreview(rust, provider)
+    rustPreviews.set(provider, render)
+  }
+  return render
 }

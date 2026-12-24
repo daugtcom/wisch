@@ -73,6 +73,27 @@ history and a ZIP into `fixtures/core/interop/`; `tests/interop.rs` reads
 them with filekit's `Folder`, goes on writing, and writes its own into
 `target/interop/`, which the second TypeScript test reads and extends.
 
+## In the web app (experimental)
+
+The editor preview can use this engine instead of the TypeScript path. It is
+a first slice of issue 79 and off by default:
+
+```sh
+WISCH_RUST_ENGINE=1 npm run dev        # or npm run build
+WISCH_RUST_ENGINE=1 npm run test:e2e -- rust-engine
+```
+
+The build needs what `scripts/wasm-build.mjs` names; a normal build needs no
+Rust and contains no Rust engine. In such a build, choose the engine in the
+browser console with `localStorage.setItem('wisch:engine', 'rust')` and
+reload. Changes to Rust code need a restart of the dev server.
+
+Only the editor's preview, and so Download PDF and Open PDF, use it. The
+problems list, the export gate, Mark as sent, agent tools and the settings
+previews still use TypeScript, so templates with Liquid-only syntax differ as
+listed below. Each render copies the workspace settings, profiles, themes,
+layouts and images into the worker.
+
 ## Templates
 
 Placeholders use [MiniJinja](https://docs.rs/minijinja) 3.1 without loaders,

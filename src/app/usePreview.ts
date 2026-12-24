@@ -3,7 +3,8 @@ import type { DocumentAnalysis } from '../core/agent-commands'
 import { renderAnalysis } from '../core/pipeline'
 import type { OpenedPreview, PageSize } from '../render/preview'
 import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
-import { renderingWorkers } from './render'
+import type { StorageProvider } from '../core/storage/provider'
+import { renderingWorkers, rustPreview } from './render'
 import { usePagePainter } from './usePagePainter'
 
 /** A PDF open for lazy page drawing and text lookup. */
@@ -30,9 +31,10 @@ let nextDocId = 0
  * pause. Blank placeholders render as markers and problems never stop the
  * preview. The first render also downloads the Typst compiler, so it gets its
  * own state. Page canvases are painted only while their placeholder is in the
- * preview viewport; the PDF stays open for text lookups instead.
+ * preview viewport; the PDF stays open for text lookups instead. With a
+ * `provider`, the experimental Rust engine can render instead.
  */
-export function usePreview(analysis: DocumentAnalysis | undefined) {
+export function usePreview(analysis: DocumentAnalysis | undefined, provider?: StorageProvider) {
   const container = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PreviewState>({ status: 'starting' })
   const first = useRef(true)
@@ -44,24 +46,15 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
     let cancelled = false
     const timer = setTimeout(async () => {
       if (!first.current) setState({ status: 'rendering', doc: lastDoc.current })
-      const { renderer, preview } = renderingWorkers()
+      const { preview } = renderingWorkers()
       let opened: OpenedPreview | undefined
       try {
         const start = performance.now()
-        const result = await renderAnalysis(analysis, {
-          render: async project => {
-            const compiling = performance.now()
-            const pdf = await renderer.render(project)
-            performance.measure('wisch:compile', { start: compiling })
-            return pdf
-          },
-          loadBuiltinFonts: loadBuiltinThemeFonts,
-          mode: 'preview',
-        })
+        const rust = provider && rustPreview(provider)
+        const pdf = rust ? await renderWithRust(rust, analysis) : await renderWithTypescript(analysis)
         if (cancelled) return
-        if (!result.ok) throw new Error(result.code === 'render-failed' ? result.message : 'The PDF could not be rendered.')
         // PDF.js takes ownership of the buffer it reads from.
-        opened = await preview.open(result.pdf.slice())
+        opened = await preview.open(pdf.slice())
         if (cancelled) {
           void opened.destroy()
           return
@@ -71,8 +64,8 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
         lastDoc.current = doc
         performance.measure('wisch:render', { start })
         first.current = false
-        last.current = result.pdf
-        setState({ status: 'ready', pdf: result.pdf, pages: doc.pageCount, analysis, doc })
+        last.current = pdf
+        setState({ status: 'ready', pdf, pages: doc.pageCount, analysis, doc })
         if (previous) setTimeout(() => void previous.preview.destroy().catch(() => {}), 0)
       } catch (error) {
         if (cancelled) {
@@ -87,7 +80,7 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [analysis])
+  }, [analysis, provider])
 
   // Close the open PDF when the workbench unmounts.
   useEffect(() => () => {
@@ -99,6 +92,40 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
   const doc = 'doc' in state ? state.doc : undefined
   usePagePainter(container, doc)
   return { container, state }
+}
+
+async function renderWithTypescript(analysis: DocumentAnalysis): Promise<Uint8Array> {
+  const { renderer } = renderingWorkers()
+  const result = await renderAnalysis(analysis, {
+    render: async project => {
+      const compiling = performance.now()
+      const pdf = await renderer.render(project)
+      performance.measure('wisch:compile', { start: compiling })
+      return pdf
+    },
+    loadBuiltinFonts: loadBuiltinThemeFonts,
+    mode: 'preview',
+  })
+  if (!result.ok) throw new Error(result.code === 'render-failed' ? result.message : 'The PDF could not be rendered.')
+  return result.pdf
+}
+
+async function renderWithRust(
+  render: NonNullable<ReturnType<typeof rustPreview>>,
+  analysis: DocumentAnalysis,
+): Promise<Uint8Array> {
+  const { path, source } = analysis
+  const result = await render({ path, source, locale: navigator.language })
+  measureDuration('wisch:rust-check', result.checkMs)
+  measureDuration('wisch:compile', result.renderMs)
+  // The editor's problems still come from TypeScript; show where they differ.
+  if (result.canExport !== analysis.canExport) console.warn('The Rust engine and the editor disagree on export.')
+  return result.pdf
+}
+
+/** Records time spent in a worker on the page's timeline. */
+function measureDuration(name: string, duration: number) {
+  performance.measure(name, { start: Math.max(0, performance.now() - duration), duration })
 }
 
 /** Typst reports `/main.typ:3:5: error: …`; the generated source's position means nothing to the user. */

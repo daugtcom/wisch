@@ -244,7 +244,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   // The whole render pipeline runs on the text as typed: settings, profile,
   // theme and layout from the workspace, formulas, placeholders and Typst.
   const analyzed = useAnalysis(provider, index, path, analysisText)
-  const { container, state: preview } = usePreview(analyzed?.analysis)
+  const { container, state: preview } = usePreview(analyzed?.analysis, provider)
 
   // The form comes from the selected layout's field declaration.
   const layoutFields = analyzed?.analysis.layout.declaration.fields ?? NO_FIELDS
