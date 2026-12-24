@@ -59,7 +59,7 @@ fn inaccessible_subtree_does_not_emit_deletions() {
     let mut watch = block_on(s.watch()).unwrap();
     let path = root.path().join("child");
     let mode = fs::metadata(&path).unwrap().permissions();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0)).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
     let denied = fs::read_dir(&path).is_err();
     let listing = block_on(s.list());
     let events = block_on(watch.poll());
