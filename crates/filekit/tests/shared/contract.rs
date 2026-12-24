@@ -48,7 +48,7 @@ fn normalized_bytes_are_owned() {
                 tag
             }
         );
-        assert!(matches!(s.read("./missing").await, Err(Error::NotFound(p)) if p == "missing"));
+        assert!(matches!(s.read("./missing").await, Err(Error::NotFound(p)) if p == "./missing"));
     });
 }
 
@@ -156,7 +156,7 @@ fn directories_are_not_files() {
         s.mkdir("./dir/sub").await.unwrap();
         assert!(matches!(
             s.delete_directory("dir").await,
-            Err(Error::Conflict { actual: None, .. })
+            Err(Error::DirectoryNotEmpty(p)) if p=="dir"
         ));
         s.delete_directory("dir/sub").await.unwrap();
         s.write("dir/file", b"safe", Any).await.unwrap();
@@ -166,7 +166,7 @@ fn directories_are_not_files() {
                 s.read(path).await.unwrap_err(),
                 s.delete(path, None).await.unwrap_err(),
             ] {
-                assert!(matches!(error, Error::InvalidPath(p) if p == path.trim_end_matches('/')));
+                assert!(matches!(error, Error::InvalidPath(p) if p == path));
             }
         }
         assert!(matches!(
@@ -178,6 +178,57 @@ fn directories_are_not_files() {
             Err(Error::InvalidPath(_))
         ));
         assert_eq!(s.read("dir/file").await.unwrap().bytes, b"safe");
+    });
+}
+
+#[test]
+fn watch_can_outlive_its_original_connection() {
+    block_on(async {
+        let (s, outside) = fresh();
+        let mut watch = s.watch().await.unwrap();
+        drop(s);
+        outside.put("x", b"x").await;
+        assert!(matches!(
+            watch.poll().await.unwrap().as_slice(),
+            [Event::Created { .. }]
+        ));
+    });
+}
+
+#[test]
+fn portable_creation_names() {
+    block_on(async {
+        let (s, _outside) = fresh();
+        for path in [
+            "./a/NUL.txt",
+            "a/com1",
+            "aux ",
+            "con.",
+            "conin$",
+            "LPT².log",
+            "a/name.",
+            "a/b:c",
+            "a/<",
+            "a/>",
+            "a/|",
+            "a/*",
+            "a/?",
+            "a/\"",
+            "a/\n",
+            "bad?/x",
+        ] {
+            assert!(
+                matches!(s.write(path,b"x",Any).await,Err(Error::InvalidPath(p)) if p==path),
+                "{path}"
+            );
+            assert!(matches!(s.mkdir(path).await,Err(Error::InvalidPath(p)) if p==path));
+        }
+        assert!(s.list().await.unwrap().is_empty());
+        s.write(".filekit.lock", b"mine", Any).await.unwrap();
+        s.write(".filekit-tmp-not-ours", b"mine", Any)
+            .await
+            .unwrap();
+        assert_eq!(s.list().await.unwrap().len(), 2);
     });
 }
 

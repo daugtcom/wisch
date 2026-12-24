@@ -28,7 +28,7 @@ impl State {
                 .get(&path)
                 .is_some_and(|node| node.is_none() != directory)
         {
-            return Err(Error::InvalidPath(path));
+            return Err(Error::InvalidPath(input.into()));
         }
         Ok(path)
     }
@@ -77,12 +77,16 @@ impl Storage for Memory {
     async fn read(&self, input: &str) -> Result<File> {
         let state = self.state()?;
         let path = state.resolve(input, false)?;
-        state.file(&path).cloned().ok_or(Error::NotFound(path))
+        state
+            .file(&path)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(input.into()))
     }
 
     async fn write(&self, input: &str, bytes: &[u8], expected: Expected<'_>) -> Result<Tag> {
         let mut state = self.state()?;
         let path = state.resolve(input, false)?;
+        super::check_creation(input, &path)?;
         expected.check(&path, state.file(&path).map(|file| file.tag.as_str()))?;
         state.create_parents(&path);
         state.revision += 1;
@@ -103,13 +107,17 @@ impl Storage for Memory {
         if let Some(tag) = expected {
             Expected::Tag(tag).check(&path, state.file(&path).map(|file| file.tag.as_str()))?;
         }
-        state.nodes.remove(&path).ok_or(Error::NotFound(path))?;
+        state
+            .nodes
+            .remove(&path)
+            .ok_or_else(|| Error::NotFound(input.into()))?;
         Ok(())
     }
 
     async fn mkdir(&self, input: &str) -> Result<()> {
         let mut state = self.state()?;
         let path = state.resolve(input, true)?;
+        super::check_creation(input, &path)?;
         state.create_parents(&path);
         state.nodes.insert(path, None);
         Ok(())
@@ -120,9 +128,12 @@ impl Storage for Memory {
         let path = state.resolve(input, true)?;
         let prefix = format!("{path}/");
         if state.nodes.keys().any(|key| key.starts_with(&prefix)) {
-            return Err(Error::Conflict { path, actual: None });
+            return Err(Error::DirectoryNotEmpty(input.into()));
         }
-        state.nodes.remove(&path).ok_or(Error::NotFound(path))?;
+        state
+            .nodes
+            .remove(&path)
+            .ok_or_else(|| Error::NotFound(input.into()))?;
         Ok(())
     }
 }
