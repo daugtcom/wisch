@@ -104,18 +104,17 @@ runners and stages the packages there.
 
 `.github/workflows/build.yml`:
 
-- `build` job builds **five** targets (macOS arm64 + x64 on macos-latest;
-  Linux x64 + arm64 on ubuntu-22.04, the arm64 one cross-compiled with
-  `gcc-aarch64-linux-gnu`; Windows x64 on windows-latest), runs unit
-  tests **only where the triplet matches the host**, collects licence
-  notices, archives each binary with those notices as
+- `build` job builds **five** targets, each natively (macOS arm64 on
+  macos-latest, x64 on macos-15-intel; Linux x64 on ubuntu-22.04, arm64 on
+  ubuntu-22.04-arm; Windows x64 on windows-latest), runs the unit, CLI and
+  MCP tests for each, collects licence notices, archives each binary with those notices as
   `wisch-<platform>-<version>.tar.gz|zip` plus standard `hash  name`
   SHA-256 lines, stages the npm packages and uploads `dist/` as artifacts.
 - `assemble` job collects the five direct-download archives, the six npm
   tarballs (five native packages plus the starter) and one combined
   `SHA256SUMS` into the `wisch-release` artifact, then verifies every
   checksum. It does not create a GitHub Release or publish anything.
-- `smoke` job downloads that assembled artifact, verifies its checksums,
+- `smoke` job, on all five platforms, downloads that assembled artifact, verifies its checksums,
   runs the starter tests, picks the starter and native tarballs for the
   runner, installs them **outside the repository** in the runner temp
   directory, runs `wisch --version`, `init`, `validate`, `render`, the MCP

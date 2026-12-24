@@ -6,7 +6,8 @@
 //
 // Spawns the installed `wisch mcp`, sends `initialize` and `tools/list`
 // requests over the line-delimited stdio connection, and prints the
-// responses. Exit code 0 means both rounds completed.
+// responses. Exit code 0 means both rounds completed and the server then
+// exited cleanly when stdin closed.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
@@ -30,23 +31,15 @@ const child = spawn(process.platform === 'win32' ? process.execPath : childPath,
 let buffer = '';
 let resolvedInit = false;
 let resolvedTools = false;
-let finished = false;
 
 function send(message) {
   child.stdin.write(JSON.stringify(message) + '\n');
 }
 
-function finish(code) {
-  if (finished) return;
-  finished = true;
-  clearTimeout(timer);
-  child.stdin.end();
-  try {
-    child.kill();
-  } catch {
-    // already gone
-  }
-  process.exit(code);
+function fail(message) {
+  console.error(`mcp-smoke: ${message}`);
+  child.kill();
+  process.exit(1);
 }
 
 child.stdout.on('data', (data) => {
@@ -73,18 +66,21 @@ child.stdout.on('data', (data) => {
       resolvedTools = true;
     }
   }
-  if (resolvedInit && resolvedTools) finish(0);
+  // Closing stdin must shut the server down; its exit code is checked below.
+  if (resolvedInit && resolvedTools) child.stdin.end();
 });
 
 child.on('exit', (code, signal) => {
-  finish(signal ? 128 : code ?? 1);
+  clearTimeout(timer);
+  const answered = resolvedInit && resolvedTools;
+  if (!answered || code !== 0) {
+    console.error(`mcp-smoke: server exited (code=${code} signal=${signal}, answered=${answered})`);
+    process.exitCode = 1;
+  }
 });
 
 // Give up after 10 seconds.
-const timer = setTimeout(() => {
-  console.error('mcp-smoke: timed out');
-  finish(1);
-}, 10000);
+const timer = setTimeout(() => fail('timed out'), 10000);
 
 // Start: initialize handshake.
 send({

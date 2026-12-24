@@ -28,11 +28,11 @@ jobs:
         include:
           - os: macos-latest
             triplet: aarch64-apple-darwin
-          - os: macos-latest
+          - os: macos-15-intel
             triplet: x86_64-apple-darwin
           - os: ubuntu-22.04
             triplet: x86_64-unknown-linux-gnu
-          - os: ubuntu-22.04
+          - os: ubuntu-22.04-arm
             triplet: aarch64-unknown-linux-gnu
           - os: windows-latest
             triplet: x86_64-pc-windows-msvc
@@ -45,26 +45,14 @@ jobs:
           cache: npm
       - name: Install Rust target
         shell: bash
-        run: rustup target add ${{ matrix.triplet }}
-      - name: Install Linux cross linker (arm64 only)
-        if: matrix.triplet == 'aarch64-unknown-linux-gnu'
-        shell: bash
-        run: sudo apt-get install -y gcc-aarch64-linux-gnu
+        run: rustup target add --toolchain stable ${{ matrix.triplet }}
       - name: Build wisch-cli
         shell: bash
-        env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: cargo +stable build --locked --release -p wisch-cli --bin wisch --target ${{ matrix.triplet }}
-      - name: Unit tests (native host arch only)
+      # Every runner matches its target, so each published binary is tested.
+      - name: Unit, CLI and MCP tests
         shell: bash
-        run: |
-          set -e
-          host=$(rustc -vV | awk '/^host:/{print $2}')
-          if [[ "${{ matrix.triplet }}" == "$host" ]]; then
-            cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test mcp --target ${{ matrix.triplet }}
-          else
-            echo "Skipping tests for cross-compiled ${{ matrix.triplet }} (host is $host)"
-          fi
+        run: cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test mcp --target ${{ matrix.triplet }}
       - name: Collect third-party notices
         shell: bash
         run: node packaging/collect-notices.mjs --out target/notices
@@ -131,7 +119,9 @@ jobs:
           rm -rf dist
           mkdir -p dist/direct dist/npm
           find "$RUNNER_TEMP/wisch-artifacts" -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec cp {} dist/direct/ \;
-          find "$RUNNER_TEMP/wisch-artifacts" -type f -name '*.tgz' -exec cp {} dist/npm/ \;
+          # Every build job packs the starter; take it from one fixed job.
+          find "$RUNNER_TEMP/wisch-artifacts" -type f -name 'daugt-wisch-*.tgz' -exec cp {} dist/npm/ \;
+          cp "$RUNNER_TEMP/wisch-artifacts/wisch-x86_64-unknown-linux-gnu-ubuntu-22.04/wisch-${WISCH_VERSION}.tgz" dist/npm/
           find "$RUNNER_TEMP/wisch-artifacts" -type f -name SHA256SUMS -exec cat {} + | sort -k2 > dist/SHA256SUMS
           test "$(find dist/direct -type f | wc -l)" -eq 5
           test "$(find dist/npm -type f -name '*.tgz' | wc -l)" -eq 6
@@ -150,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-22.04, windows-latest]
+        os: [macos-latest, macos-15-intel, ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -175,7 +165,13 @@ jobs:
           root="$RUNNER_TEMP/wisch-release"
           starter="$root/npm/wisch-${WISCH_VERSION}.tgz"
           case "$RUNNER_OS" in
-            Linux) native="$root/npm/daugt-wisch-linux-x64-${WISCH_VERSION}.tgz" ;;
+            Linux)
+              case "$(uname -m)" in
+                aarch64) native="$root/npm/daugt-wisch-linux-arm64-${WISCH_VERSION}.tgz" ;;
+                x86_64) native="$root/npm/daugt-wisch-linux-x64-${WISCH_VERSION}.tgz" ;;
+                *) echo "Unsupported Linux architecture: $(uname -m)"; exit 1 ;;
+              esac
+              ;;
             macOS)
               case "$(uname -m)" in
                 arm64) native="$root/npm/daugt-wisch-darwin-arm64-${WISCH_VERSION}.tgz" ;;

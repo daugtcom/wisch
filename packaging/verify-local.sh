@@ -13,7 +13,10 @@ size() {
 
 cd "$REPO"
 echo "=== Build host binary ==="
-cargo build --release -p wisch-cli
+# Build for the explicit host triplet: staging prefers target/<triplet>, so a
+# plain build could leave an older binary there to be packed instead.
+HOST=$(rustc -vV | awk '/^host:/{print $2}')
+cargo build --locked --release -p wisch-cli --target "$HOST"
 node packaging/collect-notices.mjs --out target/notices
 
 echo "=== Stage npm packages ==="
