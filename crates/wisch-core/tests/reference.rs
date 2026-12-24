@@ -18,6 +18,8 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
             let at_line_start = inputs[1].as_bool().unwrap_or(true);
             json!(placeholders::escape(first, at_line_start))
         }
+        "markdownToTypst" => markdown::to_typst(first),
+        "markdownToHtml" => json!(markdown::to_html(first)),
         "computeFormulas" => formulas::compute(&inputs[0]),
         "parseDocument" => document::parse(first, second),
         "recordSettings" => {

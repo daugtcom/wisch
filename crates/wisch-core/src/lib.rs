@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 pub mod diagnostics;
 pub mod document;
 pub mod formulas;
+pub mod markdown;
 pub mod placeholders;
 pub mod render;
 pub mod settings;
