@@ -319,12 +319,12 @@ impl<S: Storage> AgentCommands<'_, S> {
 
     pub async fn render_preview(&self, input: &Value) -> Result<Preview, AgentError> {
         let analyzed = self.analyze(input).await?;
-        let output = self.render(&analyzed)?;
-        Ok(Preview {
-            page_count: output.page_count,
-            pages: output.pages,
-            warnings: output.warnings,
-        })
+        let renderer = self
+            .renderer
+            .ok_or_else(|| AgentError::new(Code::NotSupported, "No renderer is configured."))?;
+        renderer
+            .render_preview(&analyzed.analysis, &self.clock.today())
+            .map_err(|message| AgentError::new(Code::RenderFailed, message))
     }
 
     pub async fn save_version(&self, input: &Value) -> Result<Value, AgentError> {

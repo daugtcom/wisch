@@ -22,7 +22,14 @@ serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 typst = "=0.14.2"
 typst-pdf = "=0.14.2"
+typst-render = { version = "=0.14.2", optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg"], optional = true }
 unicode-normalization = "0.1"
+
+[features]
+# Small JPEG page images for `render_preview`, as the web app's preview
+# makes them. Off by default to keep the browser engine small.
+pages = ["dep:typst-render", "dep:image"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"

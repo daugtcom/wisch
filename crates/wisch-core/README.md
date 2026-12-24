@@ -275,8 +275,9 @@ their pure functions replay without a difference):
 23. `normalize` also rejects filekit's temporary names
     (`.filekit-tmp-` and 32 hex digits) and, on Windows, names Windows
     cannot store.
-24. Agent tools: `render_preview` has no page images and no warnings yet
-    (the Rust engine makes PDFs only; Typst warnings are not passed on).
+24. Agent tools: `render_preview` includes up to six JPEG page images with
+    the `pages` feature (enabled by the CLI, off for the browser build).
+    Typst warnings are not passed on yet.
     PDF and page bytes in `call` results are base64. An unknown tool name is
     `invalid-input`. Folder-only storage failures (permission denied for
     one entry, lock timeout, I/O) are `internal` with the message. A

@@ -24,6 +24,9 @@ pub enum RenderError {
     Compile(String),
     #[error("Could not write PDF: {0}")]
     Pdf(String),
+    #[cfg(feature = "pages")]
+    #[error("Could not make a page image: {0}")]
+    Image(String),
 }
 #[derive(Default)]
 pub struct Project {
@@ -99,6 +102,41 @@ impl Compiler {
         })
     }
     pub fn compile(&self, project: &Project, day: &str) -> Result<Pdf, RenderError> {
+        let doc = self.layout(project, day)?;
+        let bytes = typst_pdf::pdf(&doc, &Default::default()).map_err(|errors| {
+            RenderError::Pdf(
+                errors
+                    .iter()
+                    .map(|e| e.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )
+        })?;
+        Ok(Pdf {
+            bytes,
+            pages: doc.pages.len(),
+        })
+    }
+
+    /// Count all pages, but rasterize only the first few and skip PDF encoding.
+    #[cfg(feature = "pages")]
+    pub fn preview(
+        &self,
+        project: &Project,
+        day: &str,
+    ) -> Result<(usize, Vec<Vec<u8>>), RenderError> {
+        let doc = self.layout(project, day)?;
+        let images = doc
+            .pages
+            .iter()
+            .take(pages::PREVIEW_MAX_PAGES)
+            .map(pages::jpeg)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((doc.pages.len(), images))
+    }
+
+    /// Lay out the project into pages.
+    fn layout(&self, project: &Project, day: &str) -> Result<PagedDocument, RenderError> {
         let extra: Vec<_> = project
             .fonts
             .iter()
@@ -129,7 +167,7 @@ impl Compiler {
             files,
             today,
         };
-        let doc = typst::compile::<PagedDocument>(&world)
+        typst::compile::<PagedDocument>(&world)
             .output
             .map_err(|errors| {
                 RenderError::Compile(
@@ -139,19 +177,45 @@ impl Compiler {
                         .collect::<Vec<_>>()
                         .join("\n"),
                 )
-            })?;
-        let bytes = typst_pdf::pdf(&doc, &Default::default()).map_err(|errors| {
-            RenderError::Pdf(
-                errors
-                    .iter()
-                    .map(|e| e.message.as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
+            })
+    }
+}
+
+/// Page images for previews.
+#[cfg(feature = "pages")]
+mod pages {
+    use super::RenderError;
+    use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
+    use typst::layout::Page;
+
+    pub const PREVIEW_MAX_PAGES: usize = 6;
+    pub const PREVIEW_WIDTH: f32 = 700.0;
+    const QUALITY: u8 = 80;
+
+    /// Bound both dimensions, including for custom paper sizes.
+    pub fn jpeg(page: &Page) -> Result<Vec<u8>, RenderError> {
+        let width_pt = page.frame.width().to_pt() as f32;
+        let height_pt = page.frame.height().to_pt() as f32;
+        let scale = (PREVIEW_WIDTH / width_pt.max(1.0)).min(1400.0 / height_pt.max(1.0));
+        let pixmap = typst_render::render(page, scale);
+        // Pixels are premultiplied RGBA; put them on white.
+        let rgb: Vec<u8> = pixmap
+            .data()
+            .chunks_exact(4)
+            .flat_map(|px| {
+                let paper = 255 - px[3];
+                [0, 1, 2].map(|i| px[i].saturating_add(paper))
+            })
+            .collect();
+        let mut out = Vec::new();
+        JpegEncoder::new_with_quality(&mut out, QUALITY)
+            .write_image(
+                &rgb,
+                pixmap.width(),
+                pixmap.height(),
+                ExtendedColorType::Rgb8,
             )
-        })?;
-        Ok(Pdf {
-            bytes,
-            pages: doc.pages.len(),
-        })
+            .map_err(|e| RenderError::Image(e.to_string()))?;
+        Ok(out)
     }
 }

@@ -67,9 +67,18 @@ pub struct RenderOutput {
 
 pub trait Renderer {
     fn render(&self, analysis: &Analysis, today: &str) -> Result<RenderOutput, String>;
+
+    fn render_preview(&self, analysis: &Analysis, today: &str) -> Result<Preview, String> {
+        let output = self.render(analysis, today)?;
+        Ok(Preview {
+            page_count: output.page_count,
+            pages: output.pages,
+            warnings: output.warnings,
+        })
+    }
 }
 
-/// The Rust engine. It makes the PDF but no page images.
+/// The Rust engine. Page images need the `pages` feature.
 impl Renderer for crate::render::Compiler {
     fn render(&self, analysis: &Analysis, today: &str) -> Result<RenderOutput, String> {
         let project = crate::pipeline::compose(analysis);
@@ -78,6 +87,17 @@ impl Renderer for crate::render::Compiler {
             pdf: pdf.bytes,
             page_count: pdf.pages,
             pages: Vec::new(),
+            warnings: Vec::new(),
+        })
+    }
+
+    #[cfg(feature = "pages")]
+    fn render_preview(&self, analysis: &Analysis, today: &str) -> Result<Preview, String> {
+        let project = crate::pipeline::compose(analysis);
+        let (page_count, pages) = self.preview(&project, today).map_err(|e| e.to_string())?;
+        Ok(Preview {
+            page_count,
+            pages,
             warnings: Vec::new(),
         })
     }
