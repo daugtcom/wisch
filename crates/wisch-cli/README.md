@@ -10,10 +10,62 @@ wisch validate bids/offer.md  # problems with file, line and a fix
 wisch render bids/offer.md    # bids/offer.pdf; -o, --force, --watch
 wisch fields invoice          # the fields a layout reads
 wisch guide                   # the format guide for documents
+wisch mcp --read-only         # serve this folder to an MCP client
 ```
 
 `--workspace <dir>` picks the folder (the current one by default) and
 `--json` prints results in the shape the agent tools use.
+
+## Connect an assistant
+
+Put `wisch` on your PATH, or replace it after `--` with the full path to
+the executable. Pick the command for your client, replacing `/path/to/docs`
+with the absolute path to the folder containing your documents:
+
+```sh
+claude mcp add --transport stdio wisch -- wisch mcp --workspace /path/to/docs
+codex mcp add wisch -- wisch mcp --workspace /path/to/docs
+opencode mcp add wisch -- wisch mcp --workspace /path/to/docs
+```
+
+Check with `claude mcp get wisch`, `codex mcp list` or `opencode mcp list`.
+Try asking: “Use Wisch to list this folder and check `bids/offer.md`.”
+The client starts Wisch over stdio. The folder is fixed until the client
+restarts the server; without `--workspace` it is the process's working
+directory, which can differ from the folder you have open.
+
+Append `--read-only` to offer just `list_workspace`, `read_file`,
+`get_layout_fields`, `validate` and `render_preview`. Otherwise all
+[twelve tools](../../docs/spec/agent-commands.md) are available. An edit
+using an outdated version returns `stale`: read the file again before
+retrying. Only a person can mark a document as sent.
+
+`render_preview` returns the page count and up to six JPEG images in MCP
+image blocks. `prepare_export` checks and compiles the document and records
+an export in history, so it requires write access. It returns instructions
+instead of PDF bytes. To save the file, run `wisch render bids/offer.md`
+in the workspace. The compiler loads on the first preview or export.
+
+### Desktop apps
+
+In Claude Desktop, use **Settings → Developer → Edit Config** and merge
+this entry into `claude_desktop_config.json`, then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "wisch": {
+      "command": "/absolute/path/to/wisch",
+      "args": ["mcp", "--workspace", "/path/to/docs", "--read-only"]
+    }
+  }
+}
+```
+
+For ChatGPT workspaces with [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels),
+configure the tunnel client to launch the same stdio command and arguments.
+Choose **Tunnel** when [connecting the app](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt).
+`wisch mcp` itself does not expose an HTTP endpoint.
 
 ## For scripts
 
