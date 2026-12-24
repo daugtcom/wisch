@@ -27,19 +27,6 @@ async function findEntry(provider: StorageProvider, documentPath: string, entryI
   return { ok: true, value: found }
 }
 
-function bodyStartOffset(source: string): number {
-  const lines = source.split('\n')
-  if (lines.length === 0 || lines[0].trim() !== '---') return source.length
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i].trim() === '---') {
-      let off = 0
-      for (let j = 0; j <= i; j++) off += lines[j].length + 1
-      return off
-    }
-  }
-  return source.length
-}
-
 /** Restore the whole document from a history entry, recording a new named entry. */
 export async function restoreEntry(
   provider: StorageProvider,
@@ -57,26 +44,44 @@ export async function restoreEntry(
 
   const curRes = await readCurrentSource(provider, docPath)
   if (!curRes.ok) return curRes
-  const curVersionTag = curRes.value.versionTag
+  return commit(provider, docPath, curRes.value, entryId, source, options.currentVersionTag, options.now)
+}
 
-  const expectedVersionTag = options.currentVersionTag ?? curVersionTag
-
-  const writeRes = await writeText(provider, docPath, source, expectedVersionTag)
-  if (!writeRes.ok) {
-    const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: expectedVersionTag } }
-    return { ok: false, error: err }
+/**
+ * Records the current text (skipped when it equals the latest entry), writes
+ * the restored source if the document is still at the expected version, then
+ * records the named "Restored from" entry. Nothing is written when stale.
+ */
+async function commit(
+  provider: StorageProvider,
+  docPath: string,
+  current: { text: string; versionTag: string },
+  entryId: string,
+  source: string,
+  currentVersionTag: string | undefined,
+  now: Date = new Date(),
+): Promise<any> {
+  const expected = currentVersionTag ?? current.versionTag
+  if (expected !== current.versionTag) {
+    return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: current.versionTag } }
   }
 
-  const entryMeta = await findEntry(provider, documentPath, entryId)
+  const entryMeta = await findEntry(provider, docPath, entryId)
   if (!entryMeta.ok) return { ok: false, error: { code: 'not-found', path: docPath } }
   const name = shortRestoredName(entryMeta.value.createdAt)
 
-  const recordRes = await recordEntry(provider, documentPath, source, {
-    kind: 'named',
-    name,
-    now: options.now ?? new Date(),
-  })
+  // Text the user typed may never have been recorded; keep it before overwriting.
+  const kept = await recordEntry(provider, docPath, current.text, { kind: 'idle', now })
+  if (!kept.ok) return kept
+
+  const writeRes = await writeText(provider, docPath, source, expected)
+  if (!writeRes.ok) {
+    const err = writeRes.error
+    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag: err.actualVersionTag } }
+    return { ok: false, error: err }
+  }
+
+  const recordRes = await recordEntry(provider, docPath, source, { kind: 'named', name, now })
   if (!recordRes.ok) return recordRes
   return { ok: true, value: { source, entry: recordRes.value } }
 }
@@ -250,7 +255,6 @@ export async function restoreField(
   const curRes = await readCurrentSource(provider, docPath)
   if (!curRes.ok) return curRes
   const curSource = curRes.value.text
-  const curVersionTag = curRes.value.versionTag
 
   const structural = !entryField.found || segments.some(isArrayIndex)
   let newSource: string
@@ -267,24 +271,7 @@ export async function restoreField(
     newSource = rewritten.source
   }
 
-  const writeRes = await writeText(provider, documentPath, newSource, currentVersionTag ?? curVersionTag)
-  if (!writeRes.ok) {
-    const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag } }
-    return { ok: false, error: err }
-  }
-
-  const entryMeta = await findEntry(provider, documentPath, entryId)
-  if (!entryMeta.ok) return { ok: false, error: { code: 'not-found', path: docPath } }
-  const name = shortRestoredName(entryMeta.value.createdAt)
-
-  const recordRes = await recordEntry(provider, documentPath, newSource, {
-    kind: 'named',
-    name,
-    now: new Date(),
-  })
-  if (!recordRes.ok) return recordRes
-  return { ok: true, value: { source: newSource, entry: recordRes.value } }
+  return commit(provider, docPath, curRes.value, entryId, newSource, currentVersionTag)
 }
 
 /** Restore selected word-level text changes from the compare view (body only). */
@@ -302,7 +289,6 @@ export async function restoreTextChanges(
   const curRes = await readCurrentSource(provider, docPath)
   if (!curRes.ok) return curRes
   const curSource = curRes.value.text
-  const curVersionTag = curRes.value.versionTag
 
   const entryRes = await readEntry(provider, documentPath, entryId)
   if (!entryRes.ok) return entryRes
@@ -327,25 +313,9 @@ export async function restoreTextChanges(
   }
   const newBody = rebuilt.join('')
 
-  const frontEnd = bodyStartOffset(curSource)
-  const newSource = curSource.slice(0, frontEnd) + newBody
+  // The body as compareEntries saw it; without frontmatter that is the whole source.
+  const oldBody = parseDocument(curSource, documentPath).body
+  const newSource = curSource.slice(0, curSource.length - oldBody.length) + newBody
 
-  const writeRes = await writeText(provider, documentPath, newSource, currentVersionTag ?? curVersionTag)
-  if (!writeRes.ok) {
-    const err = writeRes.error
-    if (err.code === 'conflict') return { ok: false, error: { code: 'stale', path: docPath, currentVersionTag } }
-    return { ok: false, error: err }
-  }
-
-  const entryMeta = await findEntry(provider, documentPath, entryId)
-  if (!entryMeta.ok) return { ok: false, error: { code: 'not-found', path: docPath } }
-  const name = shortRestoredName(entryMeta.value.createdAt)
-
-  const recordRes = await recordEntry(provider, documentPath, newSource, {
-    kind: 'named',
-    name,
-    now: new Date(),
-  })
-  if (!recordRes.ok) return recordRes
-  return { ok: true, value: { source: newSource, entry: recordRes.value } }
+  return commit(provider, docPath, curRes.value, entryId, newSource, currentVersionTag)
 }

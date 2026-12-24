@@ -9,7 +9,8 @@ import type {
 /**
  * Sets the `template` field in a markdown source's frontmatter.
  *
- * If the source already has a `template:` line, its value is replaced.
+ * If the source already has a top-level `template:` field, it is replaced,
+ * including any lines of a multi-line value.
  * If the source has a frontmatter block but no `template:` line, the line
  * is appended at the end of the frontmatter.
  * If the source has no frontmatter block, one is created with `template:`.
@@ -42,16 +43,14 @@ export function setTemplateField(source: string, templateId: string): string {
   }
 
   // Frontmatter body lines are between the opening and closing `---`.
+  const field = `template: ${stringify(templateId).trimEnd()}`;
   const fmBody = lines.slice(1, closingIdx);
-  const hasTemplateLine = fmBody.some((line) => line.trim().startsWith('template:'));
-  if (!hasTemplateLine) {
-    fmBody.push(`template: ${stringify(templateId).trimEnd()}`);
+  const ranges = templateFieldRanges(fmBody);
+  if (ranges.length === 0) {
+    fmBody.push(field);
   } else {
-    for (let i = 0; i < fmBody.length; i++) {
-      if (fmBody[i].trim().startsWith('template:')) {
-        fmBody[i] = `template: ${stringify(templateId).trimEnd()}`;
-      }
-    }
+    // Replace each top-level `template:` field, with all lines of its value.
+    for (let r = ranges.length - 1; r >= 0; r--) fmBody.splice(ranges[r][0], ranges[r][1] - ranges[r][0], field);
   }
 
   const next = [...lines.slice(0, 1), ...fmBody, ...lines.slice(closingIdx)];
@@ -59,10 +58,12 @@ export function setTemplateField(source: string, templateId: string): string {
 }
 
 /**
- * Removes the `template` line from a markdown source's frontmatter, if present.
+ * Removes the top-level `template` field from a markdown source's frontmatter,
+ * if present.
  *
- * Only the `template:` line is removed; all other bytes (including other
- * frontmatter fields, the `---` markers, and the body) remain unchanged.
+ * Only the field's lines are removed; all other bytes (including other
+ * frontmatter fields, nested `template:` keys, the `---` markers, and the
+ * body) remain unchanged.
  */
 export function removeTemplateField(source: string): string {
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
@@ -85,14 +86,48 @@ export function removeTemplateField(source: string): string {
     return source;
   }
 
-  // Remove the `template:` line(s) from the frontmatter body.
-  const next = lines.filter((line) => {
-    if (line.trim() === '---') return true;
-    if (line.trim().startsWith('template:')) return false;
-    return true;
-  });
+  // Remove the top-level `template:` field(s), with all lines of their value.
+  // Lines after the closing `---` belong to the body and stay untouched.
+  const fmBody = lines.slice(1, closingIdx);
+  const ranges = templateFieldRanges(fmBody);
+  for (let r = ranges.length - 1; r >= 0; r--) fmBody.splice(ranges[r][0], ranges[r][1] - ranges[r][0]);
+  const next = [lines[0], ...fmBody, ...lines.slice(closingIdx)];
 
   return next.join(newline) + trailingNewline(source);
+}
+
+function indentOf(line: string): number {
+  return line.length - line.trimStart().length;
+}
+
+/**
+ * Finds the top-level `template:` fields in the frontmatter lines, as
+ * `[start, end)` line ranges that include a multi-line value (indented lines,
+ * or `- ` items right below the key). A `template:` key nested in another
+ * field is not top-level and is left alone.
+ */
+function templateFieldRanges(fmBody: string[]): Array<[number, number]> {
+  const first = fmBody.find((line) => line.trim() !== '' && !line.trimStart().startsWith('#'));
+  if (first === undefined) return [];
+  const top = indentOf(first);
+  const ranges: Array<[number, number]> = [];
+  for (let i = 0; i < fmBody.length; i++) {
+    const line = fmBody[i];
+    if (indentOf(line) !== top || !/^template:(\s|$)/.test(line.slice(top))) continue;
+    const valueOnNextLines = line.slice(top + 'template:'.length).trim() === '';
+    let end = i + 1;
+    for (let j = i + 1; j < fmBody.length; j++) {
+      const next = fmBody[j];
+      if (next.trim() === '') continue;
+      const indent = indentOf(next);
+      const listItem = valueOnNextLines && indent === top && /^-(\s|$)/.test(next.slice(top));
+      if (indent <= top && !listItem) break;
+      end = j + 1;
+    }
+    ranges.push([i, end]);
+    i = end - 1;
+  }
+  return ranges;
 }
 
 /** Split `source` into lines (without line-break suffixes). */

@@ -78,6 +78,12 @@ export async function recordEntry(
     if (!latestSource.ok) {
       if (latestSource.error.code !== 'not-found') return latestSource
     } else if (bytesEqual(latestSource.value.bytes, new TextEncoder().encode(source))) {
+      // An earlier record may have stopped before writing the index; link the
+      // folder now so its entries are listed again.
+      if (isNewMapping) {
+        const indexWritten = await writeIndex(provider, { ...index.value.map, [docPath]: folder }, index.value.versionTag)
+        if (!indexWritten.ok) return indexWritten
+      }
       return { ok: true, value: null }
     }
   }
