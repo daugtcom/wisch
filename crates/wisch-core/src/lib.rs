@@ -8,10 +8,12 @@ mod js;
 pub mod layouts;
 pub mod markdown;
 mod paths;
+pub mod pipeline;
 pub mod placeholders;
 pub mod render;
 pub mod settings;
 pub mod theme;
+pub mod workspace;
 
 fn text(v: &Value) -> &str {
     v.as_str().unwrap_or_default()

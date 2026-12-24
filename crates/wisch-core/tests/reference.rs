@@ -42,6 +42,7 @@ fn replay(name: &str, inputs: &Value) -> Option<Value> {
             json!(assets::rewrite_image_paths(first, &map))
         }
         "resolveRenderAssets" => resolve_assets(inputs),
+        "typstValue" => json!(pipeline::typst_value(&inputs[0])),
         "computeFormulas" => formulas::compute(&inputs[0]),
         "parseDocument" => document::parse(first, second),
         "recordSettings" => {
@@ -184,6 +185,23 @@ fn resolve_assets(inputs: &Value) -> Value {
     result
 }
 
+/// Recorded calls whose input JSON cannot express what TypeScript passed,
+/// with the reason. The recorder writes a `Date` as an ISO string and `NaN`
+/// as `null`; neither can come from YAML or JSON input in Rust.
+const NOT_APPLICABLE: [(&str, &str); 2] = [
+    ("typstValue", r#"["2026-12-21T00:00:00.000Z"]"#),
+    (
+        "typstValue",
+        r#"[{"a":[1,null],"b":[],"c":{},"d":null,"e":"x\"y","f":true,"g":1e+21,"h":null,"i":" "}]"#,
+    ),
+];
+
+fn not_applicable(name: &str, line: &str) -> bool {
+    NOT_APPLICABLE
+        .iter()
+        .any(|(n, inputs)| *n == name && line.contains(&format!("\"inputs\":{inputs}")))
+}
+
 #[test]
 fn reference() -> Result<(), serde_json::Error> {
     let mut failures = 0;
@@ -196,6 +214,9 @@ fn reference() -> Result<(), serde_json::Error> {
     {
         let case: Value = serde_json::from_str(line)?;
         let name = text(&case["name"]);
+        if not_applicable(name, line) {
+            continue;
+        }
         let Some(actual) = replay(name, &case["inputs"]) else {
             not_replayed.insert(name.to_owned());
             continue;
@@ -213,6 +234,18 @@ fn reference() -> Result<(), serde_json::Error> {
     }
     println!("{count} calls replayed; not replayed: {not_replayed:?}");
     assert_eq!(failures, 0);
+    // These are replayed by the frontmatter crate's own tests.
+    let elsewhere = [
+        "formatScalar",
+        "frontmatterRegion",
+        "getFieldValue",
+        "replaceFrontmatterText",
+        "setFieldValue",
+    ];
+    assert_eq!(
+        not_replayed,
+        elsewhere.iter().map(|n| n.to_string()).collect()
+    );
 
     let mut listed: Vec<Value> = serde_json::from_str(include_str!("differences.json"))?;
     for entry in &mut listed {
