@@ -415,3 +415,51 @@ pub fn set(source: &str, path: &[Value], value: Option<&Value>) -> Result<String
     }
     replace(source, &next)
 }
+
+/// The 1-based line where the value at `path` is written in `yaml`, or its
+/// key for a mapping entry. Where the full path cannot be found, the deepest
+/// part that exists is used. Path parts are keys or list indexes.
+pub fn line_of(yaml: &str, path: &[Value]) -> usize {
+    let Ok(doc) = yaml.parse::<Document>() else {
+        return 1;
+    };
+    let Some(root) = doc.as_mapping().map(|m| YamlNode::Mapping(m.clone())) else {
+        let start = doc.byte_range().start as usize;
+        return line_at(yaml, start);
+    };
+    for length in (0..=path.len()).rev() {
+        if let Some(offset) = locate(&root, &path[..length]) {
+            return line_at(yaml, offset);
+        }
+    }
+    1
+}
+
+/// Byte offset of the key (for mapping entries) or value at `path`.
+fn locate(root: &YamlNode, path: &[Value]) -> Option<usize> {
+    let Some((last, parents)) = path.split_last() else {
+        return Some(root.byte_range().start as usize);
+    };
+    let mut node = root.clone();
+    for part in parents {
+        node = child(&node, part)?;
+    }
+    if let (Some(map), Some(key)) = (node.as_mapping(), last.as_str()) {
+        let entry = map.entries().find(|e| e.key_matches(key))?;
+        return Some(entry.key_node()?.byte_range().start as usize);
+    }
+    Some(child(&node, last)?.byte_range().start as usize)
+}
+
+fn child(node: &YamlNode, part: &Value) -> Option<YamlNode> {
+    match (node.as_mapping(), node.as_sequence()) {
+        (Some(map), _) => map.get(part.as_str()?),
+        (_, Some(list)) => list.get(usize::try_from(part.as_u64()?).ok()?),
+        _ => None,
+    }
+}
+
+fn line_at(text: &str, offset: usize) -> usize {
+    text.get(..offset)
+        .map_or(1, |before| before.matches('\n').count() + 1)
+}

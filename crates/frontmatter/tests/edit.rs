@@ -52,3 +52,22 @@ fn exact_decimals() -> Result<(), frontmatter::Error> {
     assert_eq!(data["big"].as_f64(), Some(1000.0));
     Ok(())
 }
+
+#[test]
+fn lines_of_paths() {
+    let yaml = "fields:\n  title: string\n  items:\n    type: list\n    of: { a: 1 }\nlist:\n  - x\n  - y\n";
+    assert_eq!(
+        frontmatter::line_of(yaml, &[json!("fields"), json!("items"), json!("type")]),
+        4
+    );
+    assert_eq!(
+        frontmatter::line_of(yaml, &[json!("fields"), json!("title")]),
+        2
+    );
+    assert_eq!(
+        frontmatter::line_of(yaml, &[json!("fields"), json!("missing"), json!("x")]),
+        1
+    );
+    assert_eq!(frontmatter::line_of(yaml, &[json!("list"), json!(1)]), 8);
+    assert_eq!(frontmatter::line_of(yaml, &[]), 1);
+}
