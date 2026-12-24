@@ -59,6 +59,13 @@ fn exact_inputs() {
         output["markdown"],
         "9007199254740993.115 / €9,007,199,254,740,993.12 / €59.97"
     );
+    // Typed decimals print with the digits as written.
+    let typed = document::parse("---\nprice: 0.10\nflat: 150.00\n---\n", "doc.md");
+    let typed_context = json!({"data": typed["data"], "locale": "en-GB"});
+    assert_eq!(
+        fill("{{ price }} {{ flat }}", &typed_context)["markdown"],
+        "0.10 150.00"
+    );
     let product = fill("{{ quantity * unit_price }}", &context);
     assert!(first_problem(&product).1.contains("frontmatter formula"));
 }
