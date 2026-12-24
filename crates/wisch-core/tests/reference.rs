@@ -234,7 +234,8 @@ fn reference() -> Result<(), serde_json::Error> {
     }
     println!("{count} calls replayed; not replayed: {not_replayed:?}");
     assert_eq!(failures, 0);
-    // These are replayed by the frontmatter crate's own tests.
+    // These are replayed by the frontmatter crate's own tests, and the
+    // workspace, history and agent parts by tests/reference_workspace.rs.
     let elsewhere = [
         "formatScalar",
         "frontmatterRegion",
@@ -242,10 +243,14 @@ fn reference() -> Result<(), serde_json::Error> {
         "replaceFrontmatterText",
         "setFieldValue",
     ];
-    assert_eq!(
-        not_replayed,
-        elsewhere.iter().map(|n| n.to_string()).collect()
-    );
+    let workspace_parts = include_str!("reference_workspace_names.txt");
+    let expected: BTreeSet<String> = elsewhere
+        .iter()
+        .copied()
+        .chain(workspace_parts.split_whitespace())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(not_replayed, expected);
 
     let mut listed: Vec<Value> = serde_json::from_str(include_str!("differences.json"))?;
     for entry in &mut listed {
