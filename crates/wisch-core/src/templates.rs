@@ -64,52 +64,41 @@ async fn create(storage: &impl Storage, target: &str, text: &str) -> Result<Tag,
     }
 }
 
-/// Set `template: <id>` in the frontmatter: replace an existing
-/// `template:` line, or add one at the end of the frontmatter, or create a
-/// frontmatter with only this field.
+/// Set `template: <id>` in the frontmatter: replace the top-level
+/// `template` field with all lines of its value, or add one at the end of
+/// the frontmatter, or create a frontmatter with only this field. A
+/// `template:` key nested in another field is left alone.
 pub fn set_template_field(source: &str, template_id: &str) -> String {
     let newline = newline_of(source);
     let field = format!("template: {}", frontmatter::scalar(&json!(template_id)));
+    if let Some(span) = frontmatter::field_span(source, "template") {
+        return format!(
+            "{}{field}{newline}{}",
+            &source[..span.start],
+            &source[span.end..]
+        );
+    }
     let lines = split_lines(source);
     let Some(closing) = closing_line(&lines) else {
         let mut all = vec!["---".to_owned(), field, "---".to_owned()];
         all.extend(lines);
         return all.join(newline) + trailing_newline(source);
     };
-    let mut fields: Vec<String> = lines[1..closing].to_vec();
-    if fields.iter().any(|line| is_template_line(line)) {
-        for line in fields.iter_mut().filter(|line| is_template_line(line)) {
-            line.clone_from(&field);
-        }
-    } else {
-        fields.push(field);
-    }
-    let mut all = vec![lines[0].clone()];
-    all.extend(fields);
+    let mut all: Vec<String> = lines[..closing].to_vec();
+    all.push(field);
     all.extend_from_slice(&lines[closing..]);
     all.join(newline) + trailing_newline(source)
 }
 
-/// Remove `template:` lines from the frontmatter. Other bytes stay; the
-/// body is never touched (the TypeScript core also drops body lines that
-/// start with `template:`).
+/// Remove the top-level `template` field, with every line of its value.
+/// Nested `template:` keys and the body stay as they are.
 pub fn remove_template_field(source: &str) -> String {
-    let lines = split_lines(source);
-    let Some(closing) = closing_line(&lines) else {
-        return source.to_owned();
-    };
-    let kept: Vec<&String> = lines
-        .iter()
-        .enumerate()
-        .filter(|(i, line)| !(*i > 0 && *i < closing && is_template_line(line)))
-        .map(|(_, line)| line)
-        .collect();
-    let joined: Vec<&str> = kept.iter().map(|l| l.as_str()).collect();
-    joined.join(newline_of(source)) + trailing_newline(source)
-}
-
-fn is_template_line(line: &str) -> bool {
-    line.trim().starts_with("template:")
+    let mut text = source.to_owned();
+    // A repeated key would make the YAML invalid, but remove each one anyway.
+    while let Some(span) = frontmatter::field_span(&text, "template") {
+        text.replace_range(span, "");
+    }
+    text
 }
 
 /// The index of the line closing the frontmatter, when the first line is

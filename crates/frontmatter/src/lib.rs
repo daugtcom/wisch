@@ -326,6 +326,31 @@ fn change(data: &mut Value, path: &[Value], value: Option<&Value>) -> Result<(),
     }
 }
 
+/// The bytes of `source` that hold the top-level field `key` of its
+/// frontmatter: from the start of the key's line to the end of the last line
+/// of its value, so a multi-line value or list goes with it. A key of the
+/// same name nested in another field does not count. `None` when there is
+/// no such field or the frontmatter cannot be read.
+pub fn field_span(source: &str, key: &str) -> Option<std::ops::Range<usize>> {
+    let region = region(source).ok()??;
+    let yaml = source.get(region.start..region.end)?;
+    let doc = yaml.parse::<Document>().ok()?;
+    let map = doc.as_mapping()?;
+    let entry = map.entries().find(|e| e.key_matches(key))?;
+    let key_range = entry.key_node()?.byte_range();
+    let value_end = match entry.value_node() {
+        Some(value) => {
+            let range = value.byte_range();
+            let start = range.start as usize;
+            start + yaml.get(start..range.end as usize)?.trim_end().len()
+        }
+        None => key_range.end as usize,
+    };
+    let start = start_line(yaml, key_range.start as usize);
+    let end = after_line(yaml, value_end);
+    Some(region.start + start..region.start + end)
+}
+
 fn start_line(text: &str, pos: usize) -> usize {
     text[..pos].rfind('\n').map_or(0, |p| p + 1)
 }

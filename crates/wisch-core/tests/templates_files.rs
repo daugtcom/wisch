@@ -154,7 +154,6 @@ mod save_as_template {
         assert!(matches!(result, Err(TemplateError::TargetExists(p)) if p == "templates/nda.md"));
     }
 
-    // Rust-only: the TypeScript core also removes this body line.
     #[test]
     fn keeps_body_lines_that_start_with_template() {
         let source = "---\ntemplate: nda\n---\ntemplate: keep this line\n";
@@ -205,6 +204,74 @@ mod pure {
         assert_eq!(
             remove_template_field("---\ntitle: X\n---\nBody"),
             "---\ntitle: X\n---\nBody"
+        );
+    }
+}
+
+// Counterparts of "template field only at the top of the frontmatter" in
+// src/core/templates/index.test.ts.
+mod top_level_only {
+    use super::*;
+
+    #[test]
+    fn save_as_template_keeps_body_lines_that_start_with_template() {
+        let body = "Intro\ntemplate: keep this line\n  template: and this\n";
+        let storage = memory(&[(
+            "docs/a.md",
+            &format!("---\ntemplate: nda\ntitle: X\n---\n{body}"),
+        )]);
+        block_on(save_as_template(&storage, "docs/a.md", "nda")).expect("save");
+        assert_eq!(
+            block_on(text(&storage, "templates/nda.md")),
+            format!("---\ntitle: X\n---\n{body}")
+        );
+    }
+
+    #[test]
+    fn remove_template_field_keeps_a_nested_template_key() {
+        let source = "---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n";
+        assert_eq!(
+            remove_template_field(source),
+            "---\nemail:\n  template: reminder\n---\nBody\n"
+        );
+    }
+
+    #[test]
+    fn remove_template_field_removes_every_line_of_a_multi_line_value() {
+        assert_eq!(
+            remove_template_field("---\ntemplate: >-\n  nda\n\n  long\ntitle: X\n---\nBody"),
+            "---\ntitle: X\n---\nBody"
+        );
+        assert_eq!(
+            remove_template_field("---\ntemplate:\n- a\n- b\ntitle: X\n---\nBody"),
+            "---\ntitle: X\n---\nBody"
+        );
+    }
+
+    #[test]
+    fn remove_template_field_keeps_crlf_line_breaks() {
+        let source = "---\r\ntemplate: nda\r\ntitle: X\r\n---\r\ntemplate: body\r\n";
+        assert_eq!(
+            remove_template_field(source),
+            "---\r\ntitle: X\r\n---\r\ntemplate: body\r\n"
+        );
+    }
+
+    #[test]
+    fn set_template_field_leaves_a_nested_template_key_alone_and_adds_the_top_level_field() {
+        let source = "---\nemail:\n  template: reminder\n---\nBody\n";
+        assert_eq!(
+            set_template_field(source, "nda"),
+            "---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n"
+        );
+    }
+
+    #[test]
+    fn set_template_field_replaces_a_multi_line_value_completely() {
+        let source = "---\ntemplate: >-\n  old\n  name\ntitle: X\n---\nBody";
+        assert_eq!(
+            set_template_field(source, "nda"),
+            "---\ntemplate: nda\ntitle: X\n---\nBody"
         );
     }
 }

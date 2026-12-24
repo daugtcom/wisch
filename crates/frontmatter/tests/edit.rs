@@ -102,3 +102,27 @@ fn whole_numbers_in_exponent_form() -> Result<(), frontmatter::Error> {
     assert_eq!(data["d"].to_string(), "0.10");
     Ok(())
 }
+
+#[test]
+fn spans_of_top_level_fields() {
+    let span =
+        |source: &str| frontmatter::field_span(source, "template").map(|r| source[r].to_owned());
+    assert_eq!(
+        span("---\ntemplate: nda\ntitle: X\n---\n").as_deref(),
+        Some("template: nda\n")
+    );
+    assert_eq!(span("---\nemail:\n  template: reminder\n---\n"), None);
+    assert_eq!(
+        span("---\ntemplate: >-\n  nda\n\n  long\ntitle: X\n---\n").as_deref(),
+        Some("template: >-\n  nda\n\n  long\n")
+    );
+    assert_eq!(
+        span("---\ntemplate:\n- a\n- b\ntitle: X\n---\n").as_deref(),
+        Some("template:\n- a\n- b\n")
+    );
+    assert_eq!(
+        span("---\r\ntemplate: nda # note\r\ntitle: X\r\n---\r\n").as_deref(),
+        Some("template: nda # note\r\n")
+    );
+    assert_eq!(span("no frontmatter\ntemplate: x\n"), None);
+}
