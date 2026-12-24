@@ -9,10 +9,10 @@ The TypeScript core in `src/core` is the reference. Modules mirror it:
 
 | Rust | TypeScript |
 |---|---|
-| `document.rs` | `frontmatter/parse.ts`, `frontmatter/record.ts` |
+| `document/` | `frontmatter/parse.ts`, `validate.ts`, `record.ts` |
 | `diagnostics.rs` | `diagnostics/` |
 | `settings.rs` | `settings/resolve.ts` |
-| `formulas.rs` | `formulas/` |
+| `formulas/` | `formulas/` |
 | `placeholders/` | `placeholders/` (MiniJinja instead of Liquid) |
 | `markdown/` | `markdown/` (`markdown` crate plus our directives) |
 | `theme/` | `theme/` |
