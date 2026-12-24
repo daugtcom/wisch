@@ -120,6 +120,14 @@ describe('directives', () => {
     ])
   })
 
+  it('keeps times, ratios and words with a colon as typed', () => {
+    for (const text of ['Meeting at 10:30 tomorrow.', 'Open 09:00-17:30', 'Ratio 1:2', 'Note:important']) {
+      const result = markdownToTypst(text)
+      expect(result.typst).toBe(text)
+      expect(result.diagnostics).toEqual([])
+    }
+  })
+
   it('warns on ::signature outside :::signatures', () => {
     const result = markdownToTypst('::signature{party="Acme"}')
     expect(result.typst).toBe('')
