@@ -23,9 +23,11 @@ fn codes(body: &str) -> Vec<String> {
 
 #[test]
 fn text_directives_need_a_label() {
-    // Intended difference: the TypeScript core drops ":30" from "10:30".
+    // Both cores keep times and ratios. Intended difference: TypeScript
+    // drops a label-less ":name{x=1}" with a warning.
     assert_eq!(typst("Meet at 10:30, see a:b"), "Meet at 10:30, see a:b");
     assert!(codes("Meet at 10:30").is_empty());
+    assert_eq!(typst("a :name{x=1} b"), "a :name{x=1} b");
     assert_eq!(
         typst("See :note[the *point*]{.x} here"),
         "See the _point_ here"

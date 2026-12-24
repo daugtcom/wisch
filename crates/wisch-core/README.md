@@ -92,8 +92,9 @@ value.
    exactly 10 000 iterations; at least 10 000 simple iterations work.
 2. Decimal frontmatter values print as written (`0.10`, `150.00`); the
    TypeScript core prints JavaScript numbers (`0.1`, `150`).
-3. A text directive needs a label: `:name[label]`. A bare `:name` stays text.
-   The TypeScript core drops `:30` from `10:30` and `:b` from `a:b`.
+3. A text directive needs a label: `:name[label]`. Without one it stays
+   text, as typed. Both cores keep `10:30` and `a:b`; for `:name{x=1}`
+   the TypeScript core drops the text and warns about an unknown directive.
 4. A block directive after a list marker (`- ::pagebreak`) stays text.
 5. Directive attributes decode numeric character references and `&amp;`,
    `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;`, not every HTML entity.
