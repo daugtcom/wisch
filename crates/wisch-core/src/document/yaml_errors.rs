@@ -36,6 +36,12 @@ fn known_mistake(yaml: &str, message: &str) -> Option<Mistake> {
             position: duplicate_key(yaml),
         });
     }
+    if message.starts_with("mapping values are not allowed") {
+        return Some(Mistake {
+            detail: "Nested mappings are not allowed in compact mappings",
+            position: None,
+        });
+    }
     // The library names the mistake; the reference reports these at the
     // end of the frontmatter, where the parser gave up.
     let line_count = yaml.lines().count();
@@ -116,7 +122,21 @@ fn duplicate_key(yaml: &str) -> Option<(usize, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::duplicate_key;
+    use super::{duplicate_key, syntax};
+
+    #[test]
+    fn words_a_second_colon_as_the_reference_does() {
+        let yaml = "title: : bad\n";
+        let Err(error) = frontmatter::mapping(yaml) else {
+            panic!("the YAML is malformed");
+        };
+        let (message, line) = syntax(yaml, error);
+        assert!(
+            message.starts_with("Nested mappings are not allowed"),
+            "{message}"
+        );
+        assert_eq!(line, 1);
+    }
 
     #[test]
     fn finds_the_repeated_key_in_its_own_mapping() {
