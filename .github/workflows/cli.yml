@@ -1,0 +1,28 @@
+name: CLI
+
+on:
+  push:
+    branches: [main, rust-core]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: wisch on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo +stable clippy --locked -p wisch-cli --all-targets -- -D warnings
+      - run: cargo +stable test --locked -p wisch-cli
+      - name: PDFs from the program match the web app
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          npm ci
+          node scripts/compare-pdfs.mjs target/cli-samples
