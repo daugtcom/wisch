@@ -28,6 +28,9 @@ test('keyboard shortcuts open help, preferences, settings and create a document'
   await page.keyboard.press(`${MOD}+K`)
   await expect(page.getByLabel('Paste text')).toBeFocused()
   await page.keyboard.type('# Shortcut letter')
+  await expect(page.getByLabel('Paste text')).toHaveValue('# Shortcut letter')
+  // Creating stays disabled until the browser workspace is ready.
+  await expect(page.getByRole('button', { name: 'Create document' })).toBeEnabled()
   await page.keyboard.press(`${MOD}+Enter`)
   await expect(page).toHaveURL(/\/edit\?.*doc=Shortcut/)
   await expect(page.getByRole('heading', { name: 'Shortcut letter' })).toBeVisible()
