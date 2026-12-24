@@ -173,3 +173,41 @@ describe('setTemplateField and removeTemplateField (pure)', () => {
     expect(removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
   });
 });
+
+describe('template field only at the top of the frontmatter', () => {
+  it('saveAsTemplate keeps body lines that start with template:', async () => {
+    const body = 'Intro\ntemplate: keep this line\n  template: and this\n';
+    const { provider } = makeWorkspace({ 'docs/a.md': `---\ntemplate: nda\ntitle: X\n---\n${body}` });
+    const result = await saveAsTemplate(provider, 'docs/a.md', 'nda');
+    expect(result.ok).toBe(true);
+    const text = unwrap(await readText(provider, 'templates/nda.md')).text;
+    expect(text).toBe(`---\ntitle: X\n---\n${body}`);
+  });
+
+  it('removeTemplateField keeps a nested template: key', () => {
+    const src = '---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n';
+    expect(removeTemplateField(src)).toBe('---\nemail:\n  template: reminder\n---\nBody\n');
+  });
+
+  it('removeTemplateField removes every line of a multi-line value', () => {
+    const src = '---\ntemplate: >-\n  nda\n\n  long\ntitle: X\n---\nBody';
+    expect(removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
+    const list = '---\ntemplate:\n- a\n- b\ntitle: X\n---\nBody';
+    expect(removeTemplateField(list)).toBe('---\ntitle: X\n---\nBody');
+  });
+
+  it('removeTemplateField keeps CRLF line breaks', () => {
+    const src = '---\r\ntemplate: nda\r\ntitle: X\r\n---\r\ntemplate: body\r\n';
+    expect(removeTemplateField(src)).toBe('---\r\ntitle: X\r\n---\r\ntemplate: body\r\n');
+  });
+
+  it('setTemplateField leaves a nested template: key alone and adds the top-level field', () => {
+    const src = '---\nemail:\n  template: reminder\n---\nBody\n';
+    expect(setTemplateField(src, 'nda')).toBe('---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n');
+  });
+
+  it('setTemplateField replaces a multi-line value completely', () => {
+    const src = '---\ntemplate: >-\n  old\n  name\ntitle: X\n---\nBody';
+    expect(setTemplateField(src, 'nda')).toBe('---\ntemplate: nda\ntitle: X\n---\nBody');
+  });
+});
