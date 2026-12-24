@@ -1,2 +1,4 @@
 # Interop fixtures compare exact bytes, including CRLF line breaks.
 fixtures/core/interop/** -text
+# The CLI prints the same guide bytes on every operating system.
+/crates/wisch-core/src/agents/format-guide.md text eol=lf

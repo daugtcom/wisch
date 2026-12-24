@@ -612,7 +612,11 @@ mod fields_and_guide {
         let setup = Setup::new(&[]);
         let run = setup.run(&["guide"]);
         assert_eq!(run.code(), 0);
-        assert_eq!(run.stdout(), wisch_core::agents::FORMAT_GUIDE);
+        // Run::stdout normalises line endings, so normalise the embedded guide too.
+        assert_eq!(
+            run.stdout(),
+            wisch_core::agents::FORMAT_GUIDE.replace("\r\n", "\n")
+        );
     }
 }
 

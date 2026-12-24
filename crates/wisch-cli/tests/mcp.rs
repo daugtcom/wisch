@@ -107,7 +107,18 @@ impl Client {
 
     fn close(mut self) {
         drop(self.child.stdin.take());
-        let status = self.lines.recv_timeout(Duration::from_secs(5));
+        let start = Instant::now();
+        let status: Result<String, mpsc::RecvTimeoutError> = loop {
+            let Some(remaining) = Duration::from_secs(5).checked_sub(start.elapsed()) else {
+                let _ = self.child.kill();
+                panic!("expected clean EOF within five seconds");
+            };
+            match self.lines.recv_timeout(remaining) {
+                // A final response can race with EOF, especially on Windows.
+                Ok(_) => continue,
+                Err(status) => break Err(status),
+            }
+        };
         if !matches!(status, Err(mpsc::RecvTimeoutError::Disconnected)) {
             let _ = self.child.kill();
             panic!("expected clean EOF, got {status:?}");

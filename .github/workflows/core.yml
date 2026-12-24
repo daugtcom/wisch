@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # Typst test binaries are large; debug info makes the linker exceed the
+  # memory of GitHub's Ubuntu runners when several tests link at once.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_BUILD_JOBS: 2
+
 jobs:
   test:
     name: Rust core, reference and wasm size
