@@ -98,7 +98,7 @@ impl Run {
     fn assert_plain(&self) {
         for text in [self.stdout(), self.stderr()] {
             assert!(!text.contains('\u{1b}'), "escape code in {text:?}");
-            assert!(!text.contains("_/"), "logo in {text:?}");
+            assert!(!text.contains("████"), "logo in {text:?}");
         }
     }
 }

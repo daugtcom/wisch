@@ -1,19 +1,33 @@
-//! What `wisch` alone prints: the mark drawn in plain characters, the
+//! What `wisch` alone prints: the mark drawn in block characters, the
 //! version and the commands people need first. Without a terminal (or with
 //! `NO_COLOR`) the mark is left out.
 
 /// The Wisch mark, a sharp four-point turn with a split arm, as in
 /// src/app/WischMark.tsx.
-const MARK: [&str; 9] = [
-    r"              _/",
-    r"\._        _.' |",
-    r" `-._  _.-'    |",
-    r"._   `'        \",
-    r"  `-.           `-._",
-    r"     |       _.-''",
-    r"    /    _.-'",
-    r"   / _.-'",
-    r"  /-'",
+/// The Wisch mark, a sharp four-point turn with a split arm, drawn as half
+/// blocks from src/app/WischMark.tsx. It needs a font with block elements;
+/// piped output leaves it out.
+const MARK: [&str; 20] = [
+    r"                               ▄██▀",
+    r"                             ▄███▀",
+    r"  ██▄▄                     ▄████▀",
+    r"    ▀▀█▄▄▄             ▄▄██████▀",
+    r"        ▀▀██▄▄▄▄▄▄▄▄▄██████████",
+    r"           ▀▀█████████████████▀",
+    r"████▄▄▄▄      ▀███████████████",
+    r"  ▀▀██████▄▄    ▀█████████████",
+    r"     ▀████████▄▄  █████████████",
+    r"        ▀██████████████████████▄",
+    r"          ███████████████████████",
+    r"           ███████████████████████▄",
+    r"            ████████████████████████▄▄",
+    r"            ███████████████████████████▄",
+    r"            ██████████▀▀▀           ▀▀▀▀",
+    r"            ███████▀",
+    r"           █████▀▀",
+    r"          ▄███▀",
+    r"          ███",
+    r"         ▀▀▀",
 ];
 
 const COMMANDS: [(&str, &str); 5] = [
@@ -37,11 +51,11 @@ pub fn home(decorated: bool) -> String {
     if decorated {
         out.push('\n');
         // The name and tagline sit beside the mark, level with its middle.
-        let width = MARK.iter().map(|l| l.len()).max().unwrap_or(0) + 4;
+        let width = MARK.iter().map(|l| l.chars().count()).max().unwrap_or(0) + 5;
         for (i, line) in MARK.iter().enumerate() {
             let beside = match i {
-                3 => format!("{} {}", bold("Wisch"), dim(version)),
-                4 => dim(TAGLINE),
+                8 => format!("{} {}", bold("Wisch"), dim(version)),
+                9 => dim(TAGLINE),
                 _ => String::new(),
             };
             let row = format!("  {line:<width$}{beside}");
@@ -74,7 +88,6 @@ mod tests {
         console::set_colors_enabled(false);
         for line in super::home(true).lines() {
             assert!(line.chars().count() <= 80, "{line}");
-            assert!(line.is_ascii(), "{line}");
         }
     }
 }
