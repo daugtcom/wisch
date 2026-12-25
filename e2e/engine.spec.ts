@@ -28,10 +28,10 @@ The total is **{{ total }}**.
 Payment within 14 days.
 `
 
-async function pdfPages(page: Page) {
+async function pdfPages(page: Page, downloadTimeout?: number) {
   const download = page.getByRole('button', { name: 'Download PDF' })
   await expect(download).toBeEnabled({ timeout: 30_000 })
-  const saved = page.waitForEvent('download')
+  const saved = page.waitForEvent('download', { timeout: downloadTimeout })
   await download.click()
   const data = new Uint8Array(await readFile(await (await saved).path()))
   const task = getDocument({ data, useSystemFonts: false })
@@ -77,7 +77,10 @@ test('one engine checks and typesets a document, loaded from parts', async ({ pa
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('\nTyped afterwards.')
   await expect.poll(() => renders(page)).toBeGreaterThan(before)
-  await expect.poll(async () => (await pdfPages(page)).join(' ')).toContain('Typed afterwards.')
+  // While the preview catches up with typing, a click can find the button just disabled: try again.
+  await expect(async () => {
+    expect((await pdfPages(page, 5_000)).join(' ')).toContain('Typed afterwards.')
+  }).toPass({ timeout: 45_000 })
 
   expect(errors).toEqual([])
   expect(foreign).toEqual([])
