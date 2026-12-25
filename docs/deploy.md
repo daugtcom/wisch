@@ -9,6 +9,9 @@ Wisch is a static single-page app deployed to Cloudflare Pages at
 > The Pages build image does not provide Rust. Use the manual
 > **Deploy to Cloudflare Pages (manual)** Actions workflow instead; it builds
 > and verifies the app before uploading `dist/client`.
+>
+> If `wisch` is already a Git-connected project, turn its automatic
+> deployments off before merging a Rust branch.
 
 | Setting | Value |
 | --- | --- |
@@ -142,8 +145,9 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
    section. Create the token under **Account API tokens → Custom Token** with
    **Account → Cloudflare Pages → Edit** permission. Never commit either value.
 4. **Deploy manually.** In GitHub open **Actions → Deploy to Cloudflare Pages
-   (manual) → Run workflow**. Run it on `web-rust` for a preview, or on `main`
-   after the migration is merged for production. The workflow installs Rust,
+   (manual) → Run workflow**. GitHub offers it only once the workflow file is on
+   `main`. Then run it on `web-rust` for a preview, or on `main` for
+   production. The workflow installs Rust,
    builds and checks the app, then uploads `dist/client` with Wrangler. It has
    no push trigger, so nothing deploys accidentally.
 5. **Attach the custom domain.** In the `wisch` Pages project open

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { fillPasteBox, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test, type Page } from './test'
 
 const DOCUMENT = `---
@@ -77,6 +77,9 @@ test('one engine checks and typesets a document, loaded from parts', async ({ pa
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('\nTyped afterwards.')
   await expect.poll(() => renders(page)).toBeGreaterThan(before)
+  // The first save writes the active settings into the frontmatter, which renders
+  // once more and disables Download meanwhile.
+  await expectEditorText(sourceEditor(page), /layout: plain/)
   await expect.poll(async () => (await pdfPages(page)).join(' ')).toContain('Typed afterwards.')
 
   expect(errors).toEqual([])
@@ -201,12 +204,13 @@ test('still renders offline after the app was updated', async ({ context, page }
   })
   const url = page.url()
   await page.close()
+  // Offline before the next visit, not by a reload during it: Firefox cancels a
+  // reload that meets the app's own history update while it is still booting.
+  await context.setOffline(true)
   const next = await context.newPage()
   await next.goto(url)
   await expect.poll(() => next.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js\?next$/)
 
-  await context.setOffline(true)
-  await next.reload()
   await expect(next.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => renders(next)).toBeGreaterThan(0)
 })

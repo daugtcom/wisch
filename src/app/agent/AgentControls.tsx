@@ -4,14 +4,19 @@ import { useT } from '../preferences'
 import type { AgentActivityEntry, PreparedExport, UndoResult } from './bridge'
 
 /** Shown when `prepare_export` has rendered a PDF for the open document. */
-export function PreparedPdfButton({ prepared, label }: { prepared: PreparedExport; label: string }) {
+export function PreparedPdfButton({ prepared, expire, label }: {
+  prepared: PreparedExport
+  /** True when the PDF is from an earlier day and has been dropped. */
+  expire: () => boolean
+  label: string
+}) {
   const t = useT()
   return (
     <button
       className="button"
       data-variant="primary"
       type="button"
-      onClick={() => downloadPdf(prepared.pdf, label)}
+      onClick={() => { if (!expire()) downloadPdf(prepared.pdf, label) }}
     >
       {t('Download ready PDF', 'Bereites PDF herunterladen')}
     </button>

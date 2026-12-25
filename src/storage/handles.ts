@@ -64,7 +64,12 @@ const observerSettle = 100
 /** A normalized file path and the directory holding it, or `null` if that directory is missing. */
 type Located = { path: string; name: string; parent: FileSystemDirectoryHandle | null }
 /** `modified` is read once: WebKit reports the current time for a `File` whose file was removed. */
-type Current = { file: File; modified: number; versionTag: VersionTag } | null
+type Current = Snapshot | null
+/** A file as read: the tag is the tag of exactly these bytes. */
+interface Snapshot { file: File; modified: number; bytes: Uint8Array<ArrayBuffer>; versionTag: VersionTag }
+
+/** Milliseconds between tries to read a file while another tab or program writes it. */
+const readRetries = [10, 50, 200]
 
 const permissionLost = { ok: false, error: { code: 'permission-lost' } } as const
 
@@ -246,7 +251,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
           versionTag = await tagOf(file)
         } catch (error) {
           // Changed again while hashing: the next scan picks it up.
-          if (isError(error, 'NotReadableError') || isError(error, 'NotFoundError')) continue
+          if (isChanging(error) || isError(error, 'NotFoundError')) continue
           throw error
         }
         known.set(path, stamp)
@@ -302,8 +307,8 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
       if (!current.ok) return current
       if (!current.value) return notFound(located.value.path)
       touch(located.value.path)
-      const bytes = new Uint8Array(await current.value.file.arrayBuffer())
-      return { ok: true, value: { bytes, versionTag: current.value.versionTag } }
+      const { bytes, versionTag } = current.value
+      return { ok: true, value: { bytes, versionTag } }
     }),
 
     write: (path, bytes, expected) => guard(() => {
@@ -329,7 +334,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
           if (written.ok && written.versionTag === before.versionTag) throw new Error(`The file clock did not advance for ${normalized}`)
         }
         if (!written.ok) {
-          const actualVersionTag = written.file ? await tagOf(written.file) : null
+          const actualVersionTag = written.file ? (await snapshot(handle)).versionTag : null
           return { ok: false, error: { code: 'conflict', path: normalized, actualVersionTag } } as const
         }
 
@@ -447,8 +452,7 @@ async function directory(root: FileSystemDirectoryHandle, path: string, create: 
 async function currentFile({ path, name, parent }: Located): Promise<StorageResult<Current>> {
   if (!parent) return { ok: true, value: null }
   try {
-    const file = await (await parent.getFileHandle(name)).getFile()
-    return { ok: true, value: { file, modified: file.lastModified, versionTag: await tagOf(file) } }
+    return { ok: true, value: await snapshot(await parent.getFileHandle(name)) }
   } catch (error) {
     if (isError(error, 'TypeMismatchError')) return invalid(path)
     if (isError(error, 'NotFoundError')) return { ok: true, value: null }
@@ -499,10 +503,37 @@ async function walk(directory: FileSystemDirectoryHandle, prefix: string, entrie
       entries.push({ kind: 'directory', path })
       await walk(handle, `${path}/`, entries)
     } else {
-      const file = await handle.getFile()
-      entries.push({ kind: 'file', path, size: file.size, versionTag: await tagOf(file) })
+      try {
+        const { file, versionTag } = await snapshot(handle)
+        entries.push({ kind: 'file', path, size: file.size, versionTag })
+      } catch (error) {
+        // Removed while listing.
+        if (!isError(error, 'NotFoundError')) throw error
+      }
     }
   }
+}
+
+/**
+ * Reads a file, again if it changes underneath the read. The spec calls that
+ * `NotReadableError`; Firefox rejects with `AbortError`.
+ */
+async function snapshot(handle: FileSystemFileHandle): Promise<Snapshot> {
+  for (let attempt = 0; ; attempt++) {
+    const file = await handle.getFile()
+    const modified = file.lastModified
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      return { file, modified, bytes, versionTag: await tagOf(file, bytes) }
+    } catch (error) {
+      if (!isChanging(error) || attempt >= readRetries.length) throw error
+      await new Promise(resolve => setTimeout(resolve, readRetries[attempt]))
+    }
+  }
+}
+
+function isChanging(error: unknown) {
+  return isError(error, 'NotReadableError') || isError(error, 'AbortError')
 }
 
 /** Every file below `directory` by path, skipping entries that vanish while walking. */

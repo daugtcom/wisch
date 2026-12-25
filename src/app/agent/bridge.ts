@@ -16,6 +16,7 @@ import {
   type RenderCallback,
   type RenderPreviewResult,
 } from '../../core/agent-commands'
+import { localDateString } from '../../core/date'
 import { recordEntry } from '../../core/history'
 import {
   normalizePath,
@@ -103,6 +104,10 @@ export interface LastAgentEdit {
 
 export interface PreparedExport {
   path: string
+  /** The document text the PDF was made from; it is stale for any other. */
+  source: string
+  /** The local day it was made on. Placeholders and blank dates print the day, so it is stale after. */
+  day: string
   pdf: Uint8Array
   pageCount: number
   warnings: string[]
@@ -140,6 +145,8 @@ export interface WebMcpBridge {
   subscribe(listener: () => void): () => void
   subscribeEdits(listener: (edit: AgentEditEvent) => void): () => void
   undoLastEdit(): Promise<UndoResult>
+  /** Drops a prepared PDF from an earlier day; true if it did. */
+  expirePreparedExport(): boolean
   dispose(): void
 }
 
@@ -230,6 +237,35 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     return state.activity.map(item => item.id === entry.id ? entry : item)
   }
 
+  // A prepared PDF also depends on profiles, themes, layouts and images. The
+  // document itself is compared by its text, so unsaved edits count too.
+  let workspaceRevision = 0
+  const stopWatching = index?.onChange((_, changedPath) => {
+    if (classifyFile(changedPath).kind === 'ignored') return
+    if (changedPath === state.preparedExport?.path) return
+    workspaceRevision++
+    if (state.preparedExport) publish({ preparedExport: null })
+  })
+
+  function expirePreparedExport(): boolean {
+    const prepared = state.preparedExport
+    if (!prepared || prepared.day === localDateString(now())) return false
+    publish({ preparedExport: null })
+    return true
+  }
+
+  // Timers run late after sleep, so the download button checks the day again.
+  let midnightTimer: ReturnType<typeof setTimeout> | undefined
+  function expireAtMidnight() {
+    clearTimeout(midnightTimer)
+    const at = now()
+    const midnight = new Date(at)
+    midnight.setHours(24, 0, 0, 0)
+    midnightTimer = setTimeout(() => {
+      if (!expirePreparedExport() && state.preparedExport) expireAtMidnight()
+    }, midnight.getTime() - at.getTime())
+  }
+
   async function runTool(
     name: AgentCommandName,
     input: unknown,
@@ -245,8 +281,10 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
 
     try {
       await options.beforeToolCall?.()
+      const revision = workspaceRevision
+      const day = localDateString(now())
       let before: { path: string; text: string } | null = null
-      if (EDIT_TOOLS.has(name) && pathInfo?.normalized) {
+      if ((EDIT_TOOLS.has(name) || name === 'prepare_export') && pathInfo?.normalized) {
         const read = await readText(provider, pathInfo.normalized)
         if (read.ok) before = { path: pathInfo.normalized, text: read.value.text }
       }
@@ -272,12 +310,17 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
       if (result.ok && name === 'prepare_export') {
         const value = result.value as PrepareExportResult
         const path = pathInfo?.normalized ?? pathInfo?.raw ?? ''
-        statePatch.preparedExport = {
-          path,
-          pdf: new Uint8Array(value.pdf),
-          pageCount: value.pageCount,
-          warnings: value.warnings,
-        }
+        const current = before !== null && revision === workspaceRevision && day === localDateString(now())
+        statePatch.preparedExport = current
+          ? {
+              path,
+              source: before!.text,
+              day,
+              pdf: new Uint8Array(value.pdf),
+              pageCount: value.pageCount,
+              warnings: value.warnings,
+            }
+          : null
         // Keep the PDF bytes in Wisch; the agent gets a small JSON-safe receipt.
         serialized = {
           ok: true,
@@ -285,7 +328,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
             path,
             pageCount: value.pageCount,
             warnings: value.warnings,
-            downloadReady: true,
+            downloadReady: current,
           },
         }
       }
@@ -329,6 +372,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
       ? { ...activity, status: 'ok' }
       : { ...activity, status: 'error', message: result.error.code }
     publish({ ...statePatch, activity: activityListWith(finished) })
+    if (statePatch.preparedExport && !disposed) expireAtMidnight()
     if (editEvent) {
       for (const listener of editListeners) listener(editEvent)
     }
@@ -457,10 +501,13 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
       return () => { editListeners.delete(listener) }
     },
     undoLastEdit,
+    expirePreparedExport,
     dispose() {
       if (disposed) return
       disposed = true
       abortController?.abort()
+      stopWatching?.()
+      clearTimeout(midnightTimer)
       commands.dispose()
       listeners.clear()
       editListeners.clear()
