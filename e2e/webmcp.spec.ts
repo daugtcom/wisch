@@ -222,4 +222,11 @@ test('agent tools edit the open tab, prepare a PDF and undo the last edit', asyn
   expect(afterUndo.entries.length).toBeGreaterThanOrEqual(beforeUndo.entries.length)
   // History keeps the agent's version alongside the restored source.
   expect(afterUndo.sources.some(source => source.includes('Best regards.'))).toBe(true)
+
+  // 7. A prepared PDF is not offered once the user edits the document.
+  await callTool(page, 'prepare_export', { path: 'agent-letter.md' })
+  await expect(downloadButton).toBeVisible()
+  await editor.click()
+  await page.keyboard.type('Typed by hand. ')
+  await expect(downloadButton).toHaveCount(0)
 })

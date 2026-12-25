@@ -52,7 +52,7 @@ const DEFAULT_DOC = '---\ntitle: Offer\n---\nHello world.\n'
 
 interface SetupOptions {
   files?: Record<string, string>
-  render?: () => RenderOutput
+  render?: () => RenderOutput | Promise<RenderOutput>
   fake?: FakeModelContext
 }
 
@@ -211,8 +211,44 @@ describe('WebMCP bridge tool execution', () => {
     }
     const prepared = bridge.getSnapshot().preparedExport
     expect(prepared?.path).toBe('doc.md')
+    expect(prepared?.source).toBe(DEFAULT_DOC)
     expect(new TextDecoder().decode(prepared?.pdf)).toBe('%PDF-fake')
     expect(bridge.getSnapshot().activity[0]).toMatchObject({ tool: 'prepare_export', status: 'ok' })
+  })
+
+  it('drops the prepared PDF once a file it may depend on changes', async () => {
+    const { fake, bridge, workspace } = await setup()
+    const other = workspace.open()
+    await call(fake, 'prepare_export', { path: 'doc.md' })
+
+    // The document itself is compared by its text in the workbench.
+    const doc = await other.read('doc.md')
+    if (!doc.ok) throw new Error('read failed')
+    await other.write('doc.md', new TextEncoder().encode('Changed.\n'), doc.value.versionTag)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(bridge.getSnapshot().preparedExport).not.toBeNull()
+
+    await other.write('wisch.json', new TextEncoder().encode('{}'), null)
+    await vi.waitFor(() => expect(bridge.getSnapshot().preparedExport).toBeNull())
+  })
+
+  it('offers no PDF when the workspace changes while it is made', async () => {
+    let change = async () => {}
+    const { fake, bridge, workspace, index } = await setup({
+      render: async () => {
+        await change()
+        return { pdf: new TextEncoder().encode('%PDF-old'), pageCount: 1, pages: [], warnings: [] }
+      },
+    })
+    change = async () => {
+      const seen = new Promise<void>(resolve => { index.onChange(() => resolve()) })
+      await workspace.open().write('wisch.json', new TextEncoder().encode('{}'), null)
+      await seen
+    }
+
+    const result = await call(fake, 'prepare_export', { path: 'doc.md' })
+    expect(result).toMatchObject({ ok: true, value: { downloadReady: false } })
+    expect(bridge.getSnapshot().preparedExport).toBeNull()
   })
 
   it('undoes the most recent agent edit with the current tag and records history', async () => {

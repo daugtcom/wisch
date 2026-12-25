@@ -103,6 +103,8 @@ export interface LastAgentEdit {
 
 export interface PreparedExport {
   path: string
+  /** The document text the PDF was made from; it is stale for any other. */
+  source: string
   pdf: Uint8Array
   pageCount: number
   warnings: string[]
@@ -230,6 +232,16 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     return state.activity.map(item => item.id === entry.id ? entry : item)
   }
 
+  // A prepared PDF also depends on profiles, themes, layouts and images. The
+  // document itself is compared by its text, so unsaved edits count too.
+  let workspaceRevision = 0
+  const stopWatching = index?.onChange((_, changedPath) => {
+    if (classifyFile(changedPath).kind === 'ignored') return
+    if (changedPath === state.preparedExport?.path) return
+    workspaceRevision++
+    if (state.preparedExport) publish({ preparedExport: null })
+  })
+
   async function runTool(
     name: AgentCommandName,
     input: unknown,
@@ -245,8 +257,9 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
 
     try {
       await options.beforeToolCall?.()
+      const revision = workspaceRevision
       let before: { path: string; text: string } | null = null
-      if (EDIT_TOOLS.has(name) && pathInfo?.normalized) {
+      if ((EDIT_TOOLS.has(name) || name === 'prepare_export') && pathInfo?.normalized) {
         const read = await readText(provider, pathInfo.normalized)
         if (read.ok) before = { path: pathInfo.normalized, text: read.value.text }
       }
@@ -272,12 +285,16 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
       if (result.ok && name === 'prepare_export') {
         const value = result.value as PrepareExportResult
         const path = pathInfo?.normalized ?? pathInfo?.raw ?? ''
-        statePatch.preparedExport = {
-          path,
-          pdf: new Uint8Array(value.pdf),
-          pageCount: value.pageCount,
-          warnings: value.warnings,
-        }
+        const current = before !== null && revision === workspaceRevision
+        statePatch.preparedExport = current
+          ? {
+              path,
+              source: before!.text,
+              pdf: new Uint8Array(value.pdf),
+              pageCount: value.pageCount,
+              warnings: value.warnings,
+            }
+          : null
         // Keep the PDF bytes in Wisch; the agent gets a small JSON-safe receipt.
         serialized = {
           ok: true,
@@ -285,7 +302,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
             path,
             pageCount: value.pageCount,
             warnings: value.warnings,
-            downloadReady: true,
+            downloadReady: current,
           },
         }
       }
@@ -461,6 +478,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
       if (disposed) return
       disposed = true
       abortController?.abort()
+      stopWatching?.()
       commands.dispose()
       listeners.clear()
       editListeners.clear()

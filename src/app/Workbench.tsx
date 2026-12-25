@@ -477,7 +477,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const actions = (
     <>
       {filesButton}
-      {agent.preparedExport && agent.preparedExport.path === path && (
+      {agent.preparedExport && agent.preparedExport.path === path && agent.preparedExport.source === text && (
         <PreparedPdfButton prepared={agent.preparedExport} label={label ?? t('document', 'Dokument')} />
       )}
       {agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}
