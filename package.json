@@ -11,6 +11,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "build:ui": "vite build --mode ui",
+    "build:wisch": "npm run build:ui && WISCH_UI_DIST=dist-ui/client cargo build --release --locked -p wisch-cli",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",
@@ -20,6 +22,8 @@
     "test:e2e": "playwright test",
     "test:e2e:all": "ALL_BROWSERS=1 playwright test",
     "pretest:e2e:all": "npm run build",
+    "test:ui": "vitest run --config scripts/ui.config.mjs",
+    "test:e2e:ui": "playwright test --config e2e-ui/playwright.config.ts",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {

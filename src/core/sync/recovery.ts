@@ -32,10 +32,6 @@ export interface RecoveryStorage {
 
 const RECOVERY_KEY_PREFIX = 'wisch:recovery:'
 
-function storageKey(path: StoragePath): string {
-  return RECOVERY_KEY_PREFIX + path
-}
-
 /** In-memory {@link RecoveryStore}. */
 export class MemoryRecoveryStore implements RecoveryStore {
   private readonly drafts = new Map<string, RecoveryDraft>()
@@ -61,13 +57,17 @@ export class MemoryRecoveryStore implements RecoveryStore {
 export class LocalStorageRecoveryStore implements RecoveryStore {
   private readonly storage: RecoveryStorage | null
 
-  constructor(storage?: RecoveryStorage) {
+  private readonly prefix: string
+
+  /** `prefix` separates the drafts of folders that share one browser storage. */
+  constructor(storage?: RecoveryStorage, prefix = RECOVERY_KEY_PREFIX) {
+    this.prefix = prefix
     this.storage = storage ?? (globalThis.localStorage as RecoveryStorage | undefined) ?? null
   }
 
   async save(path: StoragePath, source: string, savedAt: string): Promise<void> {
     if (!this.storage) throw new Error('No localStorage available')
-    this.storage.setItem(storageKey(path), JSON.stringify({ path, source, savedAt }))
+    this.storage.setItem(this.prefix + path, JSON.stringify({ path, source, savedAt }))
   }
 
   async list(): Promise<RecoveryDraft[]> {
@@ -75,7 +75,7 @@ export class LocalStorageRecoveryStore implements RecoveryStore {
     const drafts: RecoveryDraft[] = []
     for (let i = 0; i < this.storage.length; i++) {
       const key = this.storage.key(i)
-      if (key === null) continue
+      if (key === null || !key.startsWith(this.prefix)) continue
       const raw = this.storage.getItem(key)
       if (raw === null) continue
       try {
@@ -92,7 +92,7 @@ export class LocalStorageRecoveryStore implements RecoveryStore {
 
   async remove(path: StoragePath): Promise<void> {
     if (!this.storage) return
-    this.storage.removeItem(storageKey(path))
+    this.storage.removeItem(this.prefix + path)
   }
 }
 

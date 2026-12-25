@@ -11,7 +11,7 @@ pub use memory::Memory;
 #[cfg(feature = "folder")]
 mod folder;
 #[cfg(feature = "folder")]
-pub use folder::Folder;
+pub use folder::{Folder, RootId};
 
 pub type Result<T> = std::result::Result<T, Error>;
 /// Opaque. Only compare tags for equality at the same path.

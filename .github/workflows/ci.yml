@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, web-rust]
+    branches: [main, web-rust, wisch-ui]
   pull_request:
 
 permissions:
@@ -56,6 +56,12 @@ jobs:
         run: |
           node scripts/wasm-check.mjs
           node scripts/check-asset-sizes.mjs
+      - name: wisch ui (storage contract through the API, the app in the program)
+        run: |
+          cargo build --locked -p wisch-cli
+          npm run test:ui
+          npm run build:wisch
+          npm run test:e2e:ui
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

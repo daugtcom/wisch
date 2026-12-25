@@ -23,10 +23,11 @@ const MARK: [&str; 10] = [
 /// A soft green that reads on both light and dark terminals.
 const MARK_COLOR: (u8, u8, u8) = (125, 170, 135);
 
-const COMMANDS: [(&str, &str); 5] = [
+const COMMANDS: [(&str, &str); 6] = [
     ("wisch init", "Set up this folder"),
     ("wisch validate <file>", "List problems and how to fix them"),
     ("wisch render <file>", "Create the PDF"),
+    ("wisch ui [file]", "Edit this folder in your web browser"),
     ("wisch fields <layout>", "Show the fields a layout reads"),
     (
         "wisch guide",

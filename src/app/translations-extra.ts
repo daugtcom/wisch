@@ -1,6 +1,9 @@
 export type ExtraLanguage = 'fr' | 'es' | 'it'
 
 export const translationsFr: Record<string, string> = {
+  "This tab has no access to the folder": "Cet onglet n’a pas accès au dossier",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Chaque adresse de Wisch fonctionne une seule fois, dans un seul onglet. Relancez « wisch ui » et utilisez l’adresse affichée.",
+  "This document could not be opened": "Impossible d’ouvrir ce document",
   "Fields": "Champs",
   "Edit as form": "Modifier en formulaire",
   "Edit as YAML": "Modifier en YAML",
@@ -400,6 +403,9 @@ export const translationsFr: Record<string, string> = {
 }
 
 export const translationsEs: Record<string, string> = {
+  "This tab has no access to the folder": "Esta pestaña no tiene acceso a la carpeta",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Cada dirección de Wisch funciona una sola vez, en una sola pestaña. Vuelva a ejecutar «wisch ui» y use la dirección que muestra.",
+  "This document could not be opened": "No se pudo abrir este documento",
   "Fields": "Campos",
   "Edit as form": "Editar como formulario",
   "Edit as YAML": "Editar como YAML",
@@ -799,6 +805,9 @@ export const translationsEs: Record<string, string> = {
 }
 
 export const translationsIt: Record<string, string> = {
+  "This tab has no access to the folder": "Questa scheda non ha accesso alla cartella",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Ogni indirizzo di Wisch funziona una sola volta, in una sola scheda. Esegui di nuovo «wisch ui» e usa l’indirizzo mostrato.",
+  "This document could not be opened": "Impossibile aprire questo documento",
   "Fields": "Campi",
   "Edit as form": "Modifica come modulo",
   "Edit as YAML": "Modifica come YAML",

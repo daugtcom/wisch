@@ -2,7 +2,7 @@ name: Filekit
 
 on:
   push:
-    branches: [main, rust-core]
+    branches: [main, rust-core, wisch-ui]
   pull_request:
 
 permissions:

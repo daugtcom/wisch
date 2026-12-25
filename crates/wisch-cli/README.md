@@ -10,11 +10,61 @@ wisch validate bids/offer.md  # problems with file, line and a fix
 wisch render bids/offer.md    # bids/offer.pdf; -o, --force, --watch
 wisch fields invoice          # the fields a layout reads
 wisch guide                   # the format guide for documents
+wisch ui bids/offer.md        # edit in the browser, on this computer
 wisch mcp --read-only         # serve this folder to an MCP client
 ```
 
 `--workspace <dir>` picks the folder (the current one by default) and
 `--json` prints results in the shape the agent tools use.
+
+## In the browser
+
+`wisch ui [file or folder]` serves the web app and the folder on
+`127.0.0.1`, prints the address and opens it (`--no-open` only prints it,
+`--port` fixes the port). The page works on the files directly, in Chromium,
+Firefox and WebKit, and shows changes by other programs within about a
+second. It stops with Ctrl+C or when its input ends, so give it an open
+input when you start it in the background.
+
+The address works once: the page trades its token for one that only that tab
+holds, and reloading the tab keeps working. A second tab or browser needs a
+new run. The browser is opened on a page in the state folder that only you can
+read and that forwards to the address, so that the token is not in the process
+list, where other users could take it first. The page is removed once used. If
+the browser cannot read it, as some sandboxed Linux browsers cannot, open the
+printed address yourself; do not pass it as a command line argument on a
+shared computer. Programs running as you are not kept out: they can read your
+files anyway.
+
+Unsaved drafts and recent documents are kept per folder.
+Files over 64 MiB do not open. When input is `/dev/null`, as from a desktop
+entry, only Ctrl+C or ending the process stops it; `wisch ui &` in a shell
+needs `</dev/null`, or the shell suspends it.
+
+The web app is put into the program at build time: `npm run build:wisch`
+builds it and `target/release/wisch`. A program built with plain `cargo`
+has no web app; for development, `npm run build:ui` and
+`wisch ui --assets dist-ui/client`.
+
+### Not yet
+
+To settle before a release:
+
+- Each run uses a new port, and the browser keeps preferences and unsaved
+  drafts per port. A draft is offered again only with the same `--port`.
+- Outside changes are found by walking the whole folder once a second, and
+  are shown without waiting for the writer to finish.
+- The content security policy still allows inline scripts.
+- A `WISCH_UI` variable in the environment makes `npm run build` write to
+  `dist-ui` without the service worker.
+- Release packaging must run `npm run build:wisch`: a plain `cargo build`
+  offers `wisch ui` but has no web app.
+- On Windows, a start without any input stops at once. Windows and Linux
+  desktops and real Safari are untried.
+- On FAT and exFAT, a folder deleted and recreated at the same path may be
+  taken for the old one, and offered its drafts.
+- Snap and Flatpak browsers may not read the forwarding page, and macOS opens
+  it with whatever handles `.html` files. Check this on real desktops.
 
 ## Connect an assistant
 

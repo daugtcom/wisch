@@ -31,4 +31,15 @@ describe('LocalStorageRecoveryStore', () => {
     const drafts = await store.list()
     expect(drafts).toEqual([])
   })
+
+  it('keeps the drafts of different prefixes apart', async () => {
+    const storage = createFakeStorage()
+    const first = new LocalStorageRecoveryStore(storage, 'a:')
+    const second = new LocalStorageRecoveryStore(storage, 'b:')
+    await first.save('x.md', 'of a', '2026-01-01T00:00:00.000Z')
+    expect(await second.list()).toEqual([])
+    await second.save('x.md', 'of b', '2026-01-01T00:00:00.000Z')
+    await second.remove('x.md')
+    expect((await first.list()).map(draft => draft.source)).toEqual(['of a'])
+  })
 })

@@ -42,6 +42,7 @@ import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 import { WischMark } from './WischMark'
 import { BROWSER_WORKSPACE } from './workspaces'
+import { LOCAL_UI } from '../storage/local-ui'
 import type { PageTextLayout } from '../render/preview'
 
 const PHONE = '(max-width: 760px)'
@@ -207,7 +208,7 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
       index={index}
       path={doc}
       phone={phone}
-      folderWorkspace={workspace !== BROWSER_WORKSPACE}
+      folderWorkspace={LOCAL_UI || workspace !== BROWSER_WORKSPACE}
       rememberRecent={rememberRecent}
       filesPane={filesPane}
       filesButton={filesButton}
@@ -556,6 +557,21 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (phone) setTab('preview')
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.preview-desk')?.focus()))
   })
+
+  if (state.status === 'unreadable') {
+    return (
+      <Frame actions={filesButton}>
+        <div className="layout" data-phone={phone ? '' : undefined}>
+          {!phone && <aside className="pane pane-files">{filesPane}</aside>}
+          <div className="notice">
+            <h1 className="notice-title">{t('This document could not be opened', 'Dieses Dokument konnte nicht geöffnet werden')}</h1>
+            <p className="notice-text" role="alert">{state.message}</p>
+          </div>
+        </div>
+        <StatusBar workspace={workspace} agent={agent} />
+      </Frame>
+    )
+  }
 
   if (state.status === 'missing') {
     const draft = state.draft

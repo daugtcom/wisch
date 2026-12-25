@@ -5,7 +5,8 @@
  * first paint.
  */
 export function registerServiceWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  // `wisch ui` is served from this computer and needs no offline cache.
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'ui' || !('serviceWorker' in navigator)) return
   if (document.readyState === 'complete') register()
   else window.addEventListener('load', register, { once: true })
 }

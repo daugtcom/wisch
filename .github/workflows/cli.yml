@@ -2,7 +2,7 @@ name: CLI
 
 on:
   push:
-    branches: [main, rust-core]
+    branches: [main, rust-core, wisch-ui]
   pull_request:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: cargo +stable clippy --locked -p wisch-cli --all-targets -- -D warnings
-      - run: cargo +stable test --locked -p wisch-cli --bin wisch --test cli
+      - run: cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test ui
       - name: PDFs from the program match the web app
         if: matrix.os == 'ubuntu-latest'
         run: |
