@@ -478,7 +478,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     <>
       {filesButton}
       {agent.preparedExport && agent.preparedExport.path === path && agent.preparedExport.source === text && (
-        <PreparedPdfButton prepared={agent.preparedExport} label={label ?? t('document', 'Dokument')} />
+        <PreparedPdfButton prepared={agent.preparedExport} expire={agent.expirePreparedExport} label={label ?? t('document', 'Dokument')} />
       )}
       {agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}
       {text !== undefined && !(template && phone) && (

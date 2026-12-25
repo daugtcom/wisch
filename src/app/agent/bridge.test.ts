@@ -54,6 +54,7 @@ interface SetupOptions {
   files?: Record<string, string>
   render?: () => RenderOutput | Promise<RenderOutput>
   fake?: FakeModelContext
+  now?: () => Date
 }
 
 async function setup(options: SetupOptions = {}) {
@@ -67,7 +68,7 @@ async function setup(options: SetupOptions = {}) {
     provider,
     index,
     browserLocale: 'en-GB',
-    now: () => new Date(Date.UTC(2026, 11, 21, 10, 0, tick++)),
+    now: options.now ?? (() => new Date(Date.UTC(2026, 11, 21, 10, 0, tick++))),
     render: options.render ?? (async () => ({
       pdf: new TextEncoder().encode('%PDF-fake'),
       pageCount: 1,
@@ -249,6 +250,48 @@ describe('WebMCP bridge tool execution', () => {
     const result = await call(fake, 'prepare_export', { path: 'doc.md' })
     expect(result).toMatchObject({ ok: true, value: { downloadReady: false } })
     expect(bridge.getSnapshot().preparedExport).toBeNull()
+  })
+
+  describe('across midnight', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('drops the prepared PDF when the day ends', async () => {
+      let clock = new Date(2026, 11, 21, 23, 59, 59)
+      const { fake, bridge } = await setup({ now: () => clock })
+      vi.useFakeTimers()
+      await call(fake, 'prepare_export', { path: 'doc.md' })
+      expect(bridge.getSnapshot().preparedExport?.day).toBe('2026-12-21')
+
+      clock = new Date(2026, 11, 22, 0, 0, 0)
+      vi.advanceTimersByTime(1000)
+      expect(bridge.getSnapshot().preparedExport).toBeNull()
+    })
+
+    it('refuses yesterday\'s PDF when the timer is late', async () => {
+      let clock = new Date(2026, 11, 21, 23, 0)
+      const { fake, bridge } = await setup({ now: () => clock })
+      await call(fake, 'prepare_export', { path: 'doc.md' })
+      expect(bridge.expirePreparedExport()).toBe(false)
+
+      // The computer slept past midnight.
+      clock = new Date(2026, 11, 22, 8, 0)
+      expect(bridge.expirePreparedExport()).toBe(true)
+      expect(bridge.getSnapshot().preparedExport).toBeNull()
+    })
+
+    it('offers no PDF that was made across midnight', async () => {
+      let clock = new Date(2026, 11, 21, 23, 59, 59)
+      const { fake, bridge } = await setup({
+        now: () => clock,
+        render: () => {
+          clock = new Date(2026, 11, 22, 0, 0, 1)
+          return { pdf: new TextEncoder().encode('%PDF-old'), pageCount: 1, pages: [], warnings: [] }
+        },
+      })
+      const result = await call(fake, 'prepare_export', { path: 'doc.md' })
+      expect(result).toMatchObject({ ok: true, value: { downloadReady: false } })
+      expect(bridge.getSnapshot().preparedExport).toBeNull()
+    })
   })
 
   it('undoes the most recent agent edit with the current tag and records history', async () => {

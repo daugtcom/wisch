@@ -20,6 +20,7 @@ const EMPTY: BridgeState = {
 
 export interface AgentBridgeView extends BridgeState {
   undoLastEdit: () => Promise<UndoResult>
+  expirePreparedExport: () => boolean
   subscribeEdits: (listener: (edit: AgentEditEvent) => void) => () => void
   /** Lets the open document save pending edits before an agent tool runs. */
   registerFlush: (flush: (() => Promise<unknown>) | null) => void
@@ -73,5 +74,7 @@ export function useAgentBridge(provider: StorageProvider, index: WorkspaceIndex)
       : Promise.resolve({ ok: false, message: 'There is no agent edit to undo.' })
   }, [])
 
-  return { ...state, undoLastEdit, subscribeEdits, registerFlush }
+  const expirePreparedExport = useCallback(() => bridgeRef.current?.expirePreparedExport() ?? false, [])
+
+  return { ...state, undoLastEdit, expirePreparedExport, subscribeEdits, registerFlush }
 }
