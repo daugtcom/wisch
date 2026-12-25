@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { fillPasteBox, sourceEditor } from './editor'
+import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test, type Page } from './test'
 
 const DOCUMENT = `---
@@ -28,10 +28,10 @@ The total is **{{ total }}**.
 Payment within 14 days.
 `
 
-async function pdfPages(page: Page, downloadTimeout?: number) {
+async function pdfPages(page: Page) {
   const download = page.getByRole('button', { name: 'Download PDF' })
   await expect(download).toBeEnabled({ timeout: 30_000 })
-  const saved = page.waitForEvent('download', { timeout: downloadTimeout })
+  const saved = page.waitForEvent('download')
   await download.click()
   const data = new Uint8Array(await readFile(await (await saved).path()))
   const task = getDocument({ data, useSystemFonts: false })
@@ -77,10 +77,10 @@ test('one engine checks and typesets a document, loaded from parts', async ({ pa
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('\nTyped afterwards.')
   await expect.poll(() => renders(page)).toBeGreaterThan(before)
-  // While the preview catches up with typing, a click can find the button just disabled: try again.
-  await expect(async () => {
-    expect((await pdfPages(page, 5_000)).join(' ')).toContain('Typed afterwards.')
-  }).toPass({ timeout: 45_000 })
+  // The first save writes the active settings into the frontmatter, which renders
+  // once more and disables Download meanwhile.
+  await expectEditorText(sourceEditor(page), /layout: plain/)
+  await expect.poll(async () => (await pdfPages(page)).join(' ')).toContain('Typed afterwards.')
 
   expect(errors).toEqual([])
   expect(foreign).toEqual([])
@@ -204,12 +204,13 @@ test('still renders offline after the app was updated', async ({ context, page }
   })
   const url = page.url()
   await page.close()
+  // Offline before the next visit, not by a reload during it: Firefox cancels a
+  // reload that meets the app's own history update while it is still booting.
+  await context.setOffline(true)
   const next = await context.newPage()
   await next.goto(url)
   await expect.poll(() => next.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js\?next$/)
 
-  await context.setOffline(true)
-  await next.reload()
   await expect(next.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => renders(next)).toBeGreaterThan(0)
 })
