@@ -16,35 +16,31 @@ English is the primary interface language. Document language is independent of i
 
 ## Development
 
-Requires Node.js 24 or newer, npm and Rust with the wasm target. `wasm-bindgen` must match the version in `Cargo.lock`:
+Install [mise](https://mise.jdx.dev/getting-started.html), then run this from the checkout:
 
 ```sh
-rustup target add wasm32-unknown-unknown
-cargo install --locked wasm-bindgen-cli --version "$(cargo pkgid wasm-bindgen | sed 's/.*@//')"
+mise run setup
 ```
 
-`vite` and `vite build` compile the engine first; restart the dev server after changing Rust code.
+Approve the checkout's `mise.toml` when prompted. Setup installs the pinned Node and Rust toolchains, npm dependencies, the Rust WASM target, `wasm-bindgen` matching `Cargo.lock`, and the Playwright browsers. On Linux, if Playwright reports missing system libraries, use `mise exec -- npx playwright install-deps`.
 
-```sh
-npm install
-npx playwright install chromium firefox webkit   # once, for browser and e2e tests
-npm run dev
-```
+Start the app with `mise run dev`. The dev server and builds compile the engine first; restart the dev server after changing Rust code.
 
-| Script | Does |
+| Command | Does |
 |---|---|
-| `dev` | Start the dev server |
-| `build` | Build the engine and the static app into `dist/client/` (engine WASM split under 25 MiB) |
-| `preview` | Serve the production build locally |
-| `lint` | Oxlint, including the `src/core` boundary rule |
-| `typecheck` | Type-check without emitting |
-| `test` | Unit tests plus browser storage tests in Chromium (Vitest) |
-| `test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
-| `test:e2e` | Build, then Playwright e2e against the static output (Chromium) |
-| `test:e2e:all` | The same in Chromium, Firefox and WebKit |
-| `check` | lint + typecheck + test |
+| `mise run dev` | Start the dev server |
+| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM split under 25 MiB) |
+| `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
+| `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
+| `mise run lint` | Oxlint, including the `src/core` boundary rule |
+| `mise run typecheck` | Type-check without emitting |
+| `mise run test` | Run unit tests and Chromium storage tests |
+| `mise run check` | Run lint, type-check and tests |
+| `mise exec -- cargo test --workspace` | Run the Rust workspace tests |
 
-CI runs lint, typecheck, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
+With mise activated in your shell, run npm scripts and Cargo commands directly. Without activation, prefix them with `mise exec --`, for example `mise exec -- npm run preview`. `npm run test:browsers` runs browser storage tests in Chromium, Firefox and WebKit; `npm run test:e2e` builds and runs the static app's end-to-end tests in Chromium, and `npm run test:e2e:all` runs them in all three browsers.
+
+CI installs the toolchains it needs from the same `mise.toml` and caches npm downloads. The web workflow runs lint, type-check, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
 
 ## Architecture
 
