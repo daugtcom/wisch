@@ -52,7 +52,7 @@ jobs:
         run: npx vitest run --project browser
       - name: End-to-end tests (Chromium, Firefox, WebKit)
         run: npm run test:e2e:all
-      - name: The engine survives deep input and its parts fit the host
+      - name: The engine survives deep input and fits the host
         run: |
           node scripts/wasm-check.mjs
           node scripts/check-asset-sizes.mjs

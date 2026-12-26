@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { isBlankDate } from '../core/date'
 import { parseDocument } from '../core/frontmatter'
 import type { WorkspaceIndex } from '../core/workspace'
@@ -16,9 +16,15 @@ export function useAnalysis(
   index: WorkspaceIndex,
   path: string,
   source: string | undefined,
-): { analyzed: AnalyzedDocument | undefined; error: string | undefined } {
+): { analyzed: AnalyzedDocument | undefined; error: string | undefined; retry(): void } {
   const [analyzed, setAnalyzed] = useState<AnalyzedDocument>()
   const [error, setError] = useState<string>()
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    setAnalyzed(undefined)
+    setError(undefined)
+    setAttempt(value => value + 1)
+  }, [])
 
   useEffect(() => {
     if (source === undefined) return
@@ -57,7 +63,8 @@ export function useAnalysis(
       clearTimeout(timer)
       stop()
     }
-  }, [engine, index, path, source])
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry the same source on request.
+  }, [engine, index, path, source, attempt])
 
-  return { analyzed, error }
+  return { analyzed, error, retry }
 }

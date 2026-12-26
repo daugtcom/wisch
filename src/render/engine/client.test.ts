@@ -97,13 +97,14 @@ describe('the engine client', () => {
     await expect(Promise.all([running, kept, other, newest])).resolves.toEqual(['a', 'export', 'other', 'c'])
   })
 
-  it('gives up on a job that stops responding and starts over', async () => {
+  it('allows a slow startup but gives up on an unresponsive render', async () => {
     vi.useFakeTimers()
     try {
       const engine = setup()
       const first = engine.run(input('a')).catch(String)
-      await vi.advanceTimersByTimeAsync(59_000)
-      workers[0].dispatchEvent(new MessageEvent('message', { data: { type: 'engine-progress', percent: 5 } }))
+      await vi.advanceTimersByTimeAsync(299_000)
+      expect(workers[0].terminated).toBe(false)
+      workers[0].dispatchEvent(new MessageEvent('message', { data: { type: 'engine-ready' } }))
       await vi.advanceTimersByTimeAsync(59_000)
       expect(workers[0].terminated).toBe(false)
 

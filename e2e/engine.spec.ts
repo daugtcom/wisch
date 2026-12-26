@@ -47,15 +47,18 @@ async function pdfPages(page: Page) {
 
 const renders = (page: Page) => page.evaluate(() => performance.getEntriesByName('wisch:compile').length)
 
-test('one engine checks and typesets a document, loaded from parts', async ({ page, baseURL }) => {
+test('one engine streams from a single hashed asset, checks and typesets a document', async ({ page, baseURL }) => {
   const errors: string[] = []
   const foreign: string[] = []
-  const parts: string[] = []
+  const wasm: { path: string; type: string; encoding: string; status: number }[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (!request.url().startsWith(baseURL!) && /^https?:/.test(request.url())) foreign.push(request.url()) })
   page.on('response', response => {
-    if (response.url().includes('.wasm')) parts.push(`${response.headers()['content-type']} ${/wisch_core_bg.*\.part\d+$/.test(response.url())}`)
+    const { pathname } = new URL(response.url())
+    if (!pathname.includes('.wasm')) return
+    const headers = response.headers()
+    wasm.push({ path: pathname, type: headers['content-type'], encoding: headers['content-encoding'], status: response.status() })
   })
 
   await page.goto('/')
@@ -68,8 +71,12 @@ test('one engine checks and typesets a document, loaded from parts', async ({ pa
   expect(pages[0]).toContain('Offer for Acme GmbH')
   expect(pages[0]).toContain('120')
   expect(pages[1]).toContain('Payment within 14 days.')
-  expect(parts.length).toBeGreaterThan(1)
-  expect(new Set(parts)).toEqual(new Set(['application/wasm true']))
+  expect(wasm).toEqual([{
+    path: expect.stringMatching(/^\/assets\/wisch_core_bg-[\w-]+\.wasm$/),
+    type: 'application/wasm',
+    encoding: 'gzip',
+    status: 200,
+  }])
 
   // Typing renders again with the same engine.
   const before = await renders(page)

@@ -8,7 +8,7 @@ const template = readFileSync(new URL('./service-worker.js', import.meta.url), '
 /**
  * Writes `/sw.js` into the client build with the list of files to precache:
  * the SPA shell and every emitted asset (scripts, styles, fonts and the split
- * engine parts). The cache version hashes that list, whose names carry
+ * engine). The cache version hashes that list, whose names carry
  * content hashes, together with the worker source. Dev builds get no worker.
  */
 export function serviceWorkerPlugin(): Plugin {

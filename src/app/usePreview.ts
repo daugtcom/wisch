@@ -18,7 +18,7 @@ export type PreviewState =
   | { status: 'rendering'; doc?: PreviewDoc }
   /** `analysis` is the input this PDF was rendered from. */
   | { status: 'ready'; pdf: Uint8Array; pages: number; analysis: Analysis; doc: PreviewDoc }
-  | { status: 'failed'; message: string; doc?: PreviewDoc }
+  | { status: 'failed'; message: string; doc?: PreviewDoc; retry(): void }
 
 const PAUSE_MS = 150
 let nextDocId = 0
@@ -31,16 +31,30 @@ let nextDocId = 0
  * viewport; the PDF stays open for text lookups instead. `failure` is why
  * there is no analysis of the current document.
  */
-export function usePreview(engine: EngineWorkspace, analysis: Analysis | undefined, failure?: string) {
+export function usePreview(engine: EngineWorkspace, analysis: Analysis | undefined, failure: string | undefined, retryAnalysis: () => void) {
   const container = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PreviewState>({ status: 'starting' })
+  const [attempt, setAttempt] = useState(0)
   const first = useRef(true)
   const lastDoc = useRef<PreviewDoc>(undefined)
 
   useEffect(() => {
-    if (failure !== undefined) {
+    const showFailure = (message: string, retry: () => void) => {
       first.current = false
-      setState({ status: 'failed', message: failure, doc: lastDoc.current })
+      const doc = lastDoc.current
+      setState({
+        status: 'failed',
+        message,
+        doc,
+        retry: () => {
+          first.current = !doc
+          setState(doc ? { status: 'rendering', doc } : { status: 'starting' })
+          retry()
+        },
+      })
+    }
+    if (failure !== undefined) {
+      showFailure(failure, retryAnalysis)
       return
     }
     if (analysis === undefined) return
@@ -71,15 +85,15 @@ export function usePreview(engine: EngineWorkspace, analysis: Analysis | undefin
           if (opened) void opened.destroy()
           return
         }
-        first.current = false
-        setState({ status: 'failed', message: typstMessage(error), doc: lastDoc.current })
+        showFailure(typstMessage(error), () => setAttempt(value => value + 1))
       }
     }, first.current ? 0 : PAUSE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [engine, analysis, failure])
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry the same render on request.
+  }, [engine, analysis, failure, retryAnalysis, attempt])
 
   // Close the open PDF when the workbench unmounts.
   useEffect(() => () => {

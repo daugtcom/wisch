@@ -36,13 +36,14 @@ createServer((req, res) => {
   if (!file.startsWith(root + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
     file = resolve(root, '_shell.html')
   }
-  const contentType = /\.wasm(\.part\d+)?$/.test(file) ? types['.wasm'] : types[extname(file)]
-  res.setHeader('Content-Type', contentType ?? 'application/octet-stream')
+  const extension = extname(file)
+  res.setHeader('Content-Type', types[extension] ?? 'application/octet-stream')
+  if (extension === '.wasm' && req.url.endsWith('?invalid-gzip')) {
+    return res.setHeader('Content-Encoding', 'gzip').end('not a gzip stream')
+  }
   // Like Cloudflare Pages, compress text and WASM assets when the browser accepts gzip.
   const encoding = req.headers['accept-encoding'] ?? ''
-  const extension = extname(file)
-  const isWasm = /\.wasm(\.part\d+)?$/.test(file)
-  const useGzip = (compressible.has(extension) || isWasm) && /\bgzip\b/.test(encoding)
+  const useGzip = compressible.has(extension) && /\bgzip\b/.test(encoding)
   if (useGzip) {
     res.setHeader('Content-Encoding', 'gzip')
     res.setHeader('Vary', 'Accept-Encoding')

@@ -7,8 +7,6 @@ interface Running {
   worker: Worker
   run(input: EngineInput): Promise<EngineOutput>
   failed: Promise<never>
-  /** Gives up on the current job after a while without progress. */
-  alive(): void
 }
 
 interface Job {
@@ -18,8 +16,9 @@ interface Job {
   reject(error: unknown): void
 }
 
-/** How long a job may go without progress: downloading reports it, typesetting does not. */
-const IDLE_MS = 60_000
+const JOB_TIMEOUT_MS = 60_000
+// Streaming startup includes the cold download on slow connections.
+const STARTUP_TIMEOUT_MS = 5 * 60_000
 
 const superseded = () => new Error('A newer render replaced this one.')
 
@@ -28,14 +27,17 @@ const superseded = () => new Error('A newer render replaced this one.')
  * are sent one at a time: a worker that traps only takes its own job with it,
  * and the waiting ones start on a fresh worker.
  */
-export function createEngine(onProgress?: (percent: number) => void): Engine {
+export function createEngine(onReadyChange?: (ready: boolean) => void): Engine {
   let current: Running | undefined
   let queue: Job[] = []
   let busy = false
 
   function stop(running: Running) {
     running.worker.terminate()
-    if (current === running) current = undefined
+    if (current === running) {
+      current = undefined
+      onReadyChange?.(false)
+    }
   }
 
   // Wrap each worker once: when Comlink's proxy is garbage-collected it tells
@@ -47,22 +49,22 @@ export function createEngine(onProgress?: (percent: number) => void): Engine {
     // Without a waiting job nobody listens; stopping the worker is enough.
     failed.catch(() => {})
     let timer: ReturnType<typeof setTimeout> | undefined
-    const alive = () => {
+    let ready = false
+    const watch = () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
         stop(running)
-        fail(new Error('The PDF engine stopped responding.'))
-      }, IDLE_MS)
+        fail(new Error(ready ? 'The PDF engine stopped responding.' : 'The PDF engine took too long to load.'))
+      }, ready ? JOB_TIMEOUT_MS : STARTUP_TIMEOUT_MS)
     }
     const call = wrap<typeof runInWorker>(worker)
     const running: Running = {
       worker,
       run: input => {
-        alive()
+        watch()
         return call(input).finally(() => clearTimeout(timer))
       },
       failed,
-      alive,
     }
     worker.addEventListener('error', event => {
       clearTimeout(timer)
@@ -70,9 +72,10 @@ export function createEngine(onProgress?: (percent: number) => void): Engine {
       fail(new Error(event.message || 'The PDF engine could not be started.'))
     })
     worker.addEventListener('message', ({ data }) => {
-      if (data?.type !== 'engine-progress') return
-      running.alive()
-      onProgress?.(data.percent)
+      if (data?.type !== 'engine-ready' || current !== running) return
+      ready = true
+      watch()
+      onReadyChange?.(true)
     })
     return running
   }

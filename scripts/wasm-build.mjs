@@ -15,7 +15,7 @@ export function buildWasm() {
   rmSync(wasmPackage, { recursive: true, force: true })
   run(process.env.WASM_BINDGEN ?? 'wasm-bindgen', ['--target', 'web', '--out-dir', wasmPackage,
     'target/wasm32-unknown-unknown/wasm/wisch_core.wasm'])
-  // Only strip names: -Oz makes the file smaller but compress worse.
+  // Cargo already optimizes for size. Strip metadata after wasm-bindgen.
   const binary = `${wasmPackage}/wisch_core_bg.wasm`
   run(process.env.WASM_OPT ?? `${root}/node_modules/.bin/wasm-opt`, ['-O0', '--strip-debug', '--strip-producers', '--enable-bulk-memory',
     '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-multivalue', '--enable-reference-types',

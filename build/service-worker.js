@@ -7,8 +7,8 @@ const CACHE = `wisch-${version}`
 const SHELL = '/_shell.html'
 
 self.addEventListener('install', event => {
-  // Install only finishes once the whole app, including the engine
-  // parts, is cached, so an active worker always means "works offline". The
+  // Install only finishes once the whole app, including the engine,
+  // is cached, so an active worker always means "works offline". The
   // page keeps running from the network meanwhile.
   event.waitUntil(fill())
 })

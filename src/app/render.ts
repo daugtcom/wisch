@@ -7,18 +7,19 @@ import { createPreview } from '../render/preview'
 let engine: Engine | undefined
 let preview: ReturnType<typeof createPreview> | undefined
 
-let progress: number | undefined
+let ready = false
 const listeners = new Set<() => void>()
-export const engineProgress = {
-  read: () => progress,
+export const engineReady = {
+  read: () => ready,
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => listeners.delete(listener)
   },
 }
 
-function reportProgress(percent: number) {
-  progress = percent
+function reportReady(next: boolean) {
+  if (ready === next) return
+  ready = next
   for (const listener of listeners) listener()
 }
 
@@ -30,7 +31,7 @@ export function pdfPreview() {
 
 /** Checks and typesets a workspace with the tab's one engine worker, started on first use. */
 export function engineWorkspace(provider: Pick<StorageProvider, 'read'>, listPaths: () => string[] | Promise<string[]>) {
-  engine ??= createEngine(reportProgress)
+  engine ??= createEngine(reportReady)
   return createEngineWorkspace(engine, provider, listPaths)
 }
 

@@ -13,7 +13,7 @@ strip = true
 # The browser download: smaller code, and panics abort instead of unwinding.
 [profile.wasm]
 inherits = "release"
-opt-level = "s"
+opt-level = "z"
 panic = "abort"
 # Keep the section wasm-bindgen reads; wasm-opt strips names afterwards.
 strip = "debuginfo"
