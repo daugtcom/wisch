@@ -18,14 +18,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal --component clippy
-      - run: cargo +stable clippy --locked -p wisch-cli --all-targets -- -D warnings
-      - run: cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test ui
+      - uses: ./.github/actions/setup
+        with:
+          tools: ${{ matrix.os == 'ubuntu-latest' && 'node rust' || 'rust' }}
+      - run: cargo clippy --locked -p wisch-cli --all-targets -- -D warnings
+      - run: cargo test --locked -p wisch-cli --bin wisch --test cli --test ui
       - name: PDFs from the program match the web app
         if: matrix.os == 'ubuntu-latest'
-        run: |
-          npm ci
-          node scripts/compare-pdfs.mjs target/cli-samples
+        run: node scripts/compare-pdfs.mjs target/cli-samples
 
   mcp:
     name: MCP stdio on ${{ matrix.os }}
@@ -36,5 +36,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal
-      - run: cargo +stable test --locked -p wisch-cli --test mcp
+      - uses: ./.github/actions/setup
+        with:
+          tools: rust
+      - run: cargo test --locked -p wisch-cli --test mcp

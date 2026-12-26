@@ -1,5 +1,5 @@
 //! Puts the web app of `wisch ui` into the program. `WISCH_UI_DIST` names the
-//! folder `npm run build:ui` wrote (`dist-ui/client`); without it the program
+//! folder `mise run build:ui` wrote (`dist-ui/client`); without it the program
 //! carries no web app. Files are stored gzipped and sent that way.
 use flate2::{Compression, write::GzEncoder};
 use std::fs;
@@ -26,7 +26,7 @@ fn main() -> io::Result<()> {
         let dist = manifest.join("../..").join(dist);
         if !dist.join("_shell.html").is_file() {
             return Err(io::Error::other(format!(
-                "WISCH_UI_DIST has no _shell.html: {}. Run `npm run build:ui` first.",
+                "WISCH_UI_DIST has no _shell.html: {}. Run `mise run build:ui` first.",
                 dist.display()
             )));
         }
