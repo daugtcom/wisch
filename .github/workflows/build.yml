@@ -66,6 +66,9 @@ jobs:
       - name: Install Rust target
         shell: bash
         run: rustup target add ${{ matrix.triplet }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: build-${{ matrix.triplet }}
       - uses: actions/download-artifact@v7
         with:
           name: web-ui
