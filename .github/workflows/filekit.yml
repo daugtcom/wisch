@@ -20,6 +20,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: filekit-test
       - run: cargo test --locked -p filekit --features folder
       - run: cargo clippy --locked -p filekit --all-targets --features folder -- -D warnings
       - if: runner.os == 'Linux'

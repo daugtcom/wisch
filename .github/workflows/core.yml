@@ -24,6 +24,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: node rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: core-test
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --locked --workspace --all-features
