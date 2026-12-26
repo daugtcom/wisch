@@ -24,9 +24,8 @@ test.beforeEach(({ browserName }) => {
 /**
  * A broadband-like profile: 1.6 Mbps down, 750 kbps up, 150 ms round trip.
  * `network` throttles every HTTP response (including Web Worker fetches, which
- * a page-level CDP `Network.emulateNetworkConditions` does not shape: the
- * Typst WASM parts finish in ~50 ms under CDP because they are fetched by the
- * worker). `local` is the unthrottled localhost server.
+ * a page-level CDP `Network.emulateNetworkConditions` does not shape).
+ * `local` is the unthrottled localhost server.
  */
 const PROFILES = {
   local: null,
@@ -163,7 +162,7 @@ async function measureFirstVisit(page: Page, throttled: ThrottledServer | undefi
     firstPreview,
     wasm: throttled
       ? throttled.wire
-        .filter(entry => /\.wasm(\.part\d+)?$/.test(entry.path))
+        .filter(entry => entry.path.endsWith('.wasm'))
         .map(entry => ({
           path: entry.path.split('/').pop() ?? entry.path,
           bytes: entry.bytes,
@@ -232,11 +231,8 @@ test.describe('throttled broadband', () => {
       }
       expect(timings.editorUsable).toBeLessThan(6000)
 
-      // Be honest about the first preview: the Typst compiler is an ~11 MiB
-      // compressed download on first use, so at 1.6 Mbps the network alone takes
-      // about 53 s. The 5 second goal does not hold on this profile yet; the
-      // measured number is recorded above and in docs/spec/launch.md instead of
-      // being hidden behind a threshold.
+      // The WebAssembly download dominates first preview on this profile.
+      // Report the timing even when it misses the launch goal.
       expect(timings.firstPreview).toBeGreaterThan(0)
       if (timings.firstPreview >= 5000) {
         console.log(`launch gate: broadband first preview ${Math.round(timings.firstPreview)} ms exceeds the ~5 s goal (${(timings.firstPreview / 1000).toFixed(1)} s)`)

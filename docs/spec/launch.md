@@ -17,7 +17,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/10)).
 ## Hosting
 
 - Everything on Cloudflare Pages at `wisch.daugt.com`, as a static build with a catch-all rewrite to the app shell.
-- Pages limits single files to 25 MiB. The Typst compiler WASM (about 27 MiB) is split into parts at build time and reassembled in the browser before it is instantiated.
+- Pages limits single files to 25 MiB. The browser streams the compiler as a single WebAssembly asset, and the build checks that it fits the limit.
 - Long-lived caching for hashed assets. A service worker keeps the app and the compiler available offline after the first visit.
 
 ## Launch gate
@@ -40,7 +40,7 @@ Accessibility fixes made for the gate: CodeMirror's base theme painted `.cm-plac
 
 ## Measured results
 
-Measured on a local macOS machine (10 cores), Chromium, 1440×900, first visit in a fresh context with service workers blocked. The throttled run uses a 1.6 Mbps down / 750 kbps up / 150 ms RTT profile shaped by a local token-bucket proxy, because page-level CDP network throttling does not shape Web Worker fetches (the Typst WASM parts arrived in ~50 ms under CDP while the page was throttled). The e2e static server serves gzip like Cloudflare Pages, so the WASM parts count as ~10.4 MiB on the wire (the raw parts are 27 MiB).
+The following baseline used the earlier split Typst compiler. Measured on a local macOS machine (10 cores), Chromium, 1440×900, first visit in a fresh context with service workers blocked. The throttled run uses a 1.6 Mbps down / 750 kbps up / 150 ms RTT profile shaped by a local token-bucket proxy, because page-level CDP network throttling does not shape Web Worker fetches. The e2e static server serves gzip like Cloudflare Pages, so the earlier WASM payload was ~10.4 MiB on the wire (27 MiB raw).
 
 | Measure (from navigation start, first visit) | Localhost, unthrottled | 1.6 Mbps / 150 ms RTT |
 | --- | --- | --- |

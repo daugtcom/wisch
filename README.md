@@ -31,12 +31,13 @@ When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version f
 | Command | Does |
 |---|---|
 | `mise run dev` | Start the dev server |
-| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM split under 25 MiB) |
+| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM as one file under 25 MiB) |
 | `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
 | `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
 | `mise run lint` | Oxlint, including the `src/core` boundary rule |
 | `mise run typecheck` | Type-check without emitting |
 | `mise run test` | Run unit tests and Chromium storage tests |
+| `mise run test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
 | `mise run check` | Run lint, type-check and tests |
 | `mise exec -- cargo test --workspace` | Run the Rust workspace tests |
 
