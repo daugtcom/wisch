@@ -2,7 +2,7 @@ name: Build, test, package and smoke-test wisch
 
 on:
   push:
-    branches: [main, rust-core, packaging]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -20,8 +20,28 @@ env:
   CARGO_BUILD_JOBS: 2
 
 jobs:
+  # The web app of `wisch ui` is the same on every platform: build it once and
+  # embed it into each binary.
+  web-ui:
+    name: Build the wisch ui web app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          tools: node rust
+      - run: mise run setup:wasm
+      - run: mise run build:ui
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-ui
+          path: dist-ui/client
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     name: Build ${{ matrix.triplet }} on ${{ matrix.os }}
+    needs: web-ui
     strategy:
       fail-fast: false
       matrix:
@@ -39,20 +59,26 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # Node also installs the npm dependencies, for their licence notices.
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
+          tools: node rust
       - name: Install Rust target
         shell: bash
-        run: rustup target add --toolchain stable ${{ matrix.triplet }}
-      - name: Build wisch-cli
+        run: rustup target add ${{ matrix.triplet }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-ui
+          path: dist-ui/client
+      - name: Build wisch-cli with the web app
         shell: bash
-        run: cargo +stable build --locked --release -p wisch-cli --bin wisch --target ${{ matrix.triplet }}
+        env:
+          WISCH_UI_DIST: dist-ui/client
+        run: cargo build --locked --release -p wisch-cli --bin wisch --target ${{ matrix.triplet }}
       # Every runner matches its target, so each published binary is tested.
-      - name: Unit, CLI and MCP tests
+      - name: Unit, CLI, UI and MCP tests
         shell: bash
-        run: cargo +stable test --locked -p wisch-cli --bin wisch --test cli --test mcp --target ${{ matrix.triplet }}
+        run: cargo test --locked -p wisch-cli --bin wisch --test cli --test ui --test mcp --target ${{ matrix.triplet }}
       - name: Collect third-party notices
         shell: bash
         run: node packaging/collect-notices.mjs --out target/notices
@@ -144,9 +170,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # Not the setup action: the packed packages are tested without `npm ci`.
+      - uses: jdx/mise-action@v5
         with:
-          node-version: 24
+          install_args: node
       - name: Download assembled release folder
         uses: actions/download-artifact@v7
         with:
@@ -216,6 +243,12 @@ jobs:
           set -e
           cd "$RUNNER_TEMP/wisch-smoke"
           node "$GITHUB_WORKSPACE/packaging/smoke/mcp-smoke.mjs" . --read-only
+      - name: wisch ui smoke test
+        shell: bash
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/wisch-smoke"
+          node "$GITHUB_WORKSPACE/packaging/smoke/ui-smoke.mjs"
       - name: Measure download size and cold start
         shell: bash
         run: |

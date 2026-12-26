@@ -21,6 +21,7 @@ packaging/
     daugt.wisch.locale.en-US.yaml
   smoke/
     mcp-smoke.mjs        # MCP initialize / tools-list smoke test
+    ui-smoke.mjs         # `wisch ui` serves the embedded web app
   verify-local.sh        # local end-to-end verification (stage, install, run)
 ```
 
@@ -80,8 +81,9 @@ Node.js is only needed for `npm i` / `npx`; once the native binary is on
 `target/<triplet>/release/wisch(.exe)` (with a host `target/release`
 fallback only for the host triplet), writes `bin/` + `package.json` +
 `README.md` + `LICENSE` + `notices/` into a temp directory, then `npm pack`s
-each into the output directory. Run `node packaging/collect-notices.mjs` first
-to generate `target/notices` from Cargo metadata and the bundled font OFL texts:
+each into the output directory. Run `npm ci` and
+`node packaging/collect-notices.mjs` first to generate `target/notices` from
+Cargo metadata, the web app's npm packages and the bundled font OFL texts:
 
 ```sh
 node packaging/npm/stage-packages.js --version 0.1.0 --out dist
@@ -91,23 +93,28 @@ It uses Node `fs` APIs only (no shelling out to `cp`/`chmod`, works on
 Windows), and it never deletes the output directory: only its own
 `staged/` scratch area is cleared, so release archives written next to the
 tarballs survive a re-run. A platform with no local binary is skipped with
-a warning — build it first:
+a warning — build it first, with the web app of `wisch ui` embedded:
 
 ```sh
-cargo build --release --target <triplet> -p wisch-cli
+mise run build:ui
+WISCH_UI_DIST=dist-ui/client mise exec -- cargo build --locked --release --target <triplet> -p wisch-cli
 ```
+
+Without `WISCH_UI_DIST` the binary builds, but `wisch ui` has no web app.
+For the host alone, `mise run build:wisch` does both steps.
 
 Binaries are **not committed**; CI builds them from source on matching
 runners and stages the packages there.
 
 ## CI workflow
 
-`.github/workflows/build.yml`:
+`.github/workflows/build.yml` takes its toolchain versions from `mise.toml`:
 
+- `web-ui` job builds the web app of `wisch ui` once (`mise run build:ui`).
 - `build` job builds **five** targets, each natively (macOS arm64 on
   macos-latest, x64 on macos-15-intel; Linux x64 on ubuntu-22.04, arm64 on
-  ubuntu-22.04-arm; Windows x64 on windows-latest), runs the unit, CLI and
-  MCP tests for each, collects licence notices, archives each binary with those notices as
+  ubuntu-22.04-arm; Windows x64 on windows-latest) with that web app
+  embedded, runs the unit, CLI, UI and MCP tests for each, collects licence notices, archives each binary with those notices as
   `wisch-<platform>-<version>.tar.gz|zip` plus standard `hash  name`
   SHA-256 lines, stages the npm packages and uploads `dist/` as artifacts.
 - `assemble` job collects the five direct-download archives, the six npm
@@ -118,7 +125,7 @@ runners and stages the packages there.
   runs the starter tests, picks the starter and native tarballs for the
   runner, installs them **outside the repository** in the runner temp
   directory, runs `wisch --version`, `init`, `validate`, `render`, the MCP
-  initialize/tools-list smoke test, and writes download size + cold start
+  initialize/tools-list smoke test and the `wisch ui` smoke test, and writes download size + cold start
   to the job summary.
 
 ## Homebrew
@@ -157,10 +164,11 @@ winget install --id daugt.wisch --version 0.1.0
 ## Local verification
 
 `packaging/verify-local.sh` runs the full local check on this machine:
-build the host binary, stage the npm packages, install the packed tarballs
+build the web app and the host binary, stage the npm packages, install the packed tarballs
 **outside the repo**, then run `--version`, `init`, `validate`, `render`
-and the MCP initialize/tools-list smoke test, and print packed download
-sizes and cold start. Run it from the repo root:
+the MCP initialize/tools-list and `wisch ui` smoke tests, and print packed download
+sizes and cold start. It needs mise, `mise run setup:wasm` and `npm ci`. Run it
+from the repo root:
 
 ```sh
 ./packaging/verify-local.sh

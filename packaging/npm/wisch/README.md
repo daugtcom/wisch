@@ -15,6 +15,7 @@ The `@daugt` npm scope must be verified/owned before publication.
 npx -y wisch@<version> mcp --workspace /path/to/docs
 npx -y wisch@<version> init --name "My practice" --language en-GB
 npx -y wisch@<version> render bids/offer.md
+npx -y wisch@<version> ui bids/offer.md
 ```
 
 Nothing has been published yet; see `packaging/README.md` for the manual release checklist.

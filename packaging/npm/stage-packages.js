@@ -14,7 +14,10 @@
 //
 // A platform with no local binary is skipped with a warning — build it first:
 //
-//   cargo build --release --target <triplet> -p wisch-cli
+//   mise run build:ui
+//   WISCH_UI_DIST=dist-ui/client cargo build --release --target <triplet> -p wisch-cli
+//
+// Without WISCH_UI_DIST the binary has no web app for `wisch ui`.
 //
 // Only the internal `staged/` scratch area is cleared at the end so release
 // archives written next to it (tarballs, .sha256 files) survive a re-run.
@@ -130,7 +133,7 @@ function stagePlatform(p, version, stagedDir, out) {
   const bin = sourceBinary(p);
   if (!bin) {
     console.warn(
-      `stage-packages: no binary for ${p.name} (build with \`cargo build --release --target ${p.triplet} -p wisch-cli\`), skipping`,
+      `stage-packages: no binary for ${p.name} (see the header of this script for the build commands; target ${p.triplet}), skipping`,
     );
     return null;
   }

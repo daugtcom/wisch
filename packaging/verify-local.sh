@@ -12,11 +12,17 @@ size() {
 }
 
 cd "$REPO"
+# The toolchain versions of mise.toml. Needs `mise run setup:wasm` and `npm ci`.
+eval "$(mise env -s bash)"
+
+echo "=== Build the web app of wisch ui ==="
+mise run build:ui
+
 echo "=== Build host binary ==="
 # Build for the explicit host triplet: staging prefers target/<triplet>, so a
 # plain build could leave an older binary there to be packed instead.
 HOST=$(rustc -vV | awk '/^host:/{print $2}')
-cargo build --locked --release -p wisch-cli --target "$HOST"
+WISCH_UI_DIST=dist-ui/client cargo build --locked --release -p wisch-cli --target "$HOST"
 node packaging/collect-notices.mjs --out target/notices
 
 echo "=== Stage npm packages ==="
@@ -63,6 +69,9 @@ echo "PDF OK"
 
 echo "=== MCP initialize / tools-list ==="
 node "$REPO/packaging/smoke/mcp-smoke.mjs" . --read-only >/dev/null
+
+echo "=== wisch ui ==="
+node "$REPO/packaging/smoke/ui-smoke.mjs"
 
 echo "=== Measurements ==="
 echo "starter tarball: $(size "$WORK/dist/wisch-$VERSION.tgz") bytes"
