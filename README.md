@@ -31,18 +31,23 @@ When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version f
 | Command | Does |
 |---|---|
 | `mise run dev` | Start the dev server |
-| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM split under 25 MiB) |
+| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM as one file under 25 MiB) |
 | `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
 | `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
 | `mise run lint` | Oxlint, including the `src/core` boundary rule |
 | `mise run typecheck` | Type-check without emitting |
 | `mise run test` | Run unit tests and Chromium storage tests |
+| `mise run test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
 | `mise run check` | Run lint, type-check and tests |
 | `mise exec -- cargo test --workspace` | Run the Rust workspace tests |
 
 With mise activated in your shell, run npm scripts and Cargo commands directly. Without activation, prefix them with `mise exec --`, for example `mise exec -- npm run preview`. `npm run test:browsers` runs browser storage tests in Chromium, Firefox and WebKit; `npm run test:e2e` builds and runs the static app's end-to-end tests in Chromium, and `npm run test:e2e:all` runs them in all three browsers.
 
 CI installs the toolchains it needs from the same `mise.toml` and caches npm downloads. The web workflow runs lint, type-check, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
+
+## CLI packaging
+
+Packaging sources for the native CLI and MCP server are in [`packaging/`](packaging/README.md): npm/`npx`, direct downloads, Homebrew and winget. **Nothing is published yet.** The manual release checklist and current verification steps are in that guide.
 
 ## Architecture
 

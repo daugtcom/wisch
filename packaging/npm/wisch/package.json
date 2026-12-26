@@ -1,0 +1,42 @@
+{
+  "name": "wisch",
+  "version": "0.1.0",
+  "description": "Wisch CLI and MCP server — the Markdown-to-PDF tool, packaged as npm",
+  "type": "module",
+  "bin": {
+    "wisch": "bin/wisch.js"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "optionalDependencies": {
+    "@daugt/wisch-darwin-arm64": "0.1.0",
+    "@daugt/wisch-darwin-x64": "0.1.0",
+    "@daugt/wisch-linux-arm64": "0.1.0",
+    "@daugt/wisch-linux-x64": "0.1.0",
+    "@daugt/wisch-windows-x64": "0.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "wisch",
+    "pdf",
+    "markdown",
+    "mcp",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/daugtcom/wisch.git"
+  },
+  "homepage": "https://wisch.daugt.com",
+  "bugs": "https://github.com/daugtcom/wisch/issues",
+  "author": "daugt",
+  "publishConfig": {
+    "access": "public"
+  }
+}
