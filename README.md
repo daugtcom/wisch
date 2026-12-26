@@ -45,6 +45,10 @@ With mise activated in your shell, run npm scripts and Cargo commands directly. 
 
 CI installs the toolchains it needs from the same `mise.toml` and caches npm downloads. The web workflow runs lint, type-check, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
 
+## CLI packaging
+
+Packaging sources for the native CLI and MCP server are in [`packaging/`](packaging/README.md): npm/`npx`, direct downloads, Homebrew and winget. **Nothing is published yet.** The manual release checklist and current verification steps are in that guide.
+
 ## Architecture
 
 - `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly.
