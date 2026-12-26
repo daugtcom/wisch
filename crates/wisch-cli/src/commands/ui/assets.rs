@@ -33,7 +33,7 @@ impl Assets {
         if !files.contains_key(SHELL) {
             return Err(
                 Failure::new("This build of wisch does not include the web app.").hint(
-                    "Development: run `npm run build:ui`, then pass --assets dist-ui/client.",
+                    "Development: run `mise run build:ui`, then pass --assets dist-ui/client.",
                 ),
             );
         }

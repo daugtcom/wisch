@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // `wisch ui` itself, which starts its own server per test:
-//   npm run build:wisch && npm run test:e2e:ui
+//   mise run build:wisch && mise exec -- npm run test:e2e:ui
 export default defineConfig({
   testDir: '.',
   timeout: 90_000,

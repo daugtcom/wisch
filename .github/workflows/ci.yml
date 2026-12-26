@@ -18,11 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: package.json
-          cache: npm
-      - run: npm ci
+          tools: node
       - run: npm run lint
       - run: npm run typecheck
       - run: npx vitest run --project unit
@@ -34,12 +32,10 @@ jobs:
       ALL_BROWSERS: '1'
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: package.json
-          cache: npm
-      - run: npm ci
-      - uses: ./.github/actions/wasm-tools
+          tools: node rust
+      - run: mise run setup:wasm
       - name: Playwright version
         id: playwright
         run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -60,7 +56,7 @@ jobs:
         run: |
           cargo build --locked -p wisch-cli
           npm run test:ui
-          npm run build:wisch
+          mise run build:wisch
           npm run test:e2e:ui
       - uses: actions/upload-artifact@v7
         if: failure()
