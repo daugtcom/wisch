@@ -21,6 +21,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: ${{ matrix.os == 'ubuntu-latest' && 'node rust' || 'rust' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-test
       - run: cargo clippy --locked -p wisch-cli --all-targets -- -D warnings
       - run: cargo test --locked -p wisch-cli --bin wisch --test cli --test ui
       - name: PDFs from the program match the web app
@@ -39,4 +42,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-mcp
       - run: cargo test --locked -p wisch-cli --test mcp

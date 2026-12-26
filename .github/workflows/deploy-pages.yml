@@ -20,6 +20,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: node rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: deploy-pages
       - run: mise run setup:wasm
       - name: Build and verify the app
         run: |
