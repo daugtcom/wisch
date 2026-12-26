@@ -35,7 +35,16 @@ daugt-docs/
 
 - An agent, editor or Git changes a file that has no unsaved Wisch edits: reload and show "Updated outside Wisch".
 - Both sides changed: never overwrite. Show both versions; the user keeps one, or saves the Wisch version as `<name> (Wisch).md`.
-- Unsaved edits are always kept as recovery drafts in browser storage. When folder access returns after a browser restart, they are saved under the same conflict rule. If the folder is gone, they can be downloaded.
+- With a workspace identity, Wisch keeps unsaved edits as recovery drafts in browser storage and offers them under the same conflict rule when the workspace reopens. If the document is gone, its draft can be downloaded.
+
+## Recovery and recent documents
+
+Document recents and recovery drafts are scoped by workspace identity and document path.
+
+- `wisch ui` names the served folder with the stable hash in `wisch-core`, also exported to WASM. The CLI supplies the resolved path, native file ID, creation time, and (on Windows) volume serial. When the necessary metadata is unavailable it uses a fresh identity for that server run. FAT and exFAT can still reuse metadata when a folder is recreated.
+- The hosted browser workspace keeps a random identity under the reserved `.wisch/` directory in its origin-private file tree. Wisch hides recognized identity metadata from document listings and ZIP exports. If the marker path holds an unrecognized file, it stays accessible and persistent recovery and document recents are disabled. The old root marker name is treated like any other workspace file. A recognized identity survives reloads and restarts; a recreated tree gets a new one.
+- For a folder picked from disk in the hosted app, the browser exposes no native file ID or creation time. [`isSameEntry()`](https://fs.spec.whatwg.org/#dom-filesystemhandle-issameentry) compares locators, which can still match after replacement at the same path. Within a running tab, Wisch checks each draft's saved file version (contents and modification time) before offering recovery. If a drafted file changed, disappeared, or can't be checked, Wisch discards the drafts for that bookmark. This can also discard drafts after ordinary outside edits, and cannot distinguish a replacement that preserves every checked file's contents and timestamp. These drafts, and drafts in the in-memory workspace, are lost on reload.
+- Older hosted path-only drafts and recents are left in browser storage without being read. They cannot be attributed safely to a workspace identity, and Wisch has no interface for retrieving them.
 
 ## Workspaces and transfer
 

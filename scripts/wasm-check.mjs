@@ -3,9 +3,15 @@
 //   node scripts/wasm-size.mjs && node scripts/wasm-check.mjs
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { initSync, Engine } from '../target/wasm-pkg/wisch_core.js'
+import { initSync, Engine, workspaceIdentity } from '../target/wasm-pkg/wisch_core.js'
 
 initSync({ module: readFileSync('target/wasm-pkg/wisch_core_bg.wasm') })
+// Match the native test vector for a path, file ID, and creation time.
+const file = Uint8Array.of(2, 0, 0, 0, 0, 0, 0, 0)
+const created = new Uint8Array(16)
+new DataView(created.buffer).setUint32(0, 3_000_000_000, true)
+assert.equal(workspaceIdentity([new TextEncoder().encode('docs'), file, created]), '9a3b212dd0d8ecc4ff6ada94ad8624c8')
+
 const names = ['Inter', 'Literata', 'Manrope'].flatMap(family => [`${family}-Regular.ttf`, `${family}-Bold.ttf`])
 const engine = new Engine(names.map(name => new Uint8Array(readFileSync(`src/render/fonts/${name}`))))
 // The workspace is empty: answer every request with "no such file".

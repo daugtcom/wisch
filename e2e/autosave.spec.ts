@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test as base, expect, type Page, downloadName } from './test'
 import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 
@@ -185,6 +187,8 @@ test('an unsaved draft survives a reload and opens in the conflict view', async 
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Your version')).toHaveValue('# Recovery\n\nOriginal.\ndraft')
   await expect(dialog.getByLabel('Their version')).toHaveValue('# Recovery\n\nOriginal.\n')
+  const draftKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.endsWith(':recovery:Recovery.md')))
+  expect(draftKey).toMatch(/^wisch:opfs:[\da-f-]+:recovery:Recovery\.md$/)
   await dialog.getByRole('button', { name: 'Keep mine' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
@@ -193,7 +197,82 @@ test('an unsaved draft survives a reload and opens in the conflict view', async 
   const expected = `---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: ${locale}\n---\n# Recovery\n\nOriginal.\ndraft`
   await expectEditorText(sourceEditor(page), expected)
   await expect.poll(() => readOpfsFile(page, 'Recovery.md')).toBe(expected)
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('wisch:recovery:Recovery.md'))).toBeNull()
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key!), draftKey)).toBeNull()
+})
+
+test('a replaced browser workspace cannot recover the old workspace’s draft or recent', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.clock.install()
+  await pasteDocument(page, '# Letter\n\nFirst workspace.\n')
+  const editor = sourceEditor(page)
+  await expectEditorText(editor, '# Letter\n\nFirst workspace.\n')
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key => key.endsWith(':recents'))), {
+    timeout: 30_000,
+  }).toBe(true)
+  const documentUrl = page.url()
+  await editor.click()
+  await editor.press('ControlOrMeta+End')
+  await page.clock.pauseAt(Date.now() + 1000)
+  await page.keyboard.type('First workspace draft.')
+  await page.goto('/start')
+  await page.clock.resume()
+  await expect(page.getByRole('region', { name: 'Recent' }).getByRole('link')).toHaveCount(1)
+  const storedState = () => page.evaluate(() => Object.values(localStorage).join('\n'))
+  await expect.poll(storedState).toContain('First workspace draft.')
+
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    const workspaces = await root.getDirectoryHandle('workspaces')
+    await workspaces.removeEntry('default', { recursive: true })
+  })
+  await outsideWrite(page, 'Letter.md', '# Letter\n\nSecond workspace.\n')
+  await page.goto('/')
+  await expect(page.getByText('Documents and folders you open appear here.')).toBeVisible()
+  await page.goto(documentUrl)
+  await expectEditorText(editor, '# Letter\n\nSecond workspace.\n')
+  await expect(page.getByRole('dialog', { name: 'Unsaved draft found' })).toHaveCount(0)
+  await expect.poll(storedState).toContain('First workspace draft.')
+})
+
+test('browser drafts and recents survive restarting a persistent Chromium profile', async ({ browserName, playwright, baseURL }) => {
+  test.skip(browserName !== 'chromium', 'Tests a restart of a persistent Chromium profile')
+  test.setTimeout(90_000)
+  const profile = await mkdtemp(join(tmpdir(), 'wisch-recovery-'))
+  const launch = () => playwright.chromium.launchPersistentContext(profile, { baseURL })
+  try {
+    const first = await launch()
+    try {
+      const page = await first.newPage()
+      await page.clock.install()
+      await pasteDocument(page, '# Restart\n\nOriginal.\n')
+      const editor = sourceEditor(page)
+      await expectEditorText(editor, '# Restart\n\nOriginal.\n')
+      await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key => key.endsWith(':recents'))), {
+        timeout: 30_000,
+      }).toBe(true)
+      await editor.click()
+      await editor.press('ControlOrMeta+End')
+      await page.clock.pauseAt(Date.now() + 1000)
+      await page.keyboard.type('Restart draft.')
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+      await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('Restart draft.')
+    } finally {
+      await first.close()
+    }
+
+    const second = await launch()
+    try {
+      const page = await second.newPage()
+      await page.goto('/')
+      await expect(page).toHaveURL(/\/edit\?.*doc=Restart\.md/)
+      await expect(page.getByRole('dialog', { name: 'Unsaved draft found' }).getByLabel('Your version'))
+        .toHaveValue('# Restart\n\nOriginal.\nRestart draft.')
+    } finally {
+      await second.close()
+    }
+  } finally {
+    await rm(profile, { recursive: true, force: true })
+  }
 })
 
 test('a draft whose file is gone can be downloaded', async ({ browserName, page }) => {

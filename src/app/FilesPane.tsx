@@ -29,6 +29,7 @@ import { useRecentFolders } from './useRecentFolders'
 import { DocumentActions, DocumentContextMenu, DocumentMenu } from './DocumentActions'
 import { FolderActions, FolderContextMenu, FolderMenu, useFolderActions } from './FolderActions'
 import { useT } from './preferences'
+import { WorkspaceStorage } from './workspace-storage'
 import { BROWSER_WORKSPACE } from './workspaces'
 import { LOCAL_UI } from '../storage/local-ui'
 
@@ -107,6 +108,7 @@ export function FilesPane(props: FilesPaneProps) {
 
 function FilesPaneContent({ workspace, workspaceName, provider, files, directories = [], refresh = async () => {}, current, onNewDocument, onOpen }: FilesPaneProps) {
   const t = useT()
+  const storageScope = useContext(WorkspaceStorage)
   const navigate = useNavigate()
   const folderActions = useFolderActions()
   const [dragPath, setDragPath] = useState<string>()
@@ -153,11 +155,11 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
           throw new Error(describe(deleted.error.code))
         }
         await renameDocumentHistory(provider, file.path, target)
-        forgetDocument(workspace, file.path)
+        forgetDocument(storageScope, file.path)
       } else {
         const result = await moveDocument(provider, file.path, target, { moveOwnMedia: false, updateReferences: true })
         if (!result.ok) throw new Error(result.error.code === 'target-exists' ? t('That name is already in use.', 'Dieser Name wird bereits verwendet.') : describe(result.error.code))
-        forgetDocument(workspace, file.path)
+        forgetDocument(storageScope, file.path)
       }
       await refresh()
       if (current === file.path) await navigate({ to: '/edit', search: { ws: workspace, doc: target } })

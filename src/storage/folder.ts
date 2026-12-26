@@ -18,7 +18,7 @@ declare global {
 
 /** A folder on disk opened as a workspace. */
 export interface FolderWorkspace {
-  /** Stays the same for the folder across picks, tabs and restarts. */
+  /** Bookmark ID for this handle's locator across picks, tabs and restarts. */
   id: string
   /** The folder's name on disk. */
   name: string
@@ -67,7 +67,12 @@ export async function reopenFolderWorkspace(id: string, options?: OutsideChangeO
   return folder ? openFolderWorkspace(folder, options) : null
 }
 
-/** Opens `folder` without asking for access. Tests pass an OPFS directory in place of a picked folder. */
+/**
+ * Opens `folder` without asking for access. Its bookmark is not a recovery
+ * identity: `isSameEntry()` compares locators, and the API exposes neither a
+ * directory file ID nor a creation time. `File.lastModified` is for file contents.
+ * Tests pass an OPFS directory in place of a picked folder.
+ */
 export function openFolderWorkspace(
   { id, name, handle }: Pick<RecentFolder, 'id' | 'name' | 'handle'>,
   options: OutsideChangeOptions = {},

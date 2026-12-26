@@ -63,8 +63,8 @@ export function recentFolder(id: string): Promise<RecentFolder | undefined> {
 }
 
 /**
- * Remembers `handle` as opened now. A folder that is already remembered keeps
- * its id, so every tab and every later pick of it shares one workspace.
+ * Remembers `handle` as opened now. The same locator keeps its bookmark ID
+ * for navigation and coordination between tabs.
  */
 export function rememberFolder(handle: FileSystemDirectoryHandle): Promise<RecentFolder> {
   return exclusive(() => rememberUnderLock(handle))

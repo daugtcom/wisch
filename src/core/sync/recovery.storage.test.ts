@@ -16,7 +16,7 @@ function createFakeStorage() {
 describe('LocalStorageRecoveryStore', () => {
   it('saves and lists drafts using an injected fake storage', async () => {
     const storage = createFakeStorage()
-    const store = new LocalStorageRecoveryStore(storage)
+    const store = new LocalStorageRecoveryStore('workspace:recovery:', storage)
     await store.save('x.md', 'my draft', '2026-01-01T00:00:00.000Z')
     const drafts = await store.list()
     expect(drafts).toHaveLength(1)
@@ -27,15 +27,15 @@ describe('LocalStorageRecoveryStore', () => {
 
   it('uses globalThis.localStorage when no storage is injected', async () => {
     // Node has no localStorage; the store should then behave as empty.
-    const store = new LocalStorageRecoveryStore()
+    const store = new LocalStorageRecoveryStore('workspace:recovery:')
     const drafts = await store.list()
     expect(drafts).toEqual([])
   })
 
   it('keeps the drafts of different prefixes apart', async () => {
     const storage = createFakeStorage()
-    const first = new LocalStorageRecoveryStore(storage, 'a:')
-    const second = new LocalStorageRecoveryStore(storage, 'b:')
+    const first = new LocalStorageRecoveryStore('a:', storage)
+    const second = new LocalStorageRecoveryStore('b:', storage)
     await first.save('x.md', 'of a', '2026-01-01T00:00:00.000Z')
     expect(await second.list()).toEqual([])
     await second.save('x.md', 'of b', '2026-01-01T00:00:00.000Z')

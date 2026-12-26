@@ -9,6 +9,7 @@ import type { WorkspaceFile } from '../core/workspace'
 import { describe } from './documents'
 import { forgetDocument } from './recents'
 import { useT } from './preferences'
+import { WorkspaceStorage } from './workspace-storage'
 
 const RESERVED_FOLDERS = new Set(['profiles', 'themes', 'layouts', 'templates'])
 
@@ -118,6 +119,7 @@ export function FolderActions({ provider, workspace, current, files, directories
   children: ReactNode
 }) {
   const t = useT()
+  const storageScope = useContext(WorkspaceStorage)
   const navigate = useNavigate()
   const [pending, setPending] = useState<Pending>()
   const [name, setName] = useState('')
@@ -209,7 +211,7 @@ export function FolderActions({ provider, workspace, current, files, directories
             throw new Error(describe(deleted.error.code))
           }
           if (file.kind === 'document' || file.kind === 'template') {
-            forgetDocument(workspace, file.path)
+            forgetDocument(storageScope, file.path)
             await renameDocumentHistory(provider, file.path, target)
           }
         }
@@ -231,7 +233,7 @@ export function FolderActions({ provider, workspace, current, files, directories
           }
           const deleted = await provider.delete(file.path, source.value.versionTag)
           if (!deleted.ok) throw new Error(describe(deleted.error.code))
-          forgetDocument(workspace, file.path)
+          forgetDocument(storageScope, file.path)
           if (file.kind === 'document' || file.kind === 'template') {
             const moved = await renameDocumentHistory(provider, file.path, `${archived}/${file.path}`)
             if (!moved.ok) throw new Error(t('The folder was deleted, but some history could not be archived.', 'Der Ordner wurde gelöscht, aber ein Teil des Verlaufs konnte nicht archiviert werden.'))

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { listRecentFolders } from '../storage'
+import { LOCAL_UI } from '../storage/local-ui'
 import type { Recent } from './recents'
 
 export function useRecentFolders() {
   const [folders, setFolders] = useState<Extract<Recent, { kind: 'folder' }>[]>([])
   useEffect(() => {
+    if (LOCAL_UI) return
     let active = true
     async function refresh() {
       const recent = await listRecentFolders().catch(() => [])

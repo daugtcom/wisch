@@ -5,7 +5,7 @@ import type { StorageEvent, StorageResult } from '../core/storage'
 import { describeStorageProvider } from '../core/storage/contract'
 import type { OutsideWriter } from '../core/storage/contract'
 import type { ChangeNotice } from './handles'
-import { openOpfsWorkspace, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
+import { openOpfsWorkspace, opfsWorkspaceIdentity, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
 import { openWorkspace } from '../app/workspaces'
 import { BROWSER_WORKSPACE } from '../app/workspaces'
 
@@ -83,6 +83,56 @@ describe('OPFS workspace', () => {
     const file = await (await (await root.getDirectoryHandle(name)).getDirectoryHandle('bids')).getFileHandle('logo.png')
     expect(new Uint8Array(await (await file.getFile()).arrayBuffer())).toEqual(Uint8Array.of(0, 255, 137))
     await cleanup()
+  })
+
+  it('creates one private identity for concurrent opens and fails closed on corrupt metadata', async () => {
+    const { name, cleanup } = freshWorkspace()
+    try {
+      const [first, second] = await Promise.all([opfsWorkspaceIdentity(name), opfsWorkspaceIdentity(name)])
+      expect(first).toBeTruthy()
+      expect(second).toBe(first)
+      const provider = openOpfsWorkspace(name, first)
+      expect(unwrap(await provider.list())).toEqual([{ kind: 'directory', path: '.wisch' }])
+      const path = '.wisch/opfs-workspace-id'
+      for (const result of await Promise.all([
+        provider.read(path),
+        writeText(provider, path, 'replacement'),
+        provider.delete(path),
+        provider.mkdir!(`${path}/nested`),
+      ])) {
+        expect(result).toMatchObject({ ok: false, error: { code: 'invalid-path' } })
+      }
+
+      const root = await opfsWorkspaceRoot(name)
+      const metadata = await root.getDirectoryHandle('.wisch')
+      const writer = await (await metadata.getFileHandle('opfs-workspace-id')).createWritable()
+      await writer.write('Unrecognized metadata')
+      await writer.close()
+      expect(await opfsWorkspaceIdentity(name)).toBeUndefined()
+      expect(await provider.list()).toEqual({ ok: false, error: { code: 'permission-lost' } })
+      const unscoped = openOpfsWorkspace(name)
+      expect(unwrap(await unscoped.list())).toContainEqual(expect.objectContaining({ path, kind: 'file' }))
+      expect(unwrap(await readText(unscoped, path)).text).toBe('Unrecognized metadata')
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('leaves a pre-existing root file at the old marker path accessible even if it looks like a UUID', async () => {
+    const { name, cleanup } = freshWorkspace()
+    const path = '.wisch-workspace-id'
+    const source = crypto.randomUUID()
+    try {
+      unwrap(await writeText(openOpfsWorkspace(name), path, source))
+      const identity = await opfsWorkspaceIdentity(name)
+      expect(identity).toBeTruthy()
+      expect(identity).not.toBe(source)
+      const provider = openOpfsWorkspace(name, identity)
+      expect(unwrap(await provider.list())).toContainEqual(expect.objectContaining({ path, kind: 'file' }))
+      expect(unwrap(await readText(provider, path)).text).toBe(source)
+    } finally {
+      await cleanup()
+    }
   })
 
   it.each(['AbortError', 'NotReadableError'])('reads a file again that changed during the read (%s)', async error => {
@@ -165,6 +215,7 @@ describe('OPFS workspace', () => {
     const result = await openWorkspace(BROWSER_WORKSPACE)
     // Assert: status should be 'private' indicating the fallback path
     expect(result.status).toBe('private')
+    expect(result).not.toHaveProperty('storageScope')
     // Clean up the mock
     mockGetDirectory.mockRestore()
   })

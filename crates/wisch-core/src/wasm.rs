@@ -10,6 +10,13 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen(js_name = workspaceIdentity)]
+pub fn workspace_identity(parts: Vec<Uint8Array>) -> String {
+    let bytes: Vec<_> = parts.iter().map(Uint8Array::to_vec).collect();
+    let parts: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
+    crate::workspace_identity::workspace_identity(&parts)
+}
+
 #[wasm_bindgen]
 pub struct Engine {
     compiler: Compiler,
