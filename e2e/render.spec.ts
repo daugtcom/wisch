@@ -28,11 +28,11 @@ const test = base.extend({
 // service worker answers from its cache in every browser.
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } })
 
-test('first preview reports progress across both compiler parts while editing stays available', async ({ page, context, browserName }) => {
+test('first preview shows engine loading while editing stays available', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
   let release!: () => void
   const hold = new Promise<void>(resolve => { release = resolve })
-  await context.route('**/*.wasm.part1', async route => {
+  await context.route('**/*.wasm', async route => {
     await hold
     await route.continue()
   })
@@ -40,13 +40,31 @@ test('first preview reports progress across both compiler parts while editing st
     await page.goto('/')
     await fillPasteBox(page, '# Loading')
     await page.getByRole('button', { name: 'Create document' }).click()
-    await expect(page.getByRole('progressbar', { name: 'PDF engine loading' })).toHaveAttribute('value', '50', { timeout: 15000 })
+    const progress = page.getByRole('progressbar', { name: 'PDF engine loading' })
+    await expect(progress).toBeVisible()
+    await expect(progress).not.toHaveAttribute('value')
     await expect(sourceEditor(page)).toBeEditable()
   } finally {
     release()
   }
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
   await expect(page.getByRole('progressbar')).toHaveCount(0)
+})
+
+test('a decoding error shows a retry that renders the document', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
+  await context.route('**/*.wasm', route => route.continue({ url: `${route.request().url()}?invalid-gzip` }), { times: 1 })
+
+  await page.goto('/')
+  await fillPasteBox(page, '# Retry the preview')
+  const failed = context.waitForEvent('requestfailed', request => request.url().includes('.wasm'))
+  await page.getByRole('button', { name: 'Create document' }).click()
+  expect((await failed).failure()?.errorText).toBe('net::ERR_CONTENT_DECODING_FAILED')
+  await expect(page.getByRole('alert')).toContainText('The preview could not be updated.')
+  await expect(sourceEditor(page)).toBeEditable()
+  await page.getByRole('button', { name: 'Retry preview' }).click()
+  await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
 })
 
 /** Writes files into the browser workspace, then reloads so the app picks them up. */

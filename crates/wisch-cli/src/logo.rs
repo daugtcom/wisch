@@ -20,8 +20,10 @@ const MARK: [&str; 10] = [
     r"     █",
 ];
 
-/// A soft green that reads on both light and dark terminals.
-const MARK_COLOR: (u8, u8, u8) = (125, 170, 135);
+/// A green that clears 3:1 WCAG contrast against both near-white and
+/// near-black terminal backgrounds (see #86). A softer, lower-contrast green
+/// looked nicer but failed on light terminals.
+const MARK_COLOR: (u8, u8, u8) = (30, 140, 36);
 
 const COMMANDS: [(&str, &str); 6] = [
     ("wisch init", "Set up this folder"),

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startUi } from '../scripts/ui-server'
 
-// The binary with the web app embedded: `npm run build:wisch`.
+// The binary with the web app embedded: `mise run build:wisch`.
 const binary = process.env.WISCH_BIN ?? 'target/release/wisch'
 
 test('edits a document of a real folder, without anything from elsewhere', async ({ page }) => {

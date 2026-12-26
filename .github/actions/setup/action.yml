@@ -1,0 +1,20 @@
+name: Set up Wisch tools
+description: Install the requested mise toolchains and cache npm downloads when using Node.
+inputs:
+  tools:
+    description: Space-separated mise tools to install.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@v5
+      with:
+        install_args: ${{ inputs.tools }}
+    - if: contains(inputs.tools, 'node')
+      uses: actions/cache@v6
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+    - if: contains(inputs.tools, 'node')
+      shell: bash
+      run: npm ci

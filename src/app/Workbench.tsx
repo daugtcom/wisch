@@ -248,8 +248,8 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
   // The engine checks and typesets the text as typed: settings, profile, theme
   // and layout from the workspace, formulas, placeholders and Typst.
   const engine = useMemo(() => engineWorkspace(provider, indexPaths(index)), [provider, index])
-  const { analyzed, error: analysisError } = useAnalysis(engine, index, path, analysisText)
-  const { container, state: preview } = usePreview(engine, analyzed?.analysis, analysisError)
+  const { analyzed, error: analysisError, retry } = useAnalysis(engine, index, path, analysisText)
+  const { container, state: preview } = usePreview(engine, analyzed?.analysis, analysisError, retry)
 
   // The form comes from the selected layout's field declaration.
   const layoutFields = analyzed?.analysis.layout.declaration.fields ?? NO_FIELDS

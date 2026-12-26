@@ -33,7 +33,7 @@ impl Assets {
         if !files.contains_key(SHELL) {
             return Err(
                 Failure::new("This build of wisch does not include the web app.").hint(
-                    "Development: run `npm run build:ui`, then pass --assets dist-ui/client.",
+                    "Development: run `mise run build:ui`, then pass --assets dist-ui/client.",
                 ),
             );
         }
@@ -81,10 +81,6 @@ fn asset(name: &str, bytes: Cow<'static, [u8]>, gzipped: bool) -> Asset {
 }
 
 fn content_type(name: &str) -> &'static str {
-    // The engine is split into `name.wasm.part0` and so on.
-    if name.contains(".wasm") {
-        return "application/wasm";
-    }
     match name.rsplit('.').next().unwrap_or_default() {
         "html" => "text/html; charset=utf-8",
         "js" | "mjs" => "text/javascript",
@@ -97,6 +93,7 @@ fn content_type(name: &str) -> &'static str {
         "woff" => "font/woff",
         "ttf" => "font/ttf",
         "otf" => "font/otf",
+        "wasm" => "application/wasm",
         _ => "application/octet-stream",
     }
 }

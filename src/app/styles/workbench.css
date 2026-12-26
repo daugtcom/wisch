@@ -1244,6 +1244,10 @@
   overflow-wrap: anywhere;
 }
 
+.preview-error .button {
+  margin-top: 8px;
+}
+
 /* Status bar: save state left, problems beside it only when present; agent and credit right. */
 .statusbar {
   display: flex;

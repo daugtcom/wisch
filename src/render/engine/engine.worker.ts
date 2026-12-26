@@ -1,25 +1,25 @@
 import { expose, transfer } from 'comlink'
 import init, { Engine } from 'virtual:wisch-engine-glue'
-import { wasmSize, wasmUrls } from 'virtual:wisch-engine-wasm'
+import wasmUrl from 'virtual:wisch-engine-wasm'
 import { loadBundledFonts } from '../builtin-fonts'
-import { fetchWasm } from '../wasm-parts'
 import type { EngineInput, EngineOutput } from './workspace'
 
 let engine: Promise<Engine> | undefined
 
 async function load() {
-  const [fonts, wasm] = await Promise.all([
+  const [fonts] = await Promise.all([
     loadBundledFonts(),
-    fetchWasm(wasmUrls, wasmSize, percent => self.postMessage({ type: 'engine-progress', percent })),
+    init({ module_or_path: wasmUrl }),
   ])
-  await init({ module_or_path: wasm })
-  return new Engine(fonts)
+  const loaded = new Engine(fonts)
+  self.postMessage({ type: 'engine-ready' })
+  return loaded
 }
 
 function loadEngine() {
   engine ??= load().catch(error => {
     engine = undefined
-    throw error
+    throw new Error(`The PDF engine could not be loaded: ${error instanceof Error ? error.message : String(error)}`)
   })
   return engine
 }
