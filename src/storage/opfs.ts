@@ -45,34 +45,40 @@ async function readIdentity(directory: FileSystemDirectoryHandle): Promise<strin
  */
 export async function opfsWorkspaceIdentity(name: string): Promise<string | undefined> {
   try {
-    return await navigator.locks.request(opfsWorkspaceKey(name), async () => {
-      const root = await opfsWorkspaceRoot(name)
-      const directory = await root.getDirectoryHandle(metadataDirectory, { create: true })
-      try {
-        return await readIdentity(directory)
-      } catch (error) {
-        if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error
-      }
-      const id = crypto.randomUUID()
-      const handle = await directory.getFileHandle(identityFile, { create: true })
-      try {
-        const writer = await handle.createWritable()
-        try {
-          await writer.write(identityHeader + id)
-          await writer.close()
-        } catch (error) {
-          await writer.abort().catch(() => {})
-          throw error
-        }
-      } catch (error) {
-        await directory.removeEntry(identityFile).catch(() => {})
-        throw error
-      }
-      return id
-    })
+    return await navigator.locks.request(opfsWorkspaceKey(name), () =>
+      // Catch inside the lock: Firefox reports a rejected lock callback as an
+      // uncaught error, and missing storage (a private window) is expected.
+      readOrCreateIdentity(name).catch(() => undefined),
+    )
   } catch {
     return undefined
   }
+}
+
+async function readOrCreateIdentity(name: string): Promise<string | undefined> {
+  const root = await opfsWorkspaceRoot(name)
+  const directory = await root.getDirectoryHandle(metadataDirectory, { create: true })
+  try {
+    return await readIdentity(directory)
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error
+  }
+  const id = crypto.randomUUID()
+  const handle = await directory.getFileHandle(identityFile, { create: true })
+  try {
+    const writer = await handle.createWritable()
+    try {
+      await writer.write(identityHeader + id)
+      await writer.close()
+    } catch (error) {
+      await writer.abort().catch(() => {})
+      throw error
+    }
+  } catch (error) {
+    await directory.removeEntry(identityFile).catch(() => {})
+    throw error
+  }
+  return id
 }
 
 /** The workspace's directory, created on first use. */
