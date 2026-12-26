@@ -29,8 +29,8 @@ from `public/` by Vite).
 ## Engine build and split WASM
 
 `mise run build` compiles the Rust engine first, so the build needs Rust with
-the `wasm32-unknown-unknown` target and the `wasm-bindgen` version of
-`Cargo.lock` (see the [README](../README.md#development)). The manual Actions
+the `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI version pinned
+in `mise.toml`, which matches `Cargo.lock` (see the [README](../README.md#development)). The manual Actions
 workflow runs `mise run setup:wasm` to install those tools, builds and checks
 the app, and then uploads the finished directory. Pages itself only receives
 static files.

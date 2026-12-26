@@ -22,9 +22,11 @@ Install [mise](https://mise.jdx.dev/getting-started.html), then run this from th
 mise run setup
 ```
 
-Approve the checkout's `mise.toml` when prompted. Setup installs the pinned Node and Rust toolchains, npm dependencies, the Rust WASM target, `wasm-bindgen` matching `Cargo.lock`, and the Playwright browsers. On Linux, if Playwright reports missing system libraries, use `mise exec -- npx playwright install-deps`.
+Approve the checkout's `mise.toml` when prompted. Setup installs the pinned Node and Rust toolchains, npm dependencies, the Rust WASM target, the `wasm-bindgen` CLI pinned in `mise.toml`, and the Playwright browsers. On Linux, if Playwright reports missing system libraries, use `mise exec -- npx playwright install-deps`.
 
 Start the app with `mise run dev`. The dev server and builds compile the engine first; restart the dev server after changing Rust code.
+
+When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version for `cargo:wasm-bindgen-cli` in `mise.toml`. The engine build stops with an error if the CLI and crate differ.
 
 | Command | Does |
 |---|---|
