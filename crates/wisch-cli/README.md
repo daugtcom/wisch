@@ -41,9 +41,9 @@ Files over 64 MiB do not open. When input is `/dev/null`, as from a desktop
 entry, only Ctrl+C or ending the process stops it; `wisch ui &` in a shell
 needs `</dev/null`, or the shell suspends it.
 
-The web app is put into the program at build time: `npm run build:wisch`
+The web app is put into the program at build time: `mise run build:wisch`
 builds it and `target/release/wisch`. A program built with plain `cargo`
-has no web app; for development, `npm run build:ui` and
+has no web app; for development, `mise run build:ui` and
 `wisch ui --assets dist-ui/client`.
 
 ### Not yet
@@ -57,8 +57,6 @@ To settle before a release:
 - The content security policy still allows inline scripts.
 - A `WISCH_UI` variable in the environment makes `npm run build` write to
   `dist-ui` without the service worker.
-- Release packaging must run `npm run build:wisch`: a plain `cargo build`
-  offers `wisch ui` but has no web app.
 - On Windows, a start without any input stops at once. Windows and Linux
   desktops and real Safari are untried.
 - On FAT and exFAT, a folder deleted and recreated at the same path may be

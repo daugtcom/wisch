@@ -20,7 +20,7 @@ Wisch is a static single-page app deployed to Cloudflare Pages at
 | Deployment | Direct Upload from GitHub Actions |
 | Build | `.github/workflows/deploy-pages.yml` (manual only) |
 | Uploaded directory | `dist/client` |
-| CI environment | `NODE_VERSION=24`, Rust with `wasm32-unknown-unknown` |
+| CI environment | Node and Rust from `mise.toml`, with the `wasm32-unknown-unknown` target |
 
 There is no Pages Function and no server runtime. The output directory already
 contains `_shell.html`, `_headers` and `_redirects` (the last two are copied
@@ -28,11 +28,12 @@ from `public/` by Vite).
 
 ## Engine build and split WASM
 
-`npm run build` compiles the Rust engine first, so the build needs Rust with
-the `wasm32-unknown-unknown` target and the `wasm-bindgen` version of
-`Cargo.lock` (see the [README](../README.md#development)). The manual Actions
-workflow installs those tools, runs the build and asset checks, and only then
-uploads the finished directory. Pages itself only receives static files.
+`mise run build` compiles the Rust engine first, so the build needs Rust with
+the `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI version pinned
+in `mise.toml`, which matches `Cargo.lock` (see the [README](../README.md#development)). The manual Actions
+workflow runs `mise run setup:wasm` to install those tools, builds and checks
+the app, and then uploads the finished directory. Pages itself only receives
+static files.
 
 Cloudflare Pages rejects any single file larger than 25 MiB. The engine is
 about 25 MiB (26,123,916 bytes), so `build/vite-plugin-engine.ts` splits it:

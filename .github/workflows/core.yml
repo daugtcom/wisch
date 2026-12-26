@@ -21,22 +21,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: package.json
-          cache: npm
-      - run: npm ci
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
-      - run: cargo +stable fmt --all --check
-      - run: cargo +stable clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - run: cargo +stable test --locked --workspace --all-features
+          tools: node rust
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --workspace --all-features
       - name: Sample PDF text matches the TypeScript core
         run: node scripts/compare-pdfs.mjs
       - name: History and ZIPs read across both cores
         run: |
           npx vitest run --config scripts/interop.config.mjs
           git diff --exit-code fixtures/core/interop
-      - uses: ./.github/actions/wasm-tools
+      - run: mise run setup:wasm
       - name: Browser engine size and deep input
         run: |
           node scripts/wasm-size.mjs
