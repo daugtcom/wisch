@@ -8,5 +8,5 @@ export const Route = createFileRoute('/settings')({
 
 function Settings() {
   const { ws, tab, id, builtin } = Route.useSearch()
-  return <SettingsArea ws={ws} tab={tab} id={id} builtin={builtin} />
+  return <SettingsArea key={ws} ws={ws} tab={tab} id={id} builtin={builtin} />
 }

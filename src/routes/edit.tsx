@@ -17,5 +17,5 @@ export const Route = createFileRoute('/edit')({
 
 function Edit() {
   const { ws, doc } = Route.useSearch()
-  return <Workbench ws={ws} doc={doc} />
+  return <Workbench key={ws} ws={ws} doc={doc} />
 }

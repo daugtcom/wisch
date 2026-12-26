@@ -67,12 +67,20 @@ test('templates are ordinary workspace files: add starters, use, delete and rest
   await expect(nav.getByRole('link', { name: 'nda', exact: true })).toBeVisible()
   await expect.poll(() => readWorkspaceFile(page, 'templates/nda.md')).toContain('Mutual NDA')
 
+  const isRecent = () => page.evaluate(() => Object.keys(localStorage).some(key =>
+    key.endsWith(':recents') && localStorage.getItem(key)?.includes('"path":"templates/nda.md"'),
+  ))
+  await page.goto('/edit?ws=browser&doc=templates%2Fnda.md')
+  await expect.poll(isRecent).toBe(true)
+  await page.goto('/settings?ws=browser&tab=templates')
+
   // Delete one like any other template; it disappears from "New from template".
   await nav.getByRole('button', { name: 'Actions for templates/nda.md' }).click()
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(nav.getByRole('link', { name: 'nda', exact: true })).toHaveCount(0)
   await expect.poll(() => readWorkspaceFile(page, 'templates/nda.md')).toBeNull()
+  await expect.poll(isRecent).toBe(false)
 
   await page.goto('/')
   await page.getByRole('button', { name: 'New from template' }).click()

@@ -11,6 +11,7 @@ import { createDocument, describe } from './documents'
 import { PickerSelect } from './PickerSelect'
 import { forgetDocument } from './recents'
 import { useT } from './preferences'
+import { WorkspaceStorage } from './workspace-storage'
 import type { FlushResult } from './useDocument'
 
 export const FlushDocument = createContext<(() => Promise<FlushResult>) | undefined>(undefined)
@@ -90,6 +91,7 @@ export function DocumentActions({ provider, workspace, current, folders = [], on
   children: ReactNode
 }) {
   const t = useT()
+  const storageScope = useContext(WorkspaceStorage)
   const navigate = useNavigate()
   const flush = useContext(FlushDocument)
   const [pending, setPending] = useState<{ path: string; action: Action; tag?: VersionTag }>()
@@ -160,7 +162,7 @@ export function DocumentActions({ provider, workspace, current, folders = [], on
         const archive = `.wisch/deleted/${crypto.randomUUID()}/${path}`
         const deleted = await provider.delete(path, tag)
         if (!deleted.ok) throw new Error(describe(deleted.error.code))
-        forgetDocument(workspace, path)
+        forgetDocument(storageScope, path)
         const moved = await renameDocumentHistory(provider, path, archive)
         if (!moved.ok) throw new Error(t(`${template ? 'Template' : 'Document'} deleted. Its history is still linked to this file name.`, `${template ? 'Vorlage' : 'Dokument'} gelöscht. Der Verlauf ist noch mit diesem Dateinamen verknüpft.`))
       } else if (action === 'rename' || action === 'move') {
@@ -199,7 +201,7 @@ export function DocumentActions({ provider, workspace, current, folders = [], on
         if (!result.ok) throw new Error(result.error.code === 'target-exists' ? t('That template already exists.', 'Diese Vorlage existiert bereits.') : describe(result.error.code))
         destination = `templates/${stem}.md`
       }
-      if (action === 'rename' || action === 'move') forgetDocument(workspace, path)
+      if (action === 'rename' || action === 'move') forgetDocument(storageScope, path)
       setPending(undefined)
       if (action !== 'template') await onChanged?.({ path, destination })
       if (current === path || action === 'template') await open(destination)

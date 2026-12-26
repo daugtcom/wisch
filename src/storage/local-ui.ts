@@ -59,9 +59,9 @@ export function localToken() {
 }
 
 /**
- * The `localStorage` key for something kept by file path. Runs of `wisch ui`
+ * The `localStorage` prefix for things kept by file path. Runs of `wisch ui`
  * can share a port, and so the storage, while serving different folders.
  */
-export function storageKey(name: string) {
-  return LOCAL_UI ? `wisch:folder:${folder}:${name}` : `wisch:${name}`
+export function localFolderScope() {
+  return folder ? `wisch:folder:${folder}:` : undefined
 }

@@ -5,7 +5,7 @@ import type { StorageEvent, StorageResult } from '../core/storage'
 import { describeStorageProvider } from '../core/storage/contract'
 import type { OutsideWriter } from '../core/storage/contract'
 import type { ChangeNotice } from './handles'
-import { openOpfsWorkspace, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
+import { openOpfsWorkspace, opfsWorkspaceIdentity, opfsWorkspaceKey, opfsWorkspaceRoot } from './opfs'
 import { openWorkspace } from '../app/workspaces'
 import { BROWSER_WORKSPACE } from '../app/workspaces'
 
@@ -83,6 +83,34 @@ describe('OPFS workspace', () => {
     const file = await (await (await root.getDirectoryHandle(name)).getDirectoryHandle('bids')).getFileHandle('logo.png')
     expect(new Uint8Array(await (await file.getFile()).arrayBuffer())).toEqual(Uint8Array.of(0, 255, 137))
     await cleanup()
+  })
+
+  it('creates one private identity for concurrent opens and fails closed on corrupt metadata', async () => {
+    const { name, cleanup } = freshWorkspace()
+    try {
+      const [first, second] = await Promise.all([opfsWorkspaceIdentity(name), opfsWorkspaceIdentity(name)])
+      expect(first).toBeTruthy()
+      expect(second).toBe(first)
+      const provider = openOpfsWorkspace(name, first)
+      expect(unwrap(await provider.list())).toEqual([])
+      const path = '.wisch-workspace-id'
+      for (const result of await Promise.all([
+        provider.read(path),
+        writeText(provider, path, 'replacement'),
+        provider.delete(path),
+        provider.mkdir!(`${path}/nested`),
+      ])) {
+        expect(result).toMatchObject({ ok: false, error: { code: 'invalid-path' } })
+      }
+
+      const root = await opfsWorkspaceRoot(name)
+      const writer = await (await root.getFileHandle(path)).createWritable()
+      await writer.close()
+      expect(await opfsWorkspaceIdentity(name)).toBeUndefined()
+      expect(await provider.list()).toEqual({ ok: false, error: { code: 'permission-lost' } })
+    } finally {
+      await cleanup()
+    }
   })
 
   it.each(['AbortError', 'NotReadableError'])('reads a file again that changed during the read (%s)', async error => {
@@ -165,6 +193,7 @@ describe('OPFS workspace', () => {
     const result = await openWorkspace(BROWSER_WORKSPACE)
     // Assert: status should be 'private' indicating the fallback path
     expect(result.status).toBe('private')
+    expect(result).not.toHaveProperty('storageScope')
     // Clean up the mock
     mockGetDirectory.mockRestore()
   })

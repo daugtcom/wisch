@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { recordEntry, type HistoryEntry } from '../core/history'
 import { latestSentEntry } from '../core/history/compare'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
@@ -41,6 +41,7 @@ import { useMediaQuery } from './useMediaQuery'
 import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 import { WischMark } from './WischMark'
+import { WorkspaceStorage } from './workspace-storage'
 import { BROWSER_WORKSPACE } from './workspaces'
 import { LOCAL_UI } from '../storage/local-ui'
 import type { PageTextLayout } from '../render/preview'
@@ -72,15 +73,9 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   const workspace = useWorkspace(ws)
   if (workspace.status === 'ready' || workspace.status === 'private') {
     return (
-      <Ready
-        workspace={ws}
-        name={workspace.name}
-        provider={workspace.provider}
-        files={workspace.files}
-        index={workspace.index}
-        doc={doc}
-        rememberRecent={workspace.status !== 'private'}
-      />
+      <WorkspaceStorage value={workspace.storageScope}>
+        <Ready workspace={ws} name={workspace.name} provider={workspace.provider} files={workspace.files} index={workspace.index} doc={doc} />
+      </WorkspaceStorage>
     )
   }
   return (
@@ -127,15 +122,13 @@ function Frame({ title, actions, children }: { title?: string; actions?: ReactNo
   )
 }
 
-function Ready({ workspace, name, provider, files, index, doc, rememberRecent }: {
+function Ready({ workspace, name, provider, files, index, doc }: {
   workspace: string
   name: string
   provider: StorageProvider
   files: readonly WorkspaceFile[]
   index: WorkspaceIndex
   doc?: string
-  /** The private-window fallback cannot reopen documents after a reload. */
-  rememberRecent: boolean
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -209,7 +202,6 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
       path={doc}
       phone={phone}
       folderWorkspace={LOCAL_UI || workspace !== BROWSER_WORKSPACE}
-      rememberRecent={rememberRecent}
       filesPane={filesPane}
       filesButton={filesButton}
       agent={agent}
@@ -217,7 +209,7 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
   )
 }
 
-function Document({ workspace, workspaceName, provider, files, index, path, phone, folderWorkspace, rememberRecent, filesPane, filesButton, agent }: {
+function Document({ workspace, workspaceName, provider, files, index, path, phone, folderWorkspace, filesPane, filesButton, agent }: {
   workspace: string
   workspaceName: string
   provider: StorageProvider
@@ -227,12 +219,12 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   phone: boolean
   /** Folder workspaces can also save the PDF next to the document. */
   folderWorkspace: boolean
-  rememberRecent: boolean
   filesPane: ReactNode
   filesButton: ReactNode
   agent: AgentBridgeView
 }) {
   const t = useT()
+  const storageScope = useContext(WorkspaceStorage)
   const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, index)
   const file = classifyFile(path)
   const template = file.kind === 'template' ? file : undefined
@@ -444,11 +436,11 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     }
   }
   useEffect(() => {
-    if (label && rememberRecent) remember({ kind: 'document', workspace, workspaceName, path, label, openedAt: Date.now() })
-  }, [workspace, workspaceName, path, label, rememberRecent])
+    if (label) remember(storageScope, { kind: 'document', workspace, workspaceName, path, label, openedAt: Date.now() })
+  }, [workspace, workspaceName, path, label, storageScope])
   useEffect(() => {
-    if (state.status === 'missing') forgetDocument(workspace, path)
-  }, [state.status, workspace, path])
+    if (state.status === 'missing') forgetDocument(storageScope, path)
+  }, [state.status, storageScope, path])
 
   const problems = useMemo(
     () => preview.status === 'failed'

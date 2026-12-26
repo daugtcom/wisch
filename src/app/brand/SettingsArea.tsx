@@ -28,6 +28,7 @@ import { useMediaQuery } from '../useMediaQuery'
 import { BROWSER_WORKSPACE } from '../workspaces'
 import { LOCAL_UI } from '../../storage/local-ui'
 import { useWorkspace } from '../useWorkspace'
+import { WorkspaceStorage } from '../workspace-storage'
 import { BrandItemActions, BrandItemContextMenu, BrandItemMenu } from './BrandItemActions'
 import { LayoutEditor, typstLanguage } from './LayoutEditor'
 import { BuiltinPanel, layoutDescription, layoutLabel, TemplatePanel } from './LibraryPanels'
@@ -106,17 +107,18 @@ export function SettingsArea({ ws, tab, id, builtin }: { ws: string; tab?: Setti
   const workspace = useWorkspace(ws)
   if (workspace.status === 'ready' || workspace.status === 'private') {
     return (
-      <ReadySettings
-        key={ws}
-        workspace={ws}
-        workspaceName={ws === BROWSER_WORKSPACE && !LOCAL_UI ? t('This browser', 'Dieser Browser') : workspace.name}
-        provider={workspace.provider}
-        files={workspace.files}
-        index={workspace.index}
-        tab={tab}
-        id={id}
-        builtin={builtin}
-      />
+      <WorkspaceStorage value={workspace.storageScope}>
+        <ReadySettings
+          workspace={ws}
+          workspaceName={ws === BROWSER_WORKSPACE && !LOCAL_UI ? t('This browser', 'Dieser Browser') : workspace.name}
+          provider={workspace.provider}
+          files={workspace.files}
+          index={workspace.index}
+          tab={tab}
+          id={id}
+          builtin={builtin}
+        />
+      </WorkspaceStorage>
     )
   }
   return (

@@ -22,7 +22,7 @@ export function Start() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const [documents] = useState(readRecents)
+  const documents = readRecents(browser.status === 'ready' ? browser.storageScope : undefined)
   const folders = useRecentFolders()
   const combined = [...documents, ...folders]
   combined.sort((a, b) => b.openedAt - a.openedAt)

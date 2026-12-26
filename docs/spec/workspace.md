@@ -35,7 +35,16 @@ daugt-docs/
 
 - An agent, editor or Git changes a file that has no unsaved Wisch edits: reload and show "Updated outside Wisch".
 - Both sides changed: never overwrite. Show both versions; the user keeps one, or saves the Wisch version as `<name> (Wisch).md`.
-- Unsaved edits are always kept as recovery drafts in browser storage. When folder access returns after a browser restart, they are saved under the same conflict rule. If the folder is gone, they can be downloaded.
+- With a workspace identity, Wisch keeps unsaved edits as recovery drafts in browser storage and offers them under the same conflict rule when the workspace reopens. If the document is gone, its draft can be downloaded.
+
+## Recovery and recent documents
+
+Document recents and recovery drafts are scoped by workspace identity and document path.
+
+- `wisch ui` names the served folder with the stable hash in `wisch-core`, also exported to WASM. The CLI supplies the resolved path, native file ID, creation time, and (on Windows) volume serial. When the necessary metadata is unavailable it uses a fresh identity for that server run. FAT and exFAT can still reuse metadata when a folder is recreated.
+- The hosted browser workspace keeps a random identity in its origin-private file tree, outside Wisch's document listing and ZIP exports. It survives reloads and restarts. A recreated tree gets a new identity; unreadable identity metadata or the in-memory fallback disables persistent document recovery and recents.
+- For a folder picked from disk in the hosted app, the browser exposes no native file ID or creation time. [`isSameEntry()`](https://fs.spec.whatwg.org/#dom-filesystemhandle-issameentry) compares locators, which can still match after replacement at the same path; `File.lastModified` is a file's modification time. Saved directory handles remain shortcuts for reopening a location. Wisch keeps unsaved edits in the open editor but does not persist its drafts or document recents.
+- Older hosted path-only drafts and recents are left in browser storage without being read. They cannot be attributed safely to a workspace identity.
 
 ## Workspaces and transfer
 

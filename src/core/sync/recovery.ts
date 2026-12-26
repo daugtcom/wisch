@@ -30,8 +30,6 @@ export interface RecoveryStorage {
   readonly length: number
 }
 
-const RECOVERY_KEY_PREFIX = 'wisch:recovery:'
-
 /** In-memory {@link RecoveryStore}. */
 export class MemoryRecoveryStore implements RecoveryStore {
   private readonly drafts = new Map<string, RecoveryDraft>()
@@ -60,7 +58,7 @@ export class LocalStorageRecoveryStore implements RecoveryStore {
   private readonly prefix: string
 
   /** `prefix` separates the drafts of folders that share one browser storage. */
-  constructor(storage?: RecoveryStorage, prefix = RECOVERY_KEY_PREFIX) {
+  constructor(prefix: string, storage?: RecoveryStorage) {
     this.prefix = prefix
     this.storage = storage ?? (globalThis.localStorage as RecoveryStorage | undefined) ?? null
   }

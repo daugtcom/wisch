@@ -17,6 +17,8 @@ export interface HandleWorkspaceOptions {
   root: () => Promise<FileSystemDirectoryHandle>
   /** Names the Web Lock and the BroadcastChannel shared by every tab on this workspace. */
   key: string
+  /** A root entry reserved for the storage provider's own metadata. */
+  metadata?: string
   /**
    * Also report changes made outside the browser, such as by an editor, agent
    * or Git in a folder on disk. Other tabs are always reported.
@@ -80,7 +82,7 @@ const permissionLost = { ok: false, error: { code: 'permission-lost' } } as cons
  * announced on the BroadcastChannel `key` so other tabs' watchers report them.
  * With `outsideChanges`, watchers also report changes by other programs.
  */
-export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspaceOptions): StorageProvider {
+export function openHandleWorkspace({ root, key, metadata, outsideChanges }: HandleWorkspaceOptions): StorageProvider {
   const listeners = new Set<StorageListener>()
   let channel: BroadcastChannel | undefined
   let detection: Detection | undefined
@@ -89,6 +91,28 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
   const hot = new Set<string>()
   // Events are delivered one batch at a time, in order, so the last one for a path wins.
   let queue = Promise.resolve()
+
+  const visible = (path: string) => !metadata || (path !== metadata && !path.startsWith(`${metadata}/`))
+
+  function workspacePath(input: string): StorageResult<string> {
+    const path = normalizePath(input)
+    return path.ok && !visible(path.value) ? invalid(path.value) : path
+  }
+
+  /** Finds the directory holding `input`, without creating anything. */
+  async function locate(input: string): Promise<StorageResult<Located>> {
+    const normalized = workspacePath(input)
+    if (!normalized.ok) return normalized
+    const path = normalized.value
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    try {
+      return { ok: true, value: { path, name, parent: await directory(await root(), path, false) } }
+    } catch (error) {
+      if (isError(error, 'TypeMismatchError')) return invalid(path)
+      if (isError(error, 'NotFoundError')) return { ok: true, value: { path, name, parent: null } }
+      throw error
+    }
+  }
 
   function deliver(produce: () => Promise<StorageEvent[]>) {
     queue = queue.then(async () => {
@@ -141,7 +165,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
   async function detect(options: OutsideChangeOptions): Promise<Detection> {
     const { observer: useObserver = true, fileInterval = 2000, treeInterval = 30000 } = options
     const files = new Map<string, File>()
-    await collect(await root(), '', files)
+    await collect(await root(), '', files, visible)
     const known = new Map([...files].map(([path, file]) => [path, stampOf(file)]))
     const timers = [setInterval(() => scan(current, null), treeInterval)]
     let filePoll: ReturnType<typeof setInterval> | undefined
@@ -222,11 +246,11 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
       try {
         if (paths) {
           for (const path of paths) {
-            const located = await locate(root, path)
+            const located = await locate(path)
             if (located.ok) files.set(located.value.path, await statFile(located.value))
           }
         } else {
-          await collect(await root(), '', files)
+          await collect(await root(), '', files, visible)
           for (const path of known.keys()) if (!files.has(path)) files.set(path, null)
         }
       } catch (error) {
@@ -276,7 +300,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
     deliver(async () => {
       const events: StorageEvent[] = []
       for (const notice of notices) {
-        const located = await locate(root, notice.path)
+        const located = await locate(notice.path)
         if (!located.ok) continue
         const current = await currentFile(located.value)
         if (!current.ok) continue
@@ -296,12 +320,12 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
   return {
     list: () => guard(async () => {
       const entries: StorageEntry[] = []
-      await walk(await root(), '', entries)
+      await walk(await root(), '', entries, visible)
       return { ok: true, value: entries }
     }),
 
     read: path => guard(async () => {
-      const located = await locate(root, path)
+      const located = await locate(path)
       if (!located.ok) return located
       const current = await currentFile(located.value)
       if (!current.ok) return current
@@ -315,7 +339,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
       const content = bytes.slice()
       // Locate under the lock: another tab may create or remove directories until then.
       return exclusive(async () => {
-        const located = await locate(root, path)
+        const located = await locate(path)
         if (!located.ok) return located
         const { path: normalized, name } = located.value
         const current = await currentFile(located.value)
@@ -346,7 +370,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
     }),
 
     mkdir: path => guard(() => exclusive(async () => {
-      const normalized = normalizePath(path)
+      const normalized = workspacePath(path)
       if (!normalized.ok) return normalized
       const key = normalized.value
       try {
@@ -360,7 +384,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
     })),
 
     deleteDirectory: path => guard(() => exclusive(async () => {
-      const located = await locate(root, path)
+      const located = await locate(path)
       if (!located.ok) return located
       const { path: normalized, name, parent } = located.value
       if (!parent) return notFound(normalized)
@@ -382,7 +406,7 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
 
     delete: (path, expected) => guard(() =>
       exclusive(async () => {
-        const located = await locate(root, path)
+        const located = await locate(path)
         if (!located.ok) return located
         const { path: normalized, name, parent } = located.value
         const current = await currentFile(located.value)
@@ -421,21 +445,6 @@ export function openHandleWorkspace({ root, key, outsideChanges }: HandleWorkspa
       }
       return { ok: true, value: () => unsubscribe(subscription) }
     }),
-  }
-}
-
-/** Normalizes `input` and finds the directory that holds it, without creating anything. */
-async function locate(root: () => Promise<FileSystemDirectoryHandle>, input: string): Promise<StorageResult<Located>> {
-  const normalized = normalizePath(input)
-  if (!normalized.ok) return normalized
-  const path = normalized.value
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  try {
-    return { ok: true, value: { path, name, parent: await directory(await root(), path, false) } }
-  } catch (error) {
-    if (isError(error, 'TypeMismatchError')) return invalid(path)
-    if (isError(error, 'NotFoundError')) return { ok: true, value: { path, name, parent: null } }
-    throw error
   }
 }
 
@@ -495,13 +504,14 @@ function check(path: string, current: Current, expected: VersionTag | null | und
   return { ok: false, error: { code: 'conflict', path, actualVersionTag } } as const
 }
 
-async function walk(directory: FileSystemDirectoryHandle, prefix: string, entries: StorageEntry[]) {
+async function walk(directory: FileSystemDirectoryHandle, prefix: string, entries: StorageEntry[], visible: (path: string) => boolean) {
   for await (const handle of directory.values()) {
     if (isSwapFile(handle)) continue
     const path = prefix + handle.name
+    if (!visible(path)) continue
     if (handle.kind === 'directory') {
       entries.push({ kind: 'directory', path })
-      await walk(handle, `${path}/`, entries)
+      await walk(handle, `${path}/`, entries, visible)
     } else {
       try {
         const { file, versionTag } = await snapshot(handle)
@@ -537,12 +547,13 @@ function isChanging(error: unknown) {
 }
 
 /** Every file below `directory` by path, skipping entries that vanish while walking. */
-async function collect(directory: FileSystemDirectoryHandle, prefix: string, files: Map<string, File | null>) {
+async function collect(directory: FileSystemDirectoryHandle, prefix: string, files: Map<string, File | null>, visible: (path: string) => boolean) {
   for await (const handle of directory.values()) {
     if (isSwapFile(handle)) continue
     const path = prefix + handle.name
+    if (!visible(path)) continue
     try {
-      if (handle.kind === 'directory') await collect(handle, `${path}/`, files)
+      if (handle.kind === 'directory') await collect(handle, `${path}/`, files, visible)
       else files.set(path, await handle.getFile())
     } catch (error) {
       if (!isError(error, 'NotFoundError')) throw error

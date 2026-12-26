@@ -71,12 +71,13 @@ test('the printed address works once, and reloading the tab keeps working', asyn
   }
 })
 
-test('keeps drafts with their folder when another one is served on the same port', async ({ page }) => {
+test('keeps drafts and recents with their folder when another is served on the same port', async ({ page }) => {
   const source = (name: string) => (folder: string) => writeFile(join(folder, 'letter.md'), `Text of ${name}.\n`)
   const a = await startUi(binary, ['letter.md'], source('A'))
   const editor = page.locator('.cm-content').first()
   await page.goto(a.url)
   await expect(editor).toContainText('Text of A.')
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.endsWith(':recents')).length)).toBe(1)
   // With the server gone the edit cannot be saved, so it stays a draft.
   await a.stop({ keep: true })
   await editor.getByText('Text of A.').click()
@@ -95,6 +96,9 @@ test('keeps drafts with their folder when another one is served on the same port
     await expect(editor).not.toContainText('Draft of A.')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await readFile(join(b.folder, 'letter.md'), 'utf8')).toBe('Text of B.\n')
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.endsWith(':recents')).length)).toBe(2)
+    await page.goto(`${b.origin}/start`)
+    await expect(page.getByRole('region', { name: 'Recent' }).getByRole('link')).toHaveCount(1)
   } finally {
     await b.stop({ keep: true })
   }
@@ -104,6 +108,7 @@ test('keeps drafts with their folder when another one is served on the same port
     await page.goto(again.url)
     await expect(page.getByRole('dialog')).toContainText('Draft of A.')
     expect(await readFile(join(again.folder, 'letter.md'), 'utf8')).toBe('Text of A.\n')
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.endsWith(':recents')).length)).toBe(2)
   } finally {
     await again.stop()
   }

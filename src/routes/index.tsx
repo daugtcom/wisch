@@ -1,6 +1,8 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { lastDocument } from '../app/recents'
 import { Start } from '../app/Start'
+import { browserStorageScope } from '../app/workspaces'
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -8,7 +10,13 @@ export const Route = createFileRoute('/')({
 
 /** Returning users land in their last document; everyone else sees the start screen. */
 function Home() {
-  const last = lastDocument()
+  const [last, setLast] = useState<ReturnType<typeof lastDocument> | null>(null)
+  useEffect(() => {
+    let active = true
+    void browserStorageScope().then(scope => { if (active) setLast(lastDocument(scope)) })
+    return () => { active = false }
+  }, [])
+  if (last === null) return null
   if (last) return <Navigate to="/edit" search={{ ws: last.workspace, doc: last.path }} replace />
   return <Start />
 }

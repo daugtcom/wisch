@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { listEntries, recordEntry } from '../core/history'
 import { readText, type StorageProvider } from '../core/storage'
 import {
   clearRecoveryDraft,
   listRecoveryDrafts,
   LocalStorageRecoveryStore,
+  MemoryRecoveryStore,
   saveRecoveryDraft,
   trackDocument,
   type DocumentTracker,
@@ -12,8 +13,8 @@ import {
   type TrackEvent,
 } from '../core/sync'
 import type { WorkspaceIndex } from '../core/workspace'
-import { storageKey } from '../storage/local-ui'
 import { applyFirstSaveSettings, resolveActiveSettings } from './save-settings'
+import { WorkspaceStorage } from './workspace-storage'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'updated-outside' | 'conflict' | 'deleted' | 'failed'
 
@@ -269,6 +270,7 @@ export function useDocument(
   path: string,
   index?: Pick<WorkspaceIndex, 'resolve' | 'settings'>,
 ) {
+  const storageScope = useContext(WorkspaceStorage)
   const [state, setState] = useState<DocumentState>({ status: 'loading' })
   const current = useRef<Session>(undefined)
   const indexRef = useRef(index)
@@ -277,7 +279,7 @@ export function useDocument(
   }, [index])
 
   useEffect(() => {
-    const store = new LocalStorageRecoveryStore(undefined, storageKey('recovery:'))
+    const store = storageScope ? new LocalStorageRecoveryStore(`${storageScope}recovery:`) : new MemoryRecoveryStore()
     const browserLocale = typeof navigator === 'undefined' ? 'en' : navigator.language
     const session: Session = {
       provider,
@@ -382,7 +384,7 @@ export function useDocument(
       window.removeEventListener('beforeunload', persist)
       if (current.current === session) current.current = undefined
     }
-  }, [provider, path])
+  }, [provider, path, storageScope])
 
   const edit = useCallback((next: string) => {
     const session = current.current

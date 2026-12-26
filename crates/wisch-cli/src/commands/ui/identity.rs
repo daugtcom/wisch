@@ -10,34 +10,22 @@
 //! give a folder recreated within seconds the old creation time.
 use filekit::RootId;
 use std::path::Path;
+use wisch_core::workspace_identity::workspace_identity;
 
 pub fn of(root: &Path, id: &RootId) -> Option<String> {
-    let created = id.created.filter(|_| id.file != 0)?;
-    let mut hash = Hash::new();
-    hash.add(root.as_os_str().as_encoded_bytes());
+    let path = root.as_os_str().as_encoded_bytes();
+    let created = id
+        .created
+        .filter(|_| id.file != 0)?
+        .as_nanos()
+        .to_le_bytes();
+    let file = id.file.to_le_bytes();
     // Elsewhere the device number can change with every restart.
-    if cfg!(windows) {
-        hash.add(&id.volume.to_le_bytes());
-    }
-    hash.add(&id.file.to_le_bytes());
-    hash.add(&created.as_nanos().to_le_bytes());
-    Some(format!("{:032x}", hash.0))
-}
-
-/// 128-bit FNV-1a: the same in every release, unlike the standard hasher.
-struct Hash(u128);
-
-impl Hash {
-    fn new() -> Self {
-        Self(0x6c62_272e_07bb_0142_62b8_2175_6295_c58d)
-    }
-
-    fn add(&mut self, part: &[u8]) {
-        // The length keeps neighbouring parts apart.
-        for byte in (part.len() as u64).to_le_bytes().iter().chain(part) {
-            self.0 = (self.0 ^ u128::from(*byte)).wrapping_mul(0x0100_0000_0000_0000_0000_013b);
-        }
-    }
+    Some(if cfg!(windows) {
+        workspace_identity(&[path, &id.volume.to_le_bytes(), &file, &created])
+    } else {
+        workspace_identity(&[path, &file, &created])
+    })
 }
 
 #[cfg(test)]
@@ -50,6 +38,16 @@ mod tests {
         file: 2,
         created: Some(Duration::from_secs(3)),
     };
+
+    #[test]
+    fn preserves_the_persisted_identity_format() {
+        let expected = if cfg!(windows) {
+            "725a493366fe21ddd985d515bb8229a1"
+        } else {
+            "9a3b212dd0d8ecc4ff6ada94ad8624c8"
+        };
+        assert_eq!(of(Path::new("docs"), &ID).as_deref(), Some(expected));
+    }
 
     #[test]
     fn depends_on_path_number_and_creation() {
