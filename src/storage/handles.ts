@@ -17,7 +17,7 @@ export interface HandleWorkspaceOptions {
   root: () => Promise<FileSystemDirectoryHandle>
   /** Names the Web Lock and the BroadcastChannel shared by every tab on this workspace. */
   key: string
-  /** A root entry reserved for the storage provider's own metadata. */
+  /** Workspace-relative path reserved for the storage provider's own metadata. */
   metadata?: string
   /**
    * Also report changes made outside the browser, such as by an editor, agent

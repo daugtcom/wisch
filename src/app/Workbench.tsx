@@ -74,7 +74,15 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   if (workspace.status === 'ready' || workspace.status === 'private') {
     return (
       <WorkspaceStorage value={workspace.storageScope}>
-        <Ready workspace={ws} name={workspace.name} provider={workspace.provider} files={workspace.files} index={workspace.index} doc={doc} />
+        <Ready
+          workspace={ws}
+          tabScope={`${workspace.status}:${ws}`}
+          name={workspace.name}
+          provider={workspace.provider}
+          files={workspace.files}
+          index={workspace.index}
+          doc={doc}
+        />
       </WorkspaceStorage>
     )
   }
@@ -122,8 +130,9 @@ function Frame({ title, actions, children }: { title?: string; actions?: ReactNo
   )
 }
 
-function Ready({ workspace, name, provider, files, index, doc }: {
+function Ready({ workspace, tabScope, name, provider, files, index, doc }: {
   workspace: string
+  tabScope: string
   name: string
   provider: StorageProvider
   files: readonly WorkspaceFile[]
@@ -195,6 +204,7 @@ function Ready({ workspace, name, provider, files, index, doc }: {
     <Document
       key={`${workspace}:${doc}`}
       workspace={workspace}
+      tabScope={tabScope}
       workspaceName={name}
       provider={provider}
       files={files}
@@ -209,8 +219,9 @@ function Ready({ workspace, name, provider, files, index, doc }: {
   )
 }
 
-function Document({ workspace, workspaceName, provider, files, index, path, phone, folderWorkspace, filesPane, filesButton, agent }: {
+function Document({ workspace, tabScope, workspaceName, provider, files, index, path, phone, folderWorkspace, filesPane, filesButton, agent }: {
   workspace: string
+  tabScope: string
   workspaceName: string
   provider: StorageProvider
   files: readonly WorkspaceFile[]
@@ -225,7 +236,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
 }) {
   const t = useT()
   const storageScope = useContext(WorkspaceStorage)
-  const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, index)
+  const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, tabScope, index)
   const file = classifyFile(path)
   const template = file.kind === 'template' ? file : undefined
   const navigate = useNavigate()

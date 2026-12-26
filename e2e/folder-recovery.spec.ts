@@ -1,7 +1,7 @@
 import { expectEditorText, sourceEditor } from './editor'
 import { expect, test } from './test'
 
-test('hosted folder shortcuts never carry document recents or drafts by locator or path', async ({ page, browserName }) => {
+test('hosted folder drafts survive same-tab navigation without crossing folders or reloads', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The folder picker is only available in Chromium')
   await page.clock.install()
   await page.addInitScript(() => {
@@ -32,6 +32,7 @@ test('hosted folder shortcuts never carry document recents or drafts by locator 
   const editor = sourceEditor(page)
   const picker = page.getByRole('button', { name: 'Open local folder' })
   const recent = page.getByRole('region', { name: 'Recent' })
+  const start = page.getByRole('link', { name: 'Wisch', exact: true })
   await picker.click()
   await page.getByRole('link', { name: 'Letter.md' }).click()
   await expectEditorText(editor, '# Letter\n\nfirst folder.\n')
@@ -41,7 +42,8 @@ test('hosted folder shortcuts never carry document recents or drafts by locator 
   await page.clock.pauseAt(Date.now() + 1000)
   await page.keyboard.type('Private first folder draft.')
   await expect(page.getByText('Unsaved', { exact: true })).toBeVisible()
-  await page.goto('/start')
+  await start.click()
+  await expect(page).toHaveURL(/\/start$/)
   await page.clock.resume()
   await expect(recent.getByRole('link')).toHaveCount(1) // The folder shortcut remains.
   await page.evaluate(() => sessionStorage.setItem('pick', 'second'))
@@ -52,8 +54,20 @@ test('hosted folder shortcuts never carry document recents or drafts by locator 
   const secondUrl = page.url()
   expect(secondUrl).not.toBe(firstUrl)
 
-  await page.goto('/start')
+  await start.click()
   await expect(recent.getByRole('link')).toHaveCount(2)
+  const firstWorkspace = new URL(firstUrl).searchParams.get('ws')
+  const firstShortcut = recent.locator(`a[href*="ws=${firstWorkspace}"]`)
+  await firstShortcut.click()
+  await page.getByRole('link', { name: 'Letter.md' }).click()
+  const recovery = page.getByRole('dialog', { name: 'Unsaved draft found' })
+  await expect(recovery.getByLabel('Your version')).toHaveValue('# Letter\n\nfirst folder.\nPrivate first folder draft.')
+  await expect(recovery.getByLabel('Their version')).toHaveValue('# Letter\n\nfirst folder.\n')
+  await page.reload()
+  await expectEditorText(editor, '# Letter\n\nfirst folder.\n')
+  await expect(recovery).toHaveCount(0)
+
+  await start.click()
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
     const parent = await root.getDirectoryHandle('first')

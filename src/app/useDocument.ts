@@ -36,6 +36,18 @@ const AUTOSAVE_MS = 1000
 const DRAFT_DEBOUNCE_MS = 250
 const NOTICE_MS = 4000
 
+/** Workspace stores live across route changes, and disappear when the page reloads. */
+const tabRecoveryStores = new Map<string, MemoryRecoveryStore>()
+
+function tabRecoveryStore(scope: string): MemoryRecoveryStore {
+  let store = tabRecoveryStores.get(scope)
+  if (!store) {
+    store = new MemoryRecoveryStore()
+    tabRecoveryStores.set(scope, store)
+  }
+  return store
+}
+
 /** One open document. A session outlives its screen only to keep its draft. */
 interface Session {
   provider: StorageProvider
@@ -268,6 +280,7 @@ function onExternalChange(session: Session, event: TrackEvent): void {
 export function useDocument(
   provider: StorageProvider,
   path: string,
+  tabScope: string,
   index?: Pick<WorkspaceIndex, 'resolve' | 'settings'>,
 ) {
   const storageScope = useContext(WorkspaceStorage)
@@ -279,7 +292,7 @@ export function useDocument(
   }, [index])
 
   useEffect(() => {
-    const store = storageScope ? new LocalStorageRecoveryStore(`${storageScope}recovery:`) : new MemoryRecoveryStore()
+    const store = storageScope ? new LocalStorageRecoveryStore(`${storageScope}recovery:`) : tabRecoveryStore(tabScope)
     const browserLocale = typeof navigator === 'undefined' ? 'en' : navigator.language
     const session: Session = {
       provider,
@@ -384,7 +397,7 @@ export function useDocument(
       window.removeEventListener('beforeunload', persist)
       if (current.current === session) current.current = undefined
     }
-  }, [provider, path, storageScope])
+  }, [provider, path, storageScope, tabScope])
 
   const edit = useCallback((next: string) => {
     const session = current.current

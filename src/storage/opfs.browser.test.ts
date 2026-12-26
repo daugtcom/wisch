@@ -92,8 +92,8 @@ describe('OPFS workspace', () => {
       expect(first).toBeTruthy()
       expect(second).toBe(first)
       const provider = openOpfsWorkspace(name, first)
-      expect(unwrap(await provider.list())).toEqual([])
-      const path = '.wisch-workspace-id'
+      expect(unwrap(await provider.list())).toEqual([{ kind: 'directory', path: '.wisch' }])
+      const path = '.wisch/opfs-workspace-id'
       for (const result of await Promise.all([
         provider.read(path),
         writeText(provider, path, 'replacement'),
@@ -104,10 +104,32 @@ describe('OPFS workspace', () => {
       }
 
       const root = await opfsWorkspaceRoot(name)
-      const writer = await (await root.getFileHandle(path)).createWritable()
+      const metadata = await root.getDirectoryHandle('.wisch')
+      const writer = await (await metadata.getFileHandle('opfs-workspace-id')).createWritable()
+      await writer.write('Unrecognized metadata')
       await writer.close()
       expect(await opfsWorkspaceIdentity(name)).toBeUndefined()
       expect(await provider.list()).toEqual({ ok: false, error: { code: 'permission-lost' } })
+      const unscoped = openOpfsWorkspace(name)
+      expect(unwrap(await unscoped.list())).toContainEqual(expect.objectContaining({ path, kind: 'file' }))
+      expect(unwrap(await readText(unscoped, path)).text).toBe('Unrecognized metadata')
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('leaves a pre-existing root file at the old marker path accessible even if it looks like a UUID', async () => {
+    const { name, cleanup } = freshWorkspace()
+    const path = '.wisch-workspace-id'
+    const source = crypto.randomUUID()
+    try {
+      unwrap(await writeText(openOpfsWorkspace(name), path, source))
+      const identity = await opfsWorkspaceIdentity(name)
+      expect(identity).toBeTruthy()
+      expect(identity).not.toBe(source)
+      const provider = openOpfsWorkspace(name, identity)
+      expect(unwrap(await provider.list())).toContainEqual(expect.objectContaining({ path, kind: 'file' }))
+      expect(unwrap(await readText(provider, path)).text).toBe(source)
     } finally {
       await cleanup()
     }
