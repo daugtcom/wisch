@@ -10,10 +10,34 @@ lto = true
 codegen-units = 1
 strip = true
 
-# The browser download: smaller code, and panics abort instead of unwinding.
+# The browser download: smallest code by default so the engine fits in one file
+# under Cloudflare Pages' 25 MiB limit, and panics abort instead of unwinding.
 [profile.wasm]
 inherits = "release"
 opt-level = "z"
 panic = "abort"
 # Keep the section wasm-bindgen reads; wasm-opt strips names afterwards.
 strip = "debuginfo"
+
+# The crates that typeset keep "s": building them with "z" made renders about a
+# quarter slower (#85).
+[profile.wasm.package]
+typst = { opt-level = "s" }
+typst-library = { opt-level = "s" }
+typst-layout = { opt-level = "s" }
+typst-eval = { opt-level = "s" }
+typst-realize = { opt-level = "s" }
+typst-syntax = { opt-level = "s" }
+typst-utils = { opt-level = "s" }
+typst-pdf = { opt-level = "s" }
+krilla = { opt-level = "s" }
+pdf-writer = { opt-level = "s" }
+subsetter = { opt-level = "s" }
+comemo = { opt-level = "s" }
+ecow = { opt-level = "s" }
+rustybuzz = { opt-level = "s" }
+ttf-parser = { opt-level = "s" }
+siphasher = { opt-level = "s" }
+zlib-rs = { opt-level = "s" }
+flate2 = { opt-level = "s" }
+wisch-core = { opt-level = "s" }

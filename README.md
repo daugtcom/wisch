@@ -34,7 +34,7 @@ npm run dev
 | Script | Does |
 |---|---|
 | `dev` | Start the dev server |
-| `build` | Build the engine and the static app into `dist/client/` (engine WASM split under 25 MiB) |
+| `build` | Build the engine and the static app into `dist/client/` (engine WASM as one file under 25 MiB) |
 | `preview` | Serve the production build locally |
 | `lint` | Oxlint, including the `src/core` boundary rule |
 | `typecheck` | Type-check without emitting |
