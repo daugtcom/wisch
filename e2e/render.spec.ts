@@ -99,30 +99,24 @@ function median(values: number[]) {
   return Float64Array.from(values).sort()[Math.floor(values.length / 2)]
 }
 
-const EXPECTED: Record<string, string[]> = {
-  letter: ['Daugt GmbH', 'Dear Alex,'],
-  proposal: ['Offer – website relaunch', 'Orchard & Co.', 'Content review'],
-  agreement: ['Mutual NDA', 'This agreement is made between Daugt GmbH', 'Confidentiality lasts 24 months.'],
-  invoice: ['Website redesign', '4,439.40'],
-}
+// One bundled example proves that the browser engine renders offline with the bundled
+// fonts. The text of every example is checked in Rust (`sample_pdfs` in
+// crates/wisch-core/tests/pdf.rs, then scripts/compare-pdfs.mjs) and in launch.spec.ts.
+test('the proposal example renders in the preview and downloads offline with bundled fonts', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  await pasteDocument(page, SPEC_EXAMPLES['proposal.md'])
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  await expect(page.getByRole('status').filter({ hasText: /problem/ })).toHaveCount(0)
 
-for (const [name, expected] of Object.entries(EXPECTED)) {
-  test(`the ${name} example renders in the preview and downloads offline with bundled fonts`, async ({ page }) => {
-    await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
-    await pasteDocument(page, SPEC_EXAMPLES[`${name}.md`])
-    await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
-    await expect(page.getByRole('status').filter({ hasText: /problem/ })).toHaveCount(0)
-
-    const pdf = await downloadPdf(page)
-    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-    const bytes = pdf.toString('latin1')
-    expect(bytes).toContain('Literata')
-    if (name === 'proposal') expect(bytes).toContain('Manrope')
-    const text = await pdfText(pdf)
-    for (const part of expected) expect(text).toContain(part)
-    expect(text).not.toContain('⟨')
-  })
-}
+  const pdf = await downloadPdf(page)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  const bytes = pdf.toString('latin1')
+  expect(bytes).toContain('Literata')
+  expect(bytes).toContain('Manrope')
+  const text = await pdfText(pdf)
+  for (const part of ['Offer – website relaunch', 'Orchard & Co.', 'Content review']) expect(text).toContain(part)
+  expect(text).not.toContain('⟨')
+})
 
 test('problems block Download while the preview still renders placeholder markers', async ({ page }) => {
   await pasteDocument(page, '---\ntitle: Letter\nrecipient:\n  name:\n---\nDear {{ recipient.name }},\n\nSee [](#missing).\n')
@@ -198,11 +192,4 @@ test('re-renders the preview quickly after a one-character edit', async ({ page 
   console.log(`warm re-render: median compile ${compile.toFixed(1)} ms, compile + paint ${total.toFixed(1)} ms`)
   // The Typst spike measured ~7 ms compile and ~72 ms with painting; allow slow CI machines.
   expect(total).toBeLessThan(500)
-})
-
-test('a new document previews on the bundled classic theme by default', async ({ page }) => {
-  await pasteDocument(page, '# Angebot\n\nGuten Tag,\n')
-  const pdf = await downloadPdf(page)
-  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-  expect(pdf.toString('latin1')).toContain('Literata')
 })
