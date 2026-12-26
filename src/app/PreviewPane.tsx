@@ -1,22 +1,33 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { engineProgress } from './render'
+import { engineReady } from './render'
 import type { PreviewDoc, PreviewState } from './usePreview'
 import { useDarkMode, usePreferences, useT } from './preferences'
 import { usePagePainter } from './usePagePainter'
 
 function PreviewLoading() {
   const t = useT()
-  const percent = useSyncExternalStore(engineProgress.subscribe, engineProgress.read, () => undefined)
-  const ready = percent === 100
+  const ready = useSyncExternalStore(engineReady.subscribe, engineReady.read, () => false)
   return (
     <div className="preview-starting">
       <p className="preview-note" role="status">{ready ? t('Typesetting your document…', 'Dokument wird gesetzt…') : t('Loading the PDF engine…', 'PDF-Engine wird geladen…')}</p>
       {!ready && <>
-        <progress aria-label={t('PDF engine loading', 'PDF-Engine wird geladen')} value={percent} max={100} />
-        <span>{t('About 9 MiB on first use', 'Beim ersten Mal etwa 9 MiB')}{percent !== undefined && ` (${percent}%)`}</span>
+        <progress aria-label={t('PDF engine loading', 'PDF-Engine wird geladen')} />
+        <span>{t('About 8 MiB on first use', 'Beim ersten Mal etwa 8 MiB')}</span>
       </>}
       <span>{t('You can keep editing.', 'Du kannst weiterbearbeiten.')}</span>
+    </div>
+  )
+}
+
+function PreviewFailure({ message, retry }: Extract<PreviewState, { status: 'failed' }>) {
+  const t = useT()
+  return (
+    <div className="preview-error">
+      <div role="alert">
+        <strong>{t('The preview could not be updated.', 'Die Vorschau konnte nicht aktualisiert werden.')}</strong> {message}
+      </div>
+      <button className="button" type="button" onClick={retry}>{t('Retry preview', 'Vorschau erneut versuchen')}</button>
     </div>
   )
 }
@@ -212,11 +223,7 @@ export function PreviewPane({ container, state, title = 'Preview', onPageClick, 
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="preview-desk" ref={desk} tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}
-        {state.status === 'failed' && (
-          <div className="preview-error" role="alert">
-            <strong>{t('The preview could not be updated.', 'Die Vorschau konnte nicht aktualisiert werden.')}</strong> {state.message}
-          </div>
-        )}
+        {state.status === 'failed' && <PreviewFailure {...state} />}
         {/* Clicking paper text jumps to its source line, so the desk surface is interactive without being a control. */}
         {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
@@ -340,11 +347,7 @@ function PipPreview({ state, zoomMode, setZoomMode, manualZoom, setManualZoom, p
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="preview-desk" ref={desk} tabIndex={0} role="region" aria-label={t('Preview pages', 'Vorschauseiten')}>
         {state.status === 'starting' && <PreviewLoading />}
-        {state.status === 'failed' && (
-          <div className="preview-error" role="alert">
-            <strong>{t('The preview could not be updated.', 'Die Vorschau konnte nicht aktualisiert werden.')}</strong> {state.message}
-          </div>
-        )}
+        {state.status === 'failed' && <PreviewFailure {...state} />}
         <div className="pages" style={{ width: `${zoom}%` }} ref={container} role="presentation" data-stale={state.status === 'failed' ? '' : undefined}>
           {doc?.sizes.map((size, index) => (
             <div

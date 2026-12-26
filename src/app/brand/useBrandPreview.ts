@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { StorageProvider } from '../../core/storage'
 import type { WorkspaceIndex } from '../../core/workspace'
 import { describeAnalysis, type AnalyzedDocument } from '../preview-source'
@@ -36,6 +36,12 @@ export function useBrandPreview(
 ): BrandPreview {
   const [analyzed, setAnalyzed] = useState<AnalyzedDocument>()
   const [failure, setFailure] = useState<string>()
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    setAnalyzed(undefined)
+    setFailure(undefined)
+    setAttempt(value => value + 1)
+  }, [])
   const firstRun = useRef(true)
   const drafted = useMemo(() => draftWorkspace(provider, index), [provider, index])
   useEffect(() => {
@@ -70,8 +76,9 @@ export function useBrandPreview(
       clearTimeout(timer)
       stop()
     }
-  }, [drafted, index, sample, overrides])
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry the same sample on request.
+  }, [drafted, index, sample, overrides, attempt])
 
-  const { container, state } = usePreview(drafted.engine, analyzed?.analysis, failure)
+  const { container, state } = usePreview(drafted.engine, analyzed?.analysis, failure, retry)
   return { container, state, analyzed }
 }

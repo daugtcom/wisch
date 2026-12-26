@@ -1,0 +1,23 @@
+# Installer manifest for winget (the Windows package manager).
+#
+# Placeholders: InstallerUrl and InstallerSha256 must be updated after a
+# released zip exists on GitHub. The zip is produced by the build workflow
+# (wisch-windows-x64-0.1.0.zip) and contains wisch.exe.
+# See packaging/README.md for the release checklist.
+#
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: daugt.wisch
+PackageVersion: 0.1.0
+InstallerLocale: en-US
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: wisch.exe
+    PortableCommandAlias: wisch
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/daugtcom/wisch/releases/download/v0.1.0/wisch-windows-x64-0.1.0.zip
+    InstallerSha256: PLACEHOLDER_SHA256_WINDOWS_X64
+    InstallerType: zip
+ManifestType: installer
+ManifestVersion: 1.6.0
