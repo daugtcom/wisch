@@ -65,6 +65,8 @@ test('workspace defaults are saved inline on Settings and apply to new documents
   await page.getByRole('link', { name: /Editor/ }).click()
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Document', exact: true }).click()
+  // The editor is on screen, read-only, while the new file loads: text typed then is dropped.
+  await expectEditorText(sourceEditor(page), '# Untitled\n\n')
   await sourceEditor(page).click()
   await page.keyboard.insertText('Hello')
   await expectEditorText(sourceEditor(page), /theme: modern/)
