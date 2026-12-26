@@ -1,11 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { listEntries, recordEntry } from '../core/history'
-import { readText, type StorageProvider } from '../core/storage'
+import { readText, type StorageProvider, type VersionTag } from '../core/storage'
 import {
-  clearRecoveryDraft,
   listRecoveryDrafts,
   LocalStorageRecoveryStore,
-  MemoryRecoveryStore,
   saveRecoveryDraft,
   trackDocument,
   type DocumentTracker,
@@ -14,6 +12,7 @@ import {
 } from '../core/sync'
 import type { WorkspaceIndex } from '../core/workspace'
 import { applyFirstSaveSettings, resolveActiveSettings } from './save-settings'
+import { tabRecoveryStore, TabRecoveryStore } from './tab-recovery'
 import { WorkspaceStorage } from './workspace-storage'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'updated-outside' | 'conflict' | 'deleted' | 'failed'
@@ -36,23 +35,13 @@ const AUTOSAVE_MS = 1000
 const DRAFT_DEBOUNCE_MS = 250
 const NOTICE_MS = 4000
 
-/** Workspace stores live across route changes, and disappear when the page reloads. */
-const tabRecoveryStores = new Map<string, MemoryRecoveryStore>()
-
-function tabRecoveryStore(scope: string): MemoryRecoveryStore {
-  let store = tabRecoveryStores.get(scope)
-  if (!store) {
-    store = new MemoryRecoveryStore()
-    tabRecoveryStores.set(scope, store)
-  }
-  return store
-}
-
 /** One open document. A session outlives its screen only to keep its draft. */
 interface Session {
   provider: StorageProvider
   path: string
-  store: RecoveryStore
+  store: RecoveryStore | TabRecoveryStore
+  /** The saved version the current edit started from, before any outside changes. */
+  draftBase: VersionTag | null
   browserLocale: string
   index: () => Pick<WorkspaceIndex, 'resolve' | 'settings'> | undefined
   tracker?: DocumentTracker
@@ -80,13 +69,20 @@ function draftSource(session: Session): string {
   return session.conflict?.kind === 'draft' ? session.conflict.mine : session.text
 }
 
+function saveDraft(session: Session): void {
+  const { store, path } = session
+  const source = draftSource(session)
+  if (store instanceof TabRecoveryStore) store.save(path, source, session.draftBase)
+  else void saveRecoveryDraft(store, path, source)
+}
+
 function scheduleDraft(session: Session): void {
   clearTimeout(session.draftTimer)
   session.draftTimer = setTimeout(() => {
     session.draftTimer = undefined
     if (session.closed || session.gone) return
-    if (session.dirty) void saveRecoveryDraft(session.store, session.path, draftSource(session))
-    else void clearRecoveryDraft(session.store, session.path)
+    if (session.dirty) saveDraft(session)
+    else void session.store.remove(session.path)
   }, DRAFT_DEBOUNCE_MS)
 }
 
@@ -95,13 +91,13 @@ function persistDraftNow(session: Session): void {
   session.draftTimer = undefined
   if (session.closed && !session.dirty) return
   if (session.gone) return
-  if (session.dirty) void saveRecoveryDraft(session.store, session.path, draftSource(session))
+  if (session.dirty) saveDraft(session)
 }
 
 function dropDraft(session: Session): void {
   clearTimeout(session.draftTimer)
   session.draftTimer = undefined
-  void clearRecoveryDraft(session.store, session.path)
+  void session.store.remove(session.path)
 }
 
 function clearNoticeTimer(session: Session): void {
@@ -169,6 +165,7 @@ async function saveSession(session: Session): Promise<void> {
     }
     if (session.closed || session.gone) return
 
+    const before = tracker.baseVersionTag
     let result
     try {
       result = await tracker.save(toWrite)
@@ -177,6 +174,9 @@ async function saveSession(session: Session): Promise<void> {
       session.saveState = 'failed'
       session.publish()
       return
+    }
+    if (result.ok && session.closed && session.store instanceof TabRecoveryStore) {
+      session.store.wrote(session.path, content, before, result.versionTag)
     }
     if (session.closed || session.gone) return
 
@@ -203,6 +203,7 @@ async function saveSession(session: Session): Promise<void> {
 
     // The user kept typing while the save was in flight: save again after a pause.
     if (toWrite !== content) session.settingsRecorded = false
+    session.draftBase = result.versionTag
     tracker.edit(session.text)
     session.dirty = tracker.dirty
     session.saveState = session.dirty ? 'unsaved' : 'saved'
@@ -298,6 +299,7 @@ export function useDocument(
       provider,
       path,
       store,
+      draftBase: null,
       browserLocale,
       index: () => indexRef.current,
       initialText: '',
@@ -330,6 +332,13 @@ export function useDocument(
     window.addEventListener('beforeunload', persist)
 
     let unsubscribe: (() => void) | undefined
+    const tabStore = store instanceof TabRecoveryStore ? store : undefined
+
+    function restoreTabDraft(version: VersionTag | null) {
+      const source = tabStore?.restore(path, version)
+      if (tabStore) session.store = tabRecoveryStore(tabScope)
+      return source
+    }
 
     async function init() {
       let initial
@@ -337,18 +346,25 @@ export function useDocument(
         initial = await readText(provider, path)
       } catch (error) {
         // Such as a file too large for `wisch ui`.
+        if (session.closed) return
+        restoreTabDraft(null)
         session.gone = true
-        if (!session.closed) setState({ status: 'unreadable', message: error instanceof Error ? error.message : String(error) })
+        setState({ status: 'unreadable', message: error instanceof Error ? error.message : String(error) })
         return
       }
       if (session.closed) return
-      const drafts = await listRecoveryDrafts(store).catch(() => [])
+      let persistentDraft: string | undefined
+      if (store instanceof TabRecoveryStore) await store.checkOtherDrafts(provider, path)
+      else {
+        const drafts = await listRecoveryDrafts(store).catch(() => [])
+        persistentDraft = drafts.find(item => item.path === path)?.source
+      }
       if (session.closed) return
-      const draft = drafts.find(item => item.path === path)
 
       if (!initial.ok) {
+        restoreTabDraft(null)
         session.gone = true
-        if (initial.error.code === 'not-found') session.reportMissing(draft?.source)
+        if (initial.error.code === 'not-found') session.reportMissing(persistentDraft)
         else session.reportMissing()
         return
       }
@@ -357,6 +373,8 @@ export function useDocument(
       try {
         tracker = await trackDocument(provider, path)
       } catch {
+        if (session.closed) return
+        restoreTabDraft(null)
         session.gone = true
         session.reportMissing()
         return
@@ -366,19 +384,21 @@ export function useDocument(
         return
       }
       session.tracker = tracker
+      const draft = restoreTabDraft(tracker.baseVersionTag) ?? persistentDraft
       const saved = tracker.savedSource ?? initial.value.text
       session.text = saved
       session.initialText = saved
       session.dirty = false
       unsubscribe = tracker.onExternalChange(event => onExternalChange(session, event))
 
-      if (draft && draft.source !== saved) {
-        session.conflict = { kind: 'draft', mine: draft.source, theirs: saved }
+      if (draft !== undefined && draft !== saved) {
+        session.conflict = { kind: 'draft', mine: draft, theirs: saved }
         session.saveState = 'conflict'
         session.dirty = true
-        tracker.edit(draft.source)
+        session.draftBase = tracker.baseVersionTag
+        tracker.edit(draft)
       } else {
-        if (draft) void clearRecoveryDraft(store, path)
+        if (draft !== undefined) void session.store.remove(path)
         session.saveState = 'saved'
       }
       session.publish()
@@ -403,6 +423,7 @@ export function useDocument(
     const session = current.current
     if (!session || session.closed || session.gone || !session.tracker) return
     if (session.conflict) return
+    if (!session.dirty) session.draftBase = session.tracker.baseVersionTag
     session.tracker.edit(next)
     session.text = next
     session.dirty = session.tracker.dirty

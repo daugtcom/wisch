@@ -33,6 +33,7 @@ test('hosted folder drafts survive same-tab navigation without crossing folders 
   const picker = page.getByRole('button', { name: 'Open local folder' })
   const recent = page.getByRole('region', { name: 'Recent' })
   const start = page.getByRole('link', { name: 'Wisch', exact: true })
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
   await picker.click()
   await page.getByRole('link', { name: 'Letter.md' }).click()
   await expectEditorText(editor, '# Letter\n\nfirst folder.\n')
@@ -63,11 +64,12 @@ test('hosted folder drafts survive same-tab navigation without crossing folders 
   const recovery = page.getByRole('dialog', { name: 'Unsaved draft found' })
   await expect(recovery.getByLabel('Your version')).toHaveValue('# Letter\n\nfirst folder.\nPrivate first folder draft.')
   await expect(recovery.getByLabel('Their version')).toHaveValue('# Letter\n\nfirst folder.\n')
-  await page.reload()
-  await expectEditorText(editor, '# Letter\n\nfirst folder.\n')
-  await expect(recovery).toHaveCount(0)
 
-  await start.click()
+  // Leave the offer unanswered, so the draft is still held when the folder is replaced.
+  // The dialog is modal: go back through the history, without reloading.
+  await page.goBack()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/start$/)
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
     const parent = await root.getDirectoryHandle('first')
@@ -82,6 +84,17 @@ test('hosted folder drafts survive same-tab navigation without crossing folders 
   await page.getByRole('link', { name: 'Letter.md' }).click()
   await expectEditorText(editor, '# Letter\n\nReplacement folder.\n')
   expect(page.url()).toBe(firstUrl) // File System Access still identifies the same locator.
-  await expect(page.getByRole('dialog', { name: 'Unsaved draft found' })).toHaveCount(0)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+  await expect(recovery).toHaveCount(0)
   expect(await page.evaluate(() => Object.values(localStorage).join('\n'))).not.toContain('Private first folder draft.')
+
+  await editor.click()
+  await editor.press('ControlOrMeta+End')
+  await page.clock.pauseAt(Date.now() + 1000)
+  await page.keyboard.type('Unsaved replacement edit.')
+  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.clock.resume()
+  await expectEditorText(editor, '# Letter\n\nReplacement folder.\n')
+  await expect(recovery).toHaveCount(0)
 })
