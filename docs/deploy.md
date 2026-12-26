@@ -5,48 +5,52 @@ Wisch is a static single-page app deployed to Cloudflare Pages at
 
 ## Pages project settings
 
+> **Do not use the old Git-connected `npm run build` setting on a Rust branch.**
+> The Pages build image does not provide Rust. Use the manual
+> **Deploy to Cloudflare Pages (manual)** Actions workflow instead; it builds
+> and verifies the app before uploading `dist/client`.
+>
+> If `wisch` is already a Git-connected project, turn its automatic
+> deployments off before merging a Rust branch.
+
 | Setting | Value |
 | --- | --- |
-| Git repository | `daugtcom/wisch` (GitHub) |
+| Project name | `wisch` |
 | Production branch | `main` |
-| Framework preset | `None` |
-| Build command | `npm run build` |
-| Build output directory | `dist/client` |
-| Root directory | empty (repository root) |
-| Environment variable | `NODE_VERSION=24` |
+| Deployment | Direct Upload from GitHub Actions |
+| Build | `.github/workflows/deploy-pages.yml` (manual only) |
+| Uploaded directory | `dist/client` |
+| CI environment | Node and Rust from `mise.toml`, with the `wasm32-unknown-unknown` target |
 
 There is no Pages Function and no server runtime. The output directory already
 contains `_shell.html`, `_headers` and `_redirects` (the last two are copied
 from `public/` by Vite).
 
-## Split Typst compiler WASM
+## Engine build and split WASM
 
-Cloudflare Pages rejects any single file larger than 25 MiB. The Typst compiler
-WASM from `@myriaddreamin/typst-ts-web-compiler` is about 27 MiB
-(28,325,178 bytes), so `build/vite-plugin-split-wasm.ts` handles it at build
-time:
+`mise run build` compiles the Rust engine first, so the build needs Rust with
+the `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI version pinned
+in `mise.toml`, which matches `Cargo.lock` (see the [README](../README.md#development)). The manual Actions
+workflow runs `mise run setup:wasm` to install those tools, builds and checks
+the app, and then uploads the finished directory. Pages itself only receives
+static files.
 
-- Vite emits the WASM asset as usual from the worker's `?url` import.
-- The plugin's `generateBundle` hook finds the emitted `.wasm` asset larger
-  than 25 MiB, splits it into sequential byte-range parts of at most 24 MiB
-  (`typst_ts_web_compiler_bg-<hash>.wasm.part0`,
-  `typst_ts_web_compiler_bg-<hash>.wasm.part1`, ...) and removes the original
-  file. The current WASM becomes two parts of about 14.2 MB each.
-- The virtual module `virtual:wisch-typst-wasm` tells the worker how many part
-  URLs to derive from the original asset URL (the same URL with `.part0`,
-  `.part1`, ... appended). In `npm run dev` it returns the single URL, so local
-  development is unchanged and never splits the file.
-- The worker fetches all parts from the same origin (the browser caches them as
-  immutable assets), concatenates them into one `Uint8Array`, and passes a
-  `getModule` callback returning those bytes to typst.ts, which instantiates
-  the compiler. Since the bytes are instantiated directly, the parts do not
-  depend on `WebAssembly.instantiateStreaming` MIME checks.
+Cloudflare Pages rejects any single file larger than 25 MiB. The engine is
+about 25 MiB (26,123,916 bytes), so `build/vite-plugin-engine.ts` splits it:
+
+- The plugin's `generateBundle` hook splits the emitted `.wasm` asset into
+  parts of at most 16 MiB (`wisch_core_bg-<hash>.wasm.part0`, `.part1`) and
+  removes the original file.
+- The virtual module `virtual:wisch-engine-wasm` gives the worker the part
+  URLs. `npm run dev` serves the single file.
+- The worker fetches the parts, joins them and instantiates the bytes, so
+  they do not depend on a MIME check.
+- `node scripts/check-asset-sizes.mjs` fails if any file exceeds 20 MiB or the
+  parts do not add up to the built module.
 
 `public/_headers` sets `Cache-Control: public, max-age=31536000, immutable` for
 `/assets/*` and `Content-Type: application/wasm` for the `.wasm` and `.wasm.part*`
-assets. Cloudflare's `_headers` patterns allow only one splat per rule, so the
-current two parts have explicit rules; extra parts still work in the worker even
-if they fall back to `application/octet-stream`.
+assets.
 
 `public/_redirects` serves `/assets/*` as-is and rewrites every other path to
 `/_shell.html` with status 200, so deep client-side routes boot the SPA. The
@@ -57,7 +61,7 @@ rewrites even when a matching file exists.
 
 `build/vite-plugin-service-worker.ts` writes `dist/client/sw.js` after the
 client build. It prepends the precache list (`/_shell.html` and every file in
-`dist/client/assets/`, including fonts and the split WASM parts) and a cache
+`dist/client/assets/`, including fonts and the engine's parts) and a cache
 version (a hash of that list and the worker source) to
 `build/service-worker.js`. Only production builds register the worker, after
 the page's `load` event; `npm run dev` never does.
@@ -133,15 +137,21 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
 1. **Cloudflare account and domain.** Sign in to Cloudflare with access to the
    `daugt.com` zone. If `daugt.com` is not already on Cloudflare, add it as a
    site and change its nameservers at the registrar first.
-2. **Connect the repository.** In the Cloudflare dashboard go to
-   **Workers & Pages → Create → Pages → Connect to Git**, authorize the
-   Cloudflare Pages GitHub app for `daugtcom/wisch`, and select the repository.
-3. **Create the project.** Set the project name to `wisch`, production branch
-   `main`, and use the build settings from the table above (`npm run build`,
-   output `dist/client`, `NODE_VERSION=24`). Click **Save and Deploy** and wait
-   for the first deployment to finish. Check `https://wisch.pages.dev/`: paste some text,
-   create a document and check that the preview renders and Download PDF works.
-4. **Attach the custom domain.** In the `wisch` Pages project open
+2. **Create a Direct Upload project.** In **Workers & Pages → Create → Pages**,
+   choose **Direct Upload** and create a project named `wisch` with production
+   branch `main`. Do not configure a Pages build command: CI builds the app.
+3. **Add GitHub secrets.** In the repository open **Settings → Secrets and
+   variables → Actions** and add `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_API_TOKEN`. The account ID is shown in the dashboard's API
+   section. Create the token under **Account API tokens → Custom Token** with
+   **Account → Cloudflare Pages → Edit** permission. Never commit either value.
+4. **Deploy manually.** In GitHub open **Actions → Deploy to Cloudflare Pages
+   (manual) → Run workflow**. GitHub offers it only once the workflow file is on
+   `main`. Then run it on `web-rust` for a preview, or on `main` for
+   production. The workflow installs Rust,
+   builds and checks the app, then uploads `dist/client` with Wrangler. It has
+   no push trigger, so nothing deploys accidentally.
+5. **Attach the custom domain.** In the `wisch` Pages project open
    **Custom domains → Set up a custom domain** and enter `wisch.daugt.com`.
    Because `daugt.com` is in the same Cloudflare account, Pages normally creates
    the DNS record automatically. If it does not, add this record in the
@@ -153,16 +163,18 @@ These happen in the Cloudflare dashboard and GitHub, not in this repository.
    - TTL: Auto
    Do not add an `A` or `AAAA` record for `wisch`. Wait until the custom domain
    shows **Active** and the certificate is issued.
-5. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
-   (for example `/start`), create a document and check that the PDF renders. Optionally
-   check response headers on an asset: `Cache-Control: public,
-   max-age=31536000, immutable` and `Content-Type: application/wasm` for the
-   split parts. Check that `/robots.txt`, `/sitemap.xml`, `/llms.txt` and
-   `/og/wisch.png` return the files, not the HTML shell.
+6. **Verify.** Open `https://wisch.daugt.com/`, follow a deep link directly
+   (for example `/start`), create a document and check that the PDF renders and
+   Download PDF works. Reload offline, then simulate an update and check that
+   the engine still renders offline. Optionally check response headers on an
+   asset: `Cache-Control: public, max-age=31536000, immutable` and
+   `Content-Type: application/wasm` for the split parts. Check that
+   `/robots.txt`, `/sitemap.xml`, `/llms.txt` and `/og/wisch.png` return the
+   files, not the HTML shell.
 7. **Search consoles.** Optionally add `wisch.daugt.com` to Google Search
    Console and Bing Webmaster Tools, submit
    `https://wisch.daugt.com/sitemap.xml`, and check the share card with a
    preview tool such as the LinkedIn Post Inspector.
-6. **Ongoing deploys.** Pushes to `main` deploy to production automatically.
-   Pull requests create preview deployments under `*.wisch.pages.dev` unless
-   preview deployments are disabled in the project settings.
+8. **Ongoing deploys.** Deployment is manual for now; pushes do not deploy.
+   When the owner is ready, add a `push` trigger for `main` to
+   `.github/workflows/deploy-pages.yml`. Keep the manual trigger for previews.

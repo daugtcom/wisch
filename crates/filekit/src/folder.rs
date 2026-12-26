@@ -8,6 +8,7 @@ use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 mod state;
 #[cfg(test)]
@@ -79,7 +80,31 @@ fn sync_parent(_dir: &Dir) {
     }
 }
 
+/// What the file system says to tell a folder from any other.
+pub struct RootId {
+    /// The device, or on Windows the volume's serial number.
+    pub volume: u64,
+    /// The inode, or on Windows the file index.
+    pub file: u64,
+    /// When the folder was created, since 1970, if recorded.
+    pub created: Option<Duration>,
+}
+
 impl Folder {
+    /// The identity of the open folder itself, not of whatever its path names.
+    pub fn root_id(&self) -> Result<RootId> {
+        let meta = self.root.dir_metadata()?;
+        let created = meta
+            .created()
+            .ok()
+            .and_then(|time| time.into_std().duration_since(std::time::UNIX_EPOCH).ok());
+        Ok(RootId {
+            volume: cap_fs_ext::MetadataExt::dev(&meta),
+            file: cap_fs_ext::MetadataExt::ino(&meta),
+            created,
+        })
+    }
+
     /// Limit a single operation, including reads through cloned handles.
     pub fn with_read_limits(mut self, per_file: usize, total: usize) -> Self {
         self.read_limit = per_file;

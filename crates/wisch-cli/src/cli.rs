@@ -41,6 +41,8 @@ pub enum Command {
     },
     /// Print the format guide for writing documents and templates.
     Guide,
+    /// Open this folder in your web browser, served from this computer.
+    Ui(UiArgs),
     /// Serve this folder to an MCP client over standard input and output.
     Mcp {
         /// Offer only tools that leave documents and history untouched.
@@ -68,6 +70,21 @@ pub struct InitArgs {
     /// The layout new documents use, such as letter.
     #[arg(long)]
     pub layout: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct UiArgs {
+    /// A document to open, or the folder to work in. Defaults to the workspace.
+    pub path: Option<PathBuf>,
+    /// Only print the address; do not open a browser.
+    #[arg(long)]
+    pub no_open: bool,
+    /// The port on 127.0.0.1. Defaults to a free one.
+    #[arg(long, default_value_t = 0)]
+    pub port: u16,
+    /// Development only: serve the web app from this `npm run build:ui` folder.
+    #[arg(long, value_name = "DIR", hide = true)]
+    pub assets: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]

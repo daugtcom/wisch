@@ -12,6 +12,7 @@ import { useWorkspace } from './useWorkspace'
 import { useNamedHotkey } from './shortcuts'
 import { WischMark } from './WischMark'
 import { BROWSER_WORKSPACE } from './workspaces'
+import { LOCAL_UI } from '../storage/local-ui'
 
 export function Start() {
   const t = useT()
@@ -190,7 +191,7 @@ export function Start() {
       </div>
       <footer className="start-status">
         <span className="start-status-left">
-          <span>{browser.status === 'private' ? t('Private window', 'Privates Fenster') : t('This browser', 'Dieser Browser')}</span>
+          <span>{browser.status === 'private' ? t('Private window', 'Privates Fenster') : LOCAL_UI && browser.status === 'ready' ? browser.name : t('This browser', 'Dieser Browser')}</span>
           {lines > 0 && (
             <>
               <span className="start-status-divider" aria-hidden="true" />

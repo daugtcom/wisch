@@ -3,13 +3,11 @@ import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import type { DocumentAnalysis } from '../core/agent-commands'
 import { recordEntry, type HistoryEntry } from '../core/history'
 import { latestSentEntry } from '../core/history/compare'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core/layouts'
 import type { StorageProvider } from '../core/storage'
 import { classifyFile, type WorkspaceFile, type WorkspaceIndex } from '../core/workspace'
-import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
 import { PreparedPdfButton, UndoAgentEditButton, useAgentBridge, type AgentBridgeView } from './agent'
 import { ConflictDialog } from './ConflictDialog'
 import { CopyMenu } from './CopyMenu'
@@ -27,9 +25,11 @@ import { MarkSentDialog, type MarkSentDialogInput, type MarkSentDialogOutcome } 
 import { PreviewPane } from './PreviewPane'
 import { useT } from './preferences'
 import { ProblemsPopover } from './ProblemsPopover'
+import { previewPathOf } from './preview-source'
 import { problemTarget, renderFailureProblem, type Problem } from './problems'
 import { forgetDocument, remember } from './recents'
-import { renderingWorkers } from './render'
+import type { Analysis } from '../render/engine/workspace'
+import { engineWorkspace, indexPaths } from './render'
 import { PaneGroup, PaneHandle, Panel, useFitPanel } from './resizable'
 import { useNamedHotkey } from './shortcuts'
 import { applySentDate, markSent, renderSentPdf } from './sent'
@@ -42,6 +42,7 @@ import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
 import { WischMark } from './WischMark'
 import { BROWSER_WORKSPACE } from './workspaces'
+import { LOCAL_UI } from '../storage/local-ui'
 import type { PageTextLayout } from '../render/preview'
 
 const PHONE = '(max-width: 760px)'
@@ -207,7 +208,7 @@ function Ready({ workspace, name, provider, files, index, doc, rememberRecent }:
       index={index}
       path={doc}
       phone={phone}
-      folderWorkspace={workspace !== BROWSER_WORKSPACE}
+      folderWorkspace={LOCAL_UI || workspace !== BROWSER_WORKSPACE}
       rememberRecent={rememberRecent}
       filesPane={filesPane}
       filesButton={filesButton}
@@ -241,10 +242,11 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   // Diagnostics and preview conversion wait for a pause in typing so large
   // documents stay responsive; the editor itself updates synchronously.
   const analysisText = useDebouncedValue(text, 300)
-  // The whole render pipeline runs on the text as typed: settings, profile,
-  // theme and layout from the workspace, formulas, placeholders and Typst.
-  const analyzed = useAnalysis(provider, index, path, analysisText)
-  const { container, state: preview } = usePreview(analyzed?.analysis)
+  // The engine checks and typesets the text as typed: settings, profile, theme
+  // and layout from the workspace, formulas, placeholders and Typst.
+  const engine = useMemo(() => engineWorkspace(provider, indexPaths(index)), [provider, index])
+  const { analyzed, error: analysisError } = useAnalysis(engine, index, path, analysisText)
+  const { container, state: preview } = usePreview(engine, analyzed?.analysis, analysisError)
 
   // The form comes from the selected layout's field declaration.
   const layoutFields = analyzed?.analysis.layout.declaration.fields ?? NO_FIELDS
@@ -300,7 +302,7 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   // Source↔PDF index for the open preview document, built once per render
   // from the PDF's text runs and the analysis that produced it.
   const jumpCache = useRef<{ doc: PreviewDoc; index: Promise<JumpIndex> } | null>(null)
-  const jumpIndexFor = (doc: PreviewDoc, source: DocumentAnalysis): Promise<JumpIndex> => {
+  const jumpIndexFor = (doc: PreviewDoc, source: Analysis): Promise<JumpIndex> => {
     if (jumpCache.current?.doc === doc) return jumpCache.current.index
     const index = (async () => {
       const layouts: PageTextLayout[] = []
@@ -403,15 +405,12 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (!flushed.ok) return flushed
     let pdf: Uint8Array | undefined
     if (savePdf && folderWorkspace) {
-      const rendered = await renderSentPdf({
-        provider,
-        index,
-        path,
-        source: flushed.source,
-        render: project => renderingWorkers().renderer.render(project),
-        loadBuiltinFonts: loadBuiltinThemeFonts,
-        ...(typeof navigator === 'undefined' ? {} : { browserLocale: navigator.language }),
-      })
+      const current = previewRef.current
+      const rendered = await renderSentPdf(
+        engine,
+        { path: previewPathOf(path), source: flushed.source, locale: navigator.language },
+        current.status === 'ready' ? current : undefined,
+      )
       if (!rendered.ok) return rendered
       pdf = rendered.pdf
     }
@@ -452,9 +451,9 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   }, [state.status, workspace, path])
 
   const problems = useMemo(
-    () => analyzed && (preview.status === 'failed'
-      ? [...analyzed.problems, renderFailureProblem(preview.message)]
-      : analyzed.problems),
+    () => preview.status === 'failed'
+      ? [...analyzed?.problems ?? [], renderFailureProblem(preview.message)]
+      : analyzed?.problems,
     [analyzed, preview],
   )
   const blockingCount = (analyzed?.blocking.length ?? 0) + (preview.status === 'failed' ? 1 : 0)
@@ -479,8 +478,8 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
   const actions = (
     <>
       {filesButton}
-      {agent.preparedExport && agent.preparedExport.path === path && (
-        <PreparedPdfButton prepared={agent.preparedExport} label={label ?? t('document', 'Dokument')} />
+      {agent.preparedExport && agent.preparedExport.path === path && agent.preparedExport.source === text && (
+        <PreparedPdfButton prepared={agent.preparedExport} expire={agent.expirePreparedExport} label={label ?? t('document', 'Dokument')} />
       )}
       {agent.lastEdit && <UndoAgentEditButton onUndo={agent.undoLastEdit} />}
       {text !== undefined && !(template && phone) && (
@@ -558,6 +557,21 @@ function Document({ workspace, workspaceName, provider, files, index, path, phon
     if (phone) setTab('preview')
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.preview-desk')?.focus()))
   })
+
+  if (state.status === 'unreadable') {
+    return (
+      <Frame actions={filesButton}>
+        <div className="layout" data-phone={phone ? '' : undefined}>
+          {!phone && <aside className="pane pane-files">{filesPane}</aside>}
+          <div className="notice">
+            <h1 className="notice-title">{t('This document could not be opened', 'Dieses Dokument konnte nicht geöffnet werden')}</h1>
+            <p className="notice-text" role="alert">{state.message}</p>
+          </div>
+        </div>
+        <StatusBar workspace={workspace} agent={agent} />
+      </Frame>
+    )
+  }
 
   if (state.status === 'missing') {
     const draft = state.draft

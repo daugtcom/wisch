@@ -73,6 +73,20 @@ history and a ZIP into `fixtures/core/interop/`; `tests/interop.rs` reads
 them with filekit's `Folder`, goes on writing, and writes its own into
 `target/interop/`, which the second TypeScript test reads and extends.
 
+## In the web app
+
+The web app checks and typesets with this engine only: the editor preview and
+problems list, Download PDF, Mark as sent, the settings previews, pasted AI
+answers and the agent tools. `src/render/engine/` runs `Engine.run` in a
+worker. It asks for the workspace files it reads and is called again with
+them, so no other file is read, and a PDF is typeset from exactly the files
+that were checked.
+
+`src/core` still holds the workspace logic the app uses (history, sync,
+templates, moving, ZIP and the agents' writing tools) and the older check and
+render pipeline, which the app no longer calls and which the reference tests
+here replay.
+
 ## Templates
 
 Placeholders use [MiniJinja](https://docs.rs/minijinja) 3.1 without loaders,
@@ -117,8 +131,9 @@ What a placeholder prints:
 - Booleans print as `true` and `false`. Printing a list or an object is a
   blocking problem; print one item or field, or use `join`.
 - Conditions follow MiniJinja: `0`, empty text, empty lists and none are
-  false. In Liquid only `false` and none were, so
-  `{% if discount %}` with `discount: 0` now leaves the sentence out.
+  false. In Liquid only `false` and none were, so this is an accepted
+  difference: `{% if discount %}` with `discount: 0` now leaves the sentence
+  out. `{% if discount != none %}` shows it for any value that is set.
 
 Arithmetic works on whole numbers. A decimal from frontmatter, such as
 `19.99`, is not used for arithmetic in templates; the problem points to

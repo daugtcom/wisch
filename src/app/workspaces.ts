@@ -1,6 +1,7 @@
 import type { StorageProvider } from '../core/storage'
 import { openOpfsWorkspace, reopenFolderWorkspace } from '../storage'
 import { MemoryWorkspace } from '../core/storage/memory'
+import { LOCAL_UI, localToken } from '../storage/local-ui'
 
 export const BROWSER_WORKSPACE = 'browser'
 const OPFS_NAME = 'default'
@@ -14,7 +15,17 @@ export type Opened =
   | { status: 'missing' }
   | { status: 'private'; provider: StorageProvider; name: string }
 
+/** In `wisch ui` there is one workspace, whatever the address names: the folder it serves. */
+async function openLocalFolder(): Promise<Opened> {
+  const { openHttpWorkspace } = await import('../storage/http')
+  const provider = openHttpWorkspace({ token: localToken() })
+  const listed = await provider.list()
+  if (!listed.ok) throw new Error('Wisch cannot reach the folder. Run `wisch ui` again.')
+  return { status: 'ready', provider, name: 'Local folder' }
+}
+
 export async function openWorkspace(id: string): Promise<Opened> {
+  if (LOCAL_UI) return openLocalFolder()
   if (id === BROWSER_WORKSPACE) {
     try {
       const provider = openOpfsWorkspace(OPFS_NAME)

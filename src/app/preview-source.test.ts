@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../core/storage'
-import { analyzeEditorSource } from './preview-source'
+import { analyzeEditorSource } from './analyze-typescript'
 import { problemTarget } from './problems'
 
 /** Analyses `source` as the editor does, in a workspace holding only `files`. */

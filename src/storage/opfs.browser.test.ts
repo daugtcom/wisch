@@ -85,6 +85,22 @@ describe('OPFS workspace', () => {
     await cleanup()
   })
 
+  it.each(['AbortError', 'NotReadableError'])('reads a file again that changed during the read (%s)', async error => {
+    const { name, cleanup } = freshWorkspace()
+    const provider = openOpfsWorkspace(name)
+    const versionTag = unwrap(await writeText(provider, 'doc.md', 'text'))
+    // Firefox rejects with AbortError when another tab writes the file meanwhile.
+    const read = vi.spyOn(Blob.prototype, 'arrayBuffer')
+    const fail = () => read.mockRejectedValueOnce(new DOMException('The operation was aborted.', error))
+
+    fail()
+    expect(unwrap(await provider.list())).toEqual([{ kind: 'file', path: 'doc.md', size: 4, versionTag }])
+    fail()
+    expect(await readText(provider, 'doc.md')).toEqual({ ok: true, value: { text: 'text', versionTag } })
+    read.mockRestore()
+    await cleanup()
+  })
+
   it('rejects invalid workspace names', () => {
     for (const name of ['', '.', '..', 'a/b', 'a\\b']) expect(() => openOpfsWorkspace(name)).toThrow('Invalid workspace name')
   })

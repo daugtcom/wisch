@@ -26,6 +26,7 @@ import { StatusBar } from '../StatusBar'
 import { templatesOf } from '../TemplateMenu'
 import { useMediaQuery } from '../useMediaQuery'
 import { BROWSER_WORKSPACE } from '../workspaces'
+import { LOCAL_UI } from '../../storage/local-ui'
 import { useWorkspace } from '../useWorkspace'
 import { BrandItemActions, BrandItemContextMenu, BrandItemMenu } from './BrandItemActions'
 import { LayoutEditor, typstLanguage } from './LayoutEditor'
@@ -108,7 +109,7 @@ export function SettingsArea({ ws, tab, id, builtin }: { ws: string; tab?: Setti
       <ReadySettings
         key={ws}
         workspace={ws}
-        workspaceName={ws === BROWSER_WORKSPACE ? t('This browser', 'Dieser Browser') : workspace.name}
+        workspaceName={ws === BROWSER_WORKSPACE && !LOCAL_UI ? t('This browser', 'Dieser Browser') : workspace.name}
         provider={workspace.provider}
         files={workspace.files}
         index={workspace.index}

@@ -12,6 +12,7 @@ import {
   type TrackEvent,
 } from '../core/sync'
 import type { WorkspaceIndex } from '../core/workspace'
+import { storageKey } from '../storage/local-ui'
 import { applyFirstSaveSettings, resolveActiveSettings } from './save-settings'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'updated-outside' | 'conflict' | 'deleted' | 'failed'
@@ -27,6 +28,7 @@ export type ResolveOutcome = { ok: true } | { ok: false; message: string }
 export type DocumentState =
   | { status: 'loading' }
   | { status: 'missing'; draft?: string }
+  | { status: 'unreadable'; message: string }
   | { status: 'ready'; text: string; save: SaveState; conflict?: ConflictView }
 
 const AUTOSAVE_MS = 1000
@@ -275,7 +277,7 @@ export function useDocument(
   }, [index])
 
   useEffect(() => {
-    const store = new LocalStorageRecoveryStore()
+    const store = new LocalStorageRecoveryStore(undefined, storageKey('recovery:'))
     const browserLocale = typeof navigator === 'undefined' ? 'en' : navigator.language
     const session: Session = {
       provider,
@@ -315,7 +317,15 @@ export function useDocument(
     let unsubscribe: (() => void) | undefined
 
     async function init() {
-      const initial = await readText(provider, path)
+      let initial
+      try {
+        initial = await readText(provider, path)
+      } catch (error) {
+        // Such as a file too large for `wisch ui`.
+        session.gone = true
+        if (!session.closed) setState({ status: 'unreadable', message: error instanceof Error ? error.message : String(error) })
+        return
+      }
       if (session.closed) return
       const drafts = await listRecoveryDrafts(store).catch(() => [])
       if (session.closed) return

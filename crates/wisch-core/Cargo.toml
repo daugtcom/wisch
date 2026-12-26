@@ -11,6 +11,7 @@ workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+comemo = "0.5"
 crc32fast = "1.5"
 filekit = { path = "../filekit" }
 flate2 = "1.1"

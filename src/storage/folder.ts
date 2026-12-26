@@ -1,6 +1,7 @@
 import type { StorageProvider } from '../core/storage'
 import { openHandleWorkspace } from './handles'
 import type { OutsideChangeOptions } from './handles'
+import { LOCAL_UI } from './local-ui'
 import { rememberFolder, touchFolder } from './recent'
 import type { RecentFolder } from './recent'
 
@@ -36,7 +37,8 @@ const readwrite = { mode: 'readwrite' } as const
 
 /** Whether this browser can open folders on disk: desktop Chrome and Edge. Elsewhere use the browser workspace. */
 export function isFolderWorkspaceSupported() {
-  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
+  // `wisch ui` serves one folder; another one is another `wisch ui`.
+  return !LOCAL_UI && typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
 }
 
 /**

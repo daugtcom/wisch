@@ -16,28 +16,33 @@ English is the primary interface language. Document language is independent of i
 
 ## Development
 
-Requires Node.js 24 or newer and npm.
+Install [mise](https://mise.jdx.dev/getting-started.html), then run this from the checkout:
 
 ```sh
-npm install
-npx playwright install chromium firefox webkit   # once, for browser and e2e tests
-npm run dev
+mise run setup
 ```
 
-| Script | Does |
-|---|---|
-| `dev` | Start the dev server |
-| `build` | Build the static app into `dist/client/` (Typst WASM split under 25 MiB) |
-| `preview` | Serve the production build locally |
-| `lint` | Oxlint, including the `src/core` boundary rule |
-| `typecheck` | Type-check without emitting |
-| `test` | Unit tests plus browser storage tests in Chromium (Vitest) |
-| `test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
-| `test:e2e` | Build, then Playwright e2e against the static output (Chromium) |
-| `test:e2e:all` | The same in Chromium, Firefox and WebKit |
-| `check` | lint + typecheck + test |
+Approve the checkout's `mise.toml` when prompted. Setup installs the pinned Node and Rust toolchains, npm dependencies, the Rust WASM target, the `wasm-bindgen` CLI pinned in `mise.toml`, and the Playwright browsers. On Linux, if Playwright reports missing system libraries, use `mise exec -- npx playwright install-deps`.
 
-CI runs lint, typecheck, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
+Start the app with `mise run dev`. The dev server and builds compile the engine first; restart the dev server after changing Rust code.
+
+When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version for `cargo:wasm-bindgen-cli` in `mise.toml`. The engine build stops with an error if the CLI and crate differ.
+
+| Command | Does |
+|---|---|
+| `mise run dev` | Start the dev server |
+| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM split under 25 MiB) |
+| `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
+| `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
+| `mise run lint` | Oxlint, including the `src/core` boundary rule |
+| `mise run typecheck` | Type-check without emitting |
+| `mise run test` | Run unit tests and Chromium storage tests |
+| `mise run check` | Run lint, type-check and tests |
+| `mise exec -- cargo test --workspace` | Run the Rust workspace tests |
+
+With mise activated in your shell, run npm scripts and Cargo commands directly. Without activation, prefix them with `mise exec --`, for example `mise exec -- npm run preview`. `npm run test:browsers` runs browser storage tests in Chromium, Firefox and WebKit; `npm run test:e2e` builds and runs the static app's end-to-end tests in Chromium, and `npm run test:e2e:all` runs them in all three browsers.
+
+CI installs the toolchains it needs from the same `mise.toml` and caches npm downloads. The web workflow runs lint, type-check, unit tests, browser tests and e2e in all three browsers (`.github/workflows/ci.yml`); Dependabot updates npm packages and actions weekly.
 
 ## CLI packaging
 
@@ -45,10 +50,11 @@ Packaging sources for the native CLI and MCP server are in [`packaging/`](packag
 
 ## Architecture
 
-- `src/core/` — the framework-free document engine: frontmatter, settings, formulas, Liquid placeholders, Markdown → Typst, themes, layouts, diagnostics, history, sync/recovery, templates, move/rename, ZIP, agent commands and the render pipeline. Must not import React, browser UI or `src/render`.
-- `src/render/` — Typst in a Web Worker (typst.ts) and PDF.js preview; bundled fonts, works offline.
+- `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly.
+- `src/core/` — the framework-free TypeScript workspace logic: frontmatter editing, history, sync/recovery, templates, move/rename, ZIP and agent commands. Its older check and render pipeline is only a reference for the Rust tests. Must not import React, browser UI or `src/render`.
+- `src/render/` — the engine in a Web Worker and the PDF.js preview; bundled fonts, works offline.
 - `src/storage/` — storage providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
 - `src/app/` — the editor UI (React, TanStack Start SPA, CodeMirror 6, Base UI). Design system in [DESIGN.md](DESIGN.md).
-- `src/core/pipeline/` builds one Typst project (theme, layout, body, media, fonts) for a single render function shared by editor preview, export and agents.
+- `src/render/engine/` is the one path from a document to its problems and PDF, shared by the editor preview, export, settings previews and agents.
 
 Deployment, headers and redirects are in [docs/deploy.md](docs/deploy.md).

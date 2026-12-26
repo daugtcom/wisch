@@ -1,41 +1,51 @@
 import { useEffect, useState } from 'react'
 import { isBlankDate } from '../core/date'
-import type { StorageProvider } from '../core/storage'
+import { parseDocument } from '../core/frontmatter'
 import type { WorkspaceIndex } from '../core/workspace'
-import { analyzeEditorSource, type AnalyzedDocument } from './preview-source'
+import type { EngineWorkspace } from '../render/engine/workspace'
+import { describeAnalysis, previewPathOf, type AnalyzedDocument } from './preview-source'
 
 /**
- * Analyses `source` with the render pipeline whenever it changes, and again
- * when workspace files change, so profile, theme and layout edits are live.
- * Keeps the previous analysis while the next one runs.
+ * Checks `source` with the engine whenever it changes, and again when
+ * workspace files change, so profile, theme and layout edits are live. Keeps
+ * the previous analysis while the next one runs; `error` says why the current
+ * one could not be made.
  */
 export function useAnalysis(
-  provider: StorageProvider,
+  engine: EngineWorkspace,
   index: WorkspaceIndex,
   path: string,
   source: string | undefined,
-): AnalyzedDocument | undefined {
+): { analyzed: AnalyzedDocument | undefined; error: string | undefined } {
   const [analyzed, setAnalyzed] = useState<AnalyzedDocument>()
+  const [error, setError] = useState<string>()
 
   useEffect(() => {
     if (source === undefined) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const locale = typeof navigator === 'undefined' ? 'en' : navigator.language
-    const run = () => analyzeEditorSource(provider, index, path, source, locale).then(
-      next => {
-        if (cancelled) return
-        setAnalyzed(next)
+    let latest = 0
+    const run = async () => {
+      const current = ++latest
+      try {
+        const analysis = await engine.analyze({ path: previewPathOf(path), source, locale })
+        if (cancelled || current !== latest) return
+        setAnalyzed(describeAnalysis(path, analysis))
+        setError(undefined)
         // Refresh untouched drafts at local midnight, including across DST changes.
         clearTimeout(timer)
-        if (isBlankDate(next.analysis.data.date)) {
+        if (isBlankDate(parseDocument(source, path).data.date)) {
           const midnight = new Date()
           midnight.setHours(24, 0, 0, 0)
           timer = setTimeout(run, midnight.getTime() - Date.now())
         }
-      },
-      error => { if (!cancelled) console.warn('Wisch could not analyse the document.', error) },
-    )
+      } catch (failure) {
+        if (cancelled || current !== latest) return
+        console.warn('Wisch could not analyse the document.', failure)
+        setError(failure instanceof Error ? failure.message : String(failure))
+      }
+    }
     void run()
     const stop = index.onChange((_, changedPath) => {
       // Saving the source or recording an export must not replace the PDF
@@ -47,7 +57,7 @@ export function useAnalysis(
       clearTimeout(timer)
       stop()
     }
-  }, [provider, index, path, source])
+  }, [engine, index, path, source])
 
-  return analyzed
+  return { analyzed, error }
 }

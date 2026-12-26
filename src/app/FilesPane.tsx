@@ -30,6 +30,7 @@ import { DocumentActions, DocumentContextMenu, DocumentMenu } from './DocumentAc
 import { FolderActions, FolderContextMenu, FolderMenu, useFolderActions } from './FolderActions'
 import { useT } from './preferences'
 import { BROWSER_WORKSPACE } from './workspaces'
+import { LOCAL_UI } from '../storage/local-ui'
 
 const RESERVED_FOLDERS = new Set(['profiles', 'themes', 'layouts', 'templates'])
 const SHOW_SYSTEM_KEY = 'wisch:show-system-files'
@@ -505,7 +506,7 @@ function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChan
   return (
     <Menu.Root>
       <Menu.Trigger className="workspace-trigger">
-        <span className="workspace-name">{workspace === BROWSER_WORKSPACE ? t('This browser', 'Dieser Browser') : name}</span>
+        <span className="workspace-name">{workspace === BROWSER_WORKSPACE && !LOCAL_UI ? t('This browser', 'Dieser Browser') : name}</span>
         <ChevronDown />
       </Menu.Trigger>
       <Menu.Portal>
@@ -518,7 +519,7 @@ function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChan
               <Menu.GroupLabel className="menu-label">{t('Workspaces', 'Arbeitsbereiche')}</Menu.GroupLabel>
               <Menu.RadioItem className="menu-item" value={BROWSER_WORKSPACE}>
                 <Menu.RadioItemIndicator className="menu-check" keepMounted><CheckIcon /></Menu.RadioItemIndicator>
-                {t('This browser', 'Dieser Browser')}
+                {LOCAL_UI ? name : t('This browser', 'Dieser Browser')}
               </Menu.RadioItem>
               {folders.map(folder => (
                 <Menu.RadioItem key={folder.workspace} className="menu-item" value={folder.workspace}>
@@ -538,7 +539,7 @@ function WorkspaceMenu({ workspace, name, showSystemFiles, onShowSystemFilesChan
             {isFolderWorkspaceSupported() && (
               <Menu.Item className="menu-item" data-inset="" onClick={() => void openFolder()}>{t('Open local folder…', 'Lokalen Ordner öffnen…')}</Menu.Item>
             )}
-            {workspace !== BROWSER_WORKSPACE && (
+            {(LOCAL_UI || workspace !== BROWSER_WORKSPACE) && (
               <Menu.Item className="menu-item" data-inset="" onClick={onSetUpForAgents}>{t('Set up for agents', 'Für Agenten einrichten')}</Menu.Item>
             )}
             <Menu.Separator className="menu-separator" />

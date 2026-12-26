@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { listEntries, readEntry } from '../core/history'
 import { compareEntries, latestSentEntry } from '../core/history/compare'
-import type { RenderTypst } from '../core/pipeline'
-import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../core/pipeline/examples'
+import type { Analysis, EngineWorkspace } from '../render/engine/workspace'
 import { MemoryWorkspace } from '../core/storage/memory'
-import { createWorkspaceIndex } from '../core/workspace'
 import {
   applySentDate,
   isSentDate,
@@ -264,54 +262,59 @@ describe('markSent', () => {
 })
 
 describe('renderSentPdf', () => {
-  const fakePdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n')
+  const request = { path: 'letter.md', source: '# Letter', locale: 'en' }
+  const bytes = (value: string) => new TextEncoder().encode(value)
+  const analysis = (changes: Partial<Analysis> = {}): Analysis => ({
+    ...request, today: '2026-12-19', paths: ['letter.md'], files: new Map([['themes/own/theme.json', bytes('{}')]]),
+    diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: new Map(),
+    layout: { declaration: { fields: {}, profile: {} } },
+    settings: { profile: null, theme: 'own', layout: 'plain', locale: 'en', paper: 'a4' },
+    ...changes,
+  })
 
-  it('renders an exportable document through the pipeline', async () => {
-    const workspace = new MemoryWorkspace({
-      'profiles/daugt.json': EXAMPLE_PROFILE,
-      'letter.md': SPEC_EXAMPLES['letter.md'],
-    })
-    const provider = workspace.open()
-    const index = await createWorkspaceIndex(provider)
-    const render = vi.fn<RenderTypst>(async () => fakePdf)
-    try {
-      const result = await renderSentPdf({
-        provider,
-        index,
-        path: 'letter.md',
-        source: SPEC_EXAMPLES['letter.md'],
-        render,
-      })
-      expect(result).toEqual({ ok: true, pdf: fakePdf })
-      expect(render).toHaveBeenCalledOnce()
-    } finally {
-      index.dispose()
+  function engine(current: Analysis) {
+    return {
+      analyze: vi.fn<EngineWorkspace['analyze']>(async () => current),
+      render: vi.fn<EngineWorkspace['render']>(async () => ({ pdf: bytes('new'), pageCount: 1 })),
     }
+  }
+
+  it('saves the preview\'s bytes when nothing changed since it was made', async () => {
+    const fake = engine(analysis())
+    const shown = { analysis: analysis(), pdf: bytes('shown') }
+
+    await expect(renderSentPdf(fake, request, shown)).resolves.toEqual({ ok: true, pdf: shown.pdf })
+    expect(fake.analyze).toHaveBeenCalledWith(request, { keep: true })
+    expect(fake.render).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the text', { source: '# Older' }],
+    ['a theme file', { files: new Map([['themes/own/theme.json', bytes('{"name":"Old"}')]]) }],
+    ['the list of files', { paths: [] }],
+  ])('renders again when %s changed since the preview', async (_, older) => {
+    const fake = engine(analysis())
+
+    const result = await renderSentPdf(fake, request, { analysis: analysis(older), pdf: bytes('shown') })
+
+    expect(result).toEqual({ ok: true, pdf: bytes('new') })
+    expect(fake.render).toHaveBeenCalledWith(analysis(), { keep: true })
   })
 
   it('blocks when diagnostics block export and explains why', async () => {
-    const broken = '---\ntitle: Letter\nrecipient:\n  name:\n---\nDear {{ recipient.name }},\n\nSee [](#missing).\n'
-    const workspace = new MemoryWorkspace({
-      'profiles/daugt.json': EXAMPLE_PROFILE,
-      'broken.md': broken,
-    })
-    const provider = workspace.open()
-    const index = await createWorkspaceIndex(provider)
-    const render = vi.fn<RenderTypst>(async () => fakePdf)
-    try {
-      const result = await renderSentPdf({
-        provider,
-        index,
-        path: 'broken.md',
-        source: broken,
-        render,
-      })
-      expect(result.ok).toBe(false)
-      if (result.ok) return
-      expect(result.message).toContain('2 problems block export')
-      expect(render).not.toHaveBeenCalled()
-    } finally {
-      index.dispose()
-    }
+    const problem = { severity: 'error' as const, code: 'missing-field', message: 'Fill it.', source: 'layout' as const }
+    const fake = engine(analysis({ canExport: false, blocking: [problem, problem] }))
+
+    const result = await renderSentPdf(fake, request, { analysis: analysis(), pdf: bytes('shown') })
+
+    expect(result).toEqual({ ok: false, message: 'The PDF cannot be saved while 2 problems block export.' })
+    expect(fake.render).not.toHaveBeenCalled()
+  })
+
+  it('reports why typesetting failed', async () => {
+    const fake = engine(analysis())
+    fake.render.mockRejectedValue(new Error('unknown variable'))
+
+    await expect(renderSentPdf(fake, request)).resolves.toEqual({ ok: false, message: 'unknown variable' })
   })
 })

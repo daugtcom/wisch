@@ -49,6 +49,11 @@ pub struct Analysis {
     /// A parsed workspace theme; `None` for built-in or missing themes.
     pub theme: Option<Value>,
     pub layout_source: Option<String>,
+    /// The fields the layout declares, for forms.
+    pub declaration: Value,
+    /// The body as written, and its first line in the source.
+    pub body: String,
+    pub body_start: usize,
     pub markdown: String,
     pub typst: String,
     pub line_map: Value,
@@ -439,6 +444,9 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         theme_id,
         theme: loaded_theme.theme,
         layout_source,
+        declaration,
+        body: body.to_owned(),
+        body_start,
         markdown: markdown_text,
         typst: converted["typst"].as_str().unwrap_or_default().to_owned(),
         line_map: converted["lineMap"].clone(),

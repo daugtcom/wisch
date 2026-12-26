@@ -56,4 +56,4 @@ recipient:
 Dear {{ recipient.name }},
 ```
 
-The PDF starts with "Dear Alex,". Placeholders use Liquid; see [Markdown and variables](markdown-and-variables.md).
+The PDF starts with "Dear Alex,". Placeholders use MiniJinja; see [Markdown and variables](markdown-and-variables.md).

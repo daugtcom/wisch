@@ -4,6 +4,7 @@ import { createAgentCommands, type AgentResult, type ValidateResult } from '../c
 import { extractMarkdownFromAiAnswer } from '../core/agents'
 import type { Diagnostic } from '../core/diagnostics'
 import { normalizePath, type StorageProvider } from '../core/storage'
+import { createAgentEngine } from './agent/render'
 import { useT } from './preferences'
 import type { ReplaceResult } from './useDocument'
 
@@ -13,7 +14,7 @@ type ValidationState =
   | { status: 'done'; result: ValidateResult }
   | { status: 'error'; message: string }
 
-/** Runs the real agent validation pipeline against the pasted source without writing it. */
+/** Runs the agents' validation against the pasted source without writing it. */
 async function validateCandidate(
   provider: StorageProvider,
   path: string,
@@ -34,10 +35,8 @@ async function validateCandidate(
     delete: (candidatePath, expected) => provider.delete(candidatePath, expected),
     watch: listener => provider.watch(listener),
   }
-  const commands = createAgentCommands({
-    provider: overlay,
-    browserLocale: typeof navigator === 'undefined' ? 'en' : navigator.language,
-  })
+  const locale = typeof navigator === 'undefined' ? 'en' : navigator.language
+  const commands = createAgentCommands({ provider: overlay, analyze: createAgentEngine(overlay, locale).analyze })
   try {
     return await commands.validate({ path: target })
   } finally {

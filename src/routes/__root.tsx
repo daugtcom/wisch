@@ -11,6 +11,11 @@ import { seoHead } from '../app/seo'
 import styles from '../app/styles/index.css?url'
 import { useApplyPreferences } from '../app/preferences'
 import { ShortcutHost } from '../app/shortcuts'
+import { LocalSession } from '../app/LocalSession'
+import { LOCAL_UI } from '../storage/local-ui'
+
+// `wisch ui` allows no eval: tell zod before any schema is built, or it probes for it.
+const noEval = LOCAL_UI ? [{ children: 'globalThis.__zod_globalConfig={jitless:true}' }] : []
 
 export const Route = createRootRoute({
   head: ({ matches }) => {
@@ -35,7 +40,7 @@ export const Route = createRootRoute({
         { rel: 'manifest', href: '/site.webmanifest' },
         ...seo.links,
       ],
-      scripts: seo.scripts,
+      scripts: [...noEval, ...(seo.scripts ?? [])],
     }
   },
   component: RootComponent,
@@ -56,8 +61,10 @@ function RootComponent() {
       <body>
         {/* Hydrate the shared SPA shell before rendering the current URL. */}
         <ClientOnly>
-          <Outlet />
-          <ShortcutHost />
+          <LocalSession>
+            <Outlet />
+            <ShortcutHost />
+          </LocalSession>
         </ClientOnly>
         <Scripts />
       </body>

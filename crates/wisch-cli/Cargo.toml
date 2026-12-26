@@ -15,7 +15,12 @@ path = "src/main.rs"
 [dependencies]
 wisch-core = { path = "../wisch-core", features = ["pages"] }
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["rt", "time", "process", "io-util", "macros", "sync"] }
+tokio = { version = "1", features = ["rt", "time", "process", "io-util", "macros", "sync", "net", "signal"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+form_urlencoded = "1"
+getrandom = "0.4"
 tokio-util = { version = "0.7", features = ["io"] }
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
@@ -28,6 +33,9 @@ console = "0.16"
 futures-lite = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
 time = { version = "0.3", features = ["local-offset"] }
+
+[build-dependencies]
+flate2 = "1"
 
 [dev-dependencies]
 tempfile = "3"

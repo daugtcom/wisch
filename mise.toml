@@ -1,0 +1,55 @@
+[tools]
+node = "24.22.3"
+rust = { version = "1.101.0", profile = "minimal", components = ["clippy", "rustfmt"] }
+# Must equal the wasm-bindgen version in Cargo.lock; the build checks it.
+"cargo:wasm-bindgen-cli" = "0.2.130"
+
+[env]
+# Not left to PATH: ~/.cargo/bin, which the Rust tool adds, can hold another version and comes first.
+WASM_BINDGEN = { value = "{% if tools['cargo:wasm-bindgen-cli'] is defined %}{{ tools['cargo:wasm-bindgen-cli'].path }}/bin/{% endif %}wasm-bindgen", tools = true }
+
+[tasks.setup]
+description = "Install npm dependencies, WASM tools and Playwright browsers"
+depends = ["setup:wasm"]
+run = ["npm ci", "npx playwright install chromium firefox webkit"]
+
+[tasks."setup:wasm"]
+description = "Install the WASM target and the pinned wasm-bindgen CLI"
+run = [
+  "rustup target add wasm32-unknown-unknown",
+  "mise install cargo:wasm-bindgen-cli",
+]
+
+[tasks.dev]
+description = "Start the web development server"
+run = "npm run dev"
+
+[tasks.build]
+description = "Build the static web app and its WASM engine"
+run = "npm run build"
+
+[tasks."build:ui"]
+description = "Build the local web UI for the CLI"
+run = "npm run build:ui"
+
+[tasks."build:wisch"]
+description = "Build the release CLI with the local web UI embedded"
+depends = ["build:ui"]
+env = { WISCH_UI_DIST = "dist-ui/client" }
+run = "cargo build --release --locked -p wisch-cli"
+
+[tasks.lint]
+description = "Lint the TypeScript and JavaScript"
+run = "npm run lint"
+
+[tasks.typecheck]
+description = "Type-check the web app"
+run = "npm run typecheck"
+
+[tasks.test]
+description = "Run unit and Chromium storage tests"
+run = "npm test"
+
+[tasks.check]
+description = "Lint, type-check and test the web app"
+run = "npm run check"

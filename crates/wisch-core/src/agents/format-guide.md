@@ -33,7 +33,7 @@ my-workspace/
 
 ## Read the current workspace first
 
-This guide deliberately does not list workspace files; a list would go stale as soon as someone adds or renames one. Before writing, inspect the workspace root and use the files that are actually there:
+This guide does not list workspace files; a list would soon be stale. Before writing, inspect the workspace root and use the files that are actually there:
 
 - `wisch.json` for the live workspace defaults (`profile`, `theme`, `layout`, `locale`, `paper`).
 - `profiles/*.json` for profile IDs and sender facts.
@@ -74,7 +74,7 @@ Documents and templates use MiniJinja, a Jinja2 dialect, for placeholders, loops
 - Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
 - Wisch filters: `money` (uses the `currency` field and the locale; `money("USD")` picks another currency), `date` (uses the locale; `date("short")` for `full`, `long`, `medium` or `short`) and `number` (uses the locale; `number(2)` shows exactly two decimals, `number(1, 3)` between one and three). Arguments go in parentheses.
 - General filters: `upper`, `lower`, `trim`, `length`, `join`, `first`, `last` and `default`.
-- Conditions are `{% if x %}`, `{% elif y %}`, `{% else %}` and `{% endif %}`; `{% if not x %}` negates and `"b" in a` tests membership. `0`, empty text, empty lists and missing values are false. Loops are `{% for item in items %}` … `{% endfor %}` with `loop.index` and `loop.last`; `{% for i in range(1, 4) %}` counts. `{% set x = 1 %}` assigns. Comments are `{## … ##}`, because `{#id}` labels headings.
+- Conditions are `{% if x %}`, `{% elif y %}`, `{% else %}` and `{% endif %}`; `{% if not x %}` negates and `"b" in a` tests membership. `0`, empty text, empty lists and missing values are false, so `discount: 0` too. Loops are `{% for item in items %}` … `{% endfor %}` with `loop.index` and `loop.last`; `{% for i in range(1, 4) %}` counts. `{% set x = 1 %}` assigns. Comments are `{## … ##}`, because `{#id}` labels headings.
 - Block `{% set x %}…{% endset %}` and `{% filter %}` are refused: they would hide placeholder problems.
 - `{{ note | default("none") }}` covers missing, blank or empty fields; a misspelled name still warns.
 - A blank or unknown field is a problem even behind a filter or an operator, as in `{{ note | upper }}`.

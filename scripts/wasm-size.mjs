@@ -1,23 +1,12 @@
 // Build the browser engine and print its download size next to the
-// current Typst engine. Needs wasm-bindgen (same version as in Cargo.lock)
-// and wasm-opt from binaryen on PATH, or in WASM_BINDGEN and WASM_OPT.
+// current Typst engine. See wasm-build.mjs for the tools it needs.
 //   node scripts/wasm-size.mjs
-import { execFileSync } from 'node:child_process'
-import { readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { buildWasm, wasmPackage as out } from './wasm-build.mjs'
 
-const run = (command, args) => execFileSync(command, args, { stdio: 'inherit' })
-const out = 'target/wasm-pkg'
-
-run('cargo', ['build', '--locked', '-p', 'wisch-core', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm'])
-rmSync(out, { recursive: true, force: true })
-run(process.env.WASM_BINDGEN ?? 'wasm-bindgen', ['--target', 'web', '--out-dir', out,
-  'target/wasm32-unknown-unknown/wasm/wisch_core.wasm'])
-// Only strip names: -Oz makes the file smaller but compress worse.
-run(process.env.WASM_OPT ?? 'wasm-opt', ['-O0', '--strip-debug', '--strip-producers', '--enable-bulk-memory',
-  '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-multivalue', '--enable-reference-types',
-  '--enable-mutable-globals', `${out}/wisch_core_bg.wasm`, '-o', `${out}/wisch_core_bg.wasm`])
+buildWasm()
 
 function sizes(path) {
   const raw = readFileSync(path)
@@ -28,4 +17,8 @@ function sizes(path) {
 
 const current = createRequire(import.meta.url)
   .resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm')
-console.table({ 'Rust core': sizes(`${out}/wisch_core_bg.wasm`), 'Typst engine today': sizes(current) })
+console.table({
+  'Rust core': sizes(`${out}/wisch_core_bg.wasm`),
+  'Rust core glue': sizes(`${out}/wisch_core.js`),
+  'Typst engine today': sizes(current),
+})

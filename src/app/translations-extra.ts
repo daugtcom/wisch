@@ -1,6 +1,9 @@
 export type ExtraLanguage = 'fr' | 'es' | 'it'
 
 export const translationsFr: Record<string, string> = {
+  "This tab has no access to the folder": "Cet onglet n’a pas accès au dossier",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Chaque adresse de Wisch fonctionne une seule fois, dans un seul onglet. Relancez « wisch ui » et utilisez l’adresse affichée.",
+  "This document could not be opened": "Impossible d’ouvrir ce document",
   "Fields": "Champs",
   "Edit as form": "Modifier en formulaire",
   "Edit as YAML": "Modifier en YAML",
@@ -98,7 +101,7 @@ export const translationsFr: Record<string, string> = {
   "Typesetting your document…": "Composition du document…",
   "Loading the PDF engine…": "Chargement du moteur PDF…",
   "PDF engine loading": "Chargement du moteur PDF",
-  "About 10 MiB on first use": "Environ 10 Mio à la première utilisation",
+  "About 9 MiB on first use": "Environ 9 Mio à la première utilisation",
   "You can keep editing.": "Vous pouvez continuer à écrire.",
   "Exit fullscreen": "Quitter le plein écran",
   "View fullscreen": "Afficher en plein écran",
@@ -400,6 +403,9 @@ export const translationsFr: Record<string, string> = {
 }
 
 export const translationsEs: Record<string, string> = {
+  "This tab has no access to the folder": "Esta pestaña no tiene acceso a la carpeta",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Cada dirección de Wisch funciona una sola vez, en una sola pestaña. Vuelva a ejecutar «wisch ui» y use la dirección que muestra.",
+  "This document could not be opened": "No se pudo abrir este documento",
   "Fields": "Campos",
   "Edit as form": "Editar como formulario",
   "Edit as YAML": "Editar como YAML",
@@ -497,7 +503,7 @@ export const translationsEs: Record<string, string> = {
   "Typesetting your document…": "Componiendo el documento…",
   "Loading the PDF engine…": "Cargando el motor PDF…",
   "PDF engine loading": "Cargando el motor PDF",
-  "About 10 MiB on first use": "Unos 10 MiB la primera vez",
+  "About 9 MiB on first use": "Unos 9 MiB la primera vez",
   "You can keep editing.": "Puedes seguir editando.",
   "Exit fullscreen": "Salir de pantalla completa",
   "View fullscreen": "Ver en pantalla completa",
@@ -799,6 +805,9 @@ export const translationsEs: Record<string, string> = {
 }
 
 export const translationsIt: Record<string, string> = {
+  "This tab has no access to the folder": "Questa scheda non ha accesso alla cartella",
+  "Each address from Wisch works once, in one tab. Run “wisch ui” again and use the address it prints.": "Ogni indirizzo di Wisch funziona una sola volta, in una sola scheda. Esegui di nuovo «wisch ui» e usa l’indirizzo mostrato.",
+  "This document could not be opened": "Impossibile aprire questo documento",
   "Fields": "Campi",
   "Edit as form": "Modifica come modulo",
   "Edit as YAML": "Modifica come YAML",
@@ -896,7 +905,7 @@ export const translationsIt: Record<string, string> = {
   "Typesetting your document…": "Composizione del documento…",
   "Loading the PDF engine…": "Caricamento del motore PDF…",
   "PDF engine loading": "Caricamento del motore PDF",
-  "About 10 MiB on first use": "Circa 10 MiB al primo utilizzo",
+  "About 9 MiB on first use": "Circa 9 MiB al primo utilizzo",
   "You can keep editing.": "Puoi continuare a scrivere.",
   "Exit fullscreen": "Esci da schermo intero",
   "View fullscreen": "Mostra a schermo intero",

@@ -16,6 +16,7 @@ mod paths;
 pub mod pipeline;
 pub mod placeholders;
 pub mod render;
+pub mod requested;
 pub mod settings;
 pub mod storage;
 pub mod sync;

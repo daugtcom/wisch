@@ -17,6 +17,6 @@ export {
   type WebMcpModelContext,
   type WebMcpTool,
 } from './bridge'
-export { createAgentRenderCallback, PREVIEW_IMAGE_WIDTH, PREVIEW_MAX_PAGES } from './render'
+export { createAgentEngine, PREVIEW_IMAGE_WIDTH, PREVIEW_MAX_PAGES } from './render'
 export { useAgentBridge, type AgentBridgeView } from './useAgentBridge'
 export { AgentActivityList, PreparedPdfButton, UndoAgentEditButton } from './AgentControls'

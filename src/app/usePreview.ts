@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DocumentAnalysis } from '../core/agent-commands'
-import { renderAnalysis } from '../core/pipeline'
+import type { Analysis, EngineWorkspace } from '../render/engine/workspace'
 import type { OpenedPreview, PageSize } from '../render/preview'
-import { loadBuiltinThemeFonts } from '../render/builtin-fonts'
-import { renderingWorkers } from './render'
+import { pdfPreview } from './render'
 import { usePagePainter } from './usePagePainter'
 
 /** A PDF open for lazy page drawing and text lookup. */
@@ -19,49 +17,44 @@ export type PreviewState =
   | { status: 'starting' }
   | { status: 'rendering'; doc?: PreviewDoc }
   /** `analysis` is the input this PDF was rendered from. */
-  | { status: 'ready'; pdf: Uint8Array; pages: number; analysis: DocumentAnalysis; doc: PreviewDoc }
+  | { status: 'ready'; pdf: Uint8Array; pages: number; analysis: Analysis; doc: PreviewDoc }
   | { status: 'failed'; message: string; doc?: PreviewDoc }
 
 const PAUSE_MS = 150
 let nextDocId = 0
 
 /**
- * Renders an analysed document through the render pipeline after a short
- * pause. Blank placeholders render as markers and problems never stop the
- * preview. The first render also downloads the Typst compiler, so it gets its
- * own state. Page canvases are painted only while their placeholder is in the
- * preview viewport; the PDF stays open for text lookups instead.
+ * Typesets an analysed document with the engine after a short pause. Blank
+ * placeholders render as markers and problems never stop the preview. The
+ * first render waits for the engine's download, so it has its own state. Page
+ * canvases are painted only while their placeholder is in the preview
+ * viewport; the PDF stays open for text lookups instead. `failure` is why
+ * there is no analysis of the current document.
  */
-export function usePreview(analysis: DocumentAnalysis | undefined) {
+export function usePreview(engine: EngineWorkspace, analysis: Analysis | undefined, failure?: string) {
   const container = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PreviewState>({ status: 'starting' })
   const first = useRef(true)
-  const last = useRef<Uint8Array>(undefined)
   const lastDoc = useRef<PreviewDoc>(undefined)
 
   useEffect(() => {
+    if (failure !== undefined) {
+      first.current = false
+      setState({ status: 'failed', message: failure, doc: lastDoc.current })
+      return
+    }
     if (analysis === undefined) return
     let cancelled = false
     const timer = setTimeout(async () => {
       if (!first.current) setState({ status: 'rendering', doc: lastDoc.current })
-      const { renderer, preview } = renderingWorkers()
+      const preview = pdfPreview()
       let opened: OpenedPreview | undefined
       try {
         const start = performance.now()
-        const result = await renderAnalysis(analysis, {
-          render: async project => {
-            const compiling = performance.now()
-            const pdf = await renderer.render(project)
-            performance.measure('wisch:compile', { start: compiling })
-            return pdf
-          },
-          loadBuiltinFonts: loadBuiltinThemeFonts,
-          mode: 'preview',
-        })
+        const { pdf } = await engine.render(analysis)
         if (cancelled) return
-        if (!result.ok) throw new Error(result.code === 'render-failed' ? result.message : 'The PDF could not be rendered.')
         // PDF.js takes ownership of the buffer it reads from.
-        opened = await preview.open(result.pdf.slice())
+        opened = await preview.open(pdf.slice())
         if (cancelled) {
           void opened.destroy()
           return
@@ -71,8 +64,7 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
         lastDoc.current = doc
         performance.measure('wisch:render', { start })
         first.current = false
-        last.current = result.pdf
-        setState({ status: 'ready', pdf: result.pdf, pages: doc.pageCount, analysis, doc })
+        setState({ status: 'ready', pdf, pages: doc.pageCount, analysis, doc })
         if (previous) setTimeout(() => void previous.preview.destroy().catch(() => {}), 0)
       } catch (error) {
         if (cancelled) {
@@ -87,7 +79,7 @@ export function usePreview(analysis: DocumentAnalysis | undefined) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [analysis])
+  }, [engine, analysis, failure])
 
   // Close the open PDF when the workbench unmounts.
   useEffect(() => () => {
