@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
+import { enginePlugin } from './build/vite-plugin-engine.ts'
 import { peerCommands } from './src/storage/test/commands.ts'
 
 // Browser tests run in Chromium; set ALL_BROWSERS=1 to add Firefox and WebKit.
@@ -16,6 +17,8 @@ export default defineConfig({
         },
       },
       {
+        // The Rust modules, built when a test imports one.
+        plugins: [enginePlugin({ lazy: true })],
         test: {
           name: 'browser',
           include: ['src/**/*.browser.test.{ts,tsx}'],

@@ -30,9 +30,11 @@ async function installed(page: Page) {
     return (await cache.keys()).map(request => new URL(request.url).pathname)
   })
   expect(cached).toContain('/_shell.html')
-  expect(cached.filter(path => path.includes('.wasm'))).toEqual([
-    expect.stringMatching(/^\/assets\/wisch_core_bg-[\w-]+\.wasm$/),
-  ])
+  // The engine and the main-thread module.
+  const modules = cached.filter(path => path.includes('.wasm'))
+  expect(modules).toHaveLength(2)
+  expect(modules).toContainEqual(expect.stringMatching(/^\/assets\/wisch_core_bg-[\w-]+\.wasm$/))
+  expect(modules).toContainEqual(expect.stringMatching(/^\/assets\/wisch_core_light_bg-[\w-]+\.wasm$/))
 }
 
 test('after one visit, the app previews and downloads a PDF offline', async ({ browserName, context, page, errors }) => {

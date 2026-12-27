@@ -1,34 +1,48 @@
-import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { buildWasmModule, wasmModules, type WasmVariant } from '../scripts/wasm-build.mjs'
 
-const GLUE = 'virtual:wisch-engine-glue'
-const WASM = 'virtual:wisch-engine-wasm'
-const WASM_URL = `\0${WASM}`
+const MODULES: Record<string, WasmVariant> = {
+  engine: 'engine',
+  'light-engine': 'light',
+  'storage-contract': 'contract',
+}
+const ID = /^\0?virtual:wisch-(engine|light-engine|storage-contract)-(glue|wasm)$/
 
-const glue = fileURLToPath(new URL('../target/wasm-pkg/wisch_core.js', import.meta.url))
-const wasm = fileURLToPath(new URL('../target/wasm-pkg/wisch_core_bg.wasm', import.meta.url))
+const built = new Set<WasmVariant>()
 
-let built = false
+function build(variant: WasmVariant) {
+  if (built.has(variant)) return
+  buildWasmModule(variant)
+  built.add(variant)
+}
 
 /**
- * Builds the Rust engine once, at the start of `vite` and `vite build`, and
- * serves it to the app. Changes to Rust code need a restart of the dev server.
+ * Builds the Rust modules and serves them to the app: the engine and the
+ * main-thread module once, at the start of `vite` and `vite build`. With `lazy`
+ * each module is only built when something imports it, as the tests do. Changes
+ * to Rust code need a restart of the dev server.
  */
-export function enginePlugin(): Plugin {
+export function enginePlugin({ lazy = false } = {}): Plugin {
   return {
     name: 'wisch:engine',
-    async configResolved() {
-      if (built) return
-      const { buildWasm } = await import('../scripts/wasm-build.mjs')
-      buildWasm()
-      built = true
+    configResolved() {
+      if (lazy) return
+      build('engine')
+      build('light')
     },
     resolveId(id) {
-      if (id === GLUE) return glue
-      if (id === WASM) return WASM_URL
+      const match = ID.exec(id)
+      if (!match) return
+      const variant = MODULES[match[1]]
+      build(variant)
+      const { out, name } = wasmModules[variant]
+      return match[2] === 'glue' ? `${out}/${name}.js` : `\0${id}`
     },
     load(id) {
-      if (id === WASM_URL) return `export { default } from ${JSON.stringify(`${wasm}?url`)}`
+      const match = ID.exec(id)
+      if (!match || match[2] !== 'wasm') return
+      const { out, name } = wasmModules[MODULES[match[1]]]
+      return `export { default } from ${JSON.stringify(`${out}/${name}_bg.wasm?url`)}`
     },
   }
 }

@@ -1,13 +1,29 @@
-// Build the browser engine into target/wasm-pkg. Needs the Rust target
-// wasm32-unknown-unknown and wasm-bindgen (same version as in Cargo.lock) on
-// PATH or in WASM_BINDGEN; mise puts the version pinned in mise.toml on PATH. wasm-opt comes from the binaryen dev dependency,
-// or from WASM_OPT.
+// Build the WASM modules of the web app from wisch-core:
+//   engine    target/wasm-pkg           checks and typesets in a worker
+//   light     target/wasm-pkg-light     without Typst, for the main thread
+//   contract  target/wasm-pkg-contract  light, plus exports for browser tests
+// Needs the Rust target wasm32-unknown-unknown and wasm-bindgen (same version
+// as in Cargo.lock) on PATH or in WASM_BINDGEN; mise puts the version pinned in
+// mise.toml on PATH. wasm-opt comes from the binaryen dev dependency, or from
+// WASM_OPT.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-export const wasmPackage = fileURLToPath(new URL('../target/wasm-pkg', import.meta.url))
+const directory = name => fileURLToPath(new URL(`../target/${name}`, import.meta.url))
+// A panic in the main-thread modules cannot be undone, but a fresh instance can
+// replace the broken one; `__wbg_reset_state` does that.
+const light = ['--experimental-reset-state-function']
+export const wasmModules = {
+  engine: { out: directory('wasm-pkg'), name: 'wisch_core', cargo: [], bindgen: [] },
+  light: { out: directory('wasm-pkg-light'), name: 'wisch_core_light', cargo: ['--no-default-features'], bindgen: light },
+  contract: {
+    out: directory('wasm-pkg-contract'), name: 'wisch_core_contract',
+    cargo: ['--no-default-features', '--features', 'storage-contract'], bindgen: light,
+  },
+}
+export const wasmPackage = wasmModules.engine.out
 const run = (command, args) => execFileSync(command, args, { cwd: root, stdio: 'inherit' })
 
 // A different CLI version fails late with a schema error, so compare up front.
@@ -23,14 +39,22 @@ function checkedBindgen() {
   return command
 }
 
-export function buildWasm() {
-  run('cargo', ['build', '--locked', '-p', 'wisch-core', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm'])
-  rmSync(wasmPackage, { recursive: true, force: true })
-  run(checkedBindgen(), ['--target', 'web', '--out-dir', wasmPackage,
+export function buildWasmModule(variant) {
+  const { out, name, cargo, bindgen } = wasmModules[variant]
+  // Every variant is written to the same file, so bindgen follows each build.
+  run('cargo', ['build', '--locked', '-p', 'wisch-core', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm', ...cargo])
+  rmSync(out, { recursive: true, force: true })
+  run(checkedBindgen(), ['--target', 'web', '--out-dir', out, '--out-name', name, ...bindgen,
     'target/wasm32-unknown-unknown/wasm/wisch_core.wasm'])
   // Cargo already optimizes for size. Strip metadata after wasm-bindgen.
-  const binary = `${wasmPackage}/wisch_core_bg.wasm`
+  const binary = `${out}/${name}_bg.wasm`
   run(process.env.WASM_OPT ?? `${root}/node_modules/.bin/wasm-opt`, ['-O0', '--strip-debug', '--strip-producers', '--enable-bulk-memory',
     '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-multivalue', '--enable-reference-types',
     '--enable-mutable-globals', binary, '-o', binary])
+}
+
+/** Build the modules the app ships. */
+export function buildWasm() {
+  buildWasmModule('engine')
+  buildWasmModule('light')
 }
