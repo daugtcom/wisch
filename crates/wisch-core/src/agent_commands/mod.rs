@@ -79,6 +79,7 @@ pub trait Renderer {
 }
 
 /// The Rust engine. Page images need the `pages` feature.
+#[cfg(feature = "typst")]
 impl Renderer for crate::render::Compiler {
     fn render(&self, analysis: &Analysis, today: &str) -> Result<RenderOutput, String> {
         let project = crate::pipeline::compose(analysis);
