@@ -5,10 +5,24 @@
 //! selected profile's suggested theme (theme only), `wisch.json`, and the
 //! built-in default.
 use crate::error;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 pub const THEMES: [&str; 3] = ["classic", "modern", "compact"];
 pub const LAYOUTS: [&str; 5] = ["plain", "letter", "proposal", "agreement", "invoice"];
+
+/// Copy the settings resolution uses, preserving an explicit null profile.
+pub fn from_document(data: &Value) -> Value {
+    let mut settings = Map::new();
+    if data["profile"].is_string() || data.get("profile").is_some_and(Value::is_null) {
+        settings.insert("profile".into(), data["profile"].clone());
+    }
+    for key in ["theme", "layout", "locale"] {
+        if data[key].is_string() {
+            settings.insert(key.into(), data[key].clone());
+        }
+    }
+    Value::Object(settings)
+}
 
 /// `input` holds `document` and `workspace` settings, `browserLocale`, the
 /// selected profile's `suggested` theme, and `index`: the workspace lookups

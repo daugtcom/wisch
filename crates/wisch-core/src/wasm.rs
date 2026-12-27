@@ -4,6 +4,7 @@ use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "typst")]
 mod engine;
+mod frontmatter;
 #[cfg(feature = "storage-contract")]
 mod storage_contract;
 

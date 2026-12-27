@@ -66,7 +66,9 @@ export async function readText(
   const result = await provider.read(path)
   if (!result.ok) return result
   const { bytes, versionTag } = result.value
-  return { ok: true, value: { text: new TextDecoder().decode(bytes), versionTag } }
+  // Keep the BOM on editable Markdown so a subsequent write can preserve it.
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: /\.md$/i.test(path) })
+  return { ok: true, value: { text: decoder.decode(bytes), versionTag } }
 }
 
 export function writeText(

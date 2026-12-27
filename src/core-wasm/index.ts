@@ -13,6 +13,17 @@ import { wasmModule } from './module'
 
 export interface Core {
   workspaceIdentity(parts: number[][]): string
+  parseDocument(source: string, file: string): ParsedDocument
+  frontmatterRegion(source: string): FrontmatterRegion
+  frontmatterFieldLine(source: string, field: string): number | null
+  setFieldValue(source: string, path: FieldPath, edit: FieldEdit): EditResult
+  replaceFrontmatterText(source: string, text: string): EditResult
+  getFieldValue(data: unknown, path: FieldPath): { value?: unknown }
+  formatScalar(value: unknown): string
+  documentSettingsFromData(data: Record<string, unknown>): SettingsOverrides
+  resolveSettings(input: SettingsInput): ResolvedSettings
+  recordSettings(source: string, file: string, active: ActiveSettings): { source: string; recorded: boolean }
+  setTemplateField(source: string, id: string): string
   computeFormulas(data: Record<string, unknown>): { data: Record<string, unknown>; diagnostics: FormulaDiagnostic[] }
   markdownToHtml(body: string): string
   markdownToTypst(body: string): { typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: LineMap }
@@ -33,6 +44,56 @@ export interface Core {
   parseTheme(source: unknown): { theme: Theme; diagnostics: ThemeDiagnostic[] }
   isBuiltinTheme(id: unknown): id is BuiltinThemeId
   builtinTheme(id: string): Theme | null
+}
+
+export interface ActiveSettings {
+  profile: string | null
+  theme: string
+  layout: string
+  locale: string
+}
+
+type SettingsOverrides = Partial<ActiveSettings>
+
+export interface SettingsInput {
+  document: SettingsOverrides
+  workspace: SettingsOverrides | null
+  /** Theme suggested by the profile selected by an initial resolution. */
+  suggested?: string
+  /** Workspace lookups keyed by `kind:id`. */
+  index?: Record<string, { path: string } | { severity: 'error' | 'warning'; message: string; suggestion?: string }>
+  browserLocale: string
+}
+
+export interface ResolvedSettings {
+  settings: ActiveSettings
+  sources: Record<keyof ActiveSettings, 'document' | 'profile' | 'workspace' | 'builtin'>
+  diagnostics: { severity: 'error' | 'warning'; code: string; message: string; suggestion?: string }[]
+}
+
+export interface ParsedDocument {
+  data: Record<string, unknown>
+  settings: ActiveSettings & { title: string; date: string; template: string }
+  diagnostics: { severity: 'error' | 'warning'; code: string; message: string; line?: number; path: string }[]
+  body: string
+  bodyStartLine: number
+  label: string
+}
+
+export interface FrontmatterRegion {
+  status: 'none' | 'unclosed' | 'open'
+  text: string
+  /** UTF-16 offset after the closing delimiter, or zero without one. */
+  bodyOffset: number
+}
+
+export type FieldPath = readonly (string | number)[]
+/** An explicit null value is distinct from removing the field. */
+export type FieldEdit = { value: unknown } | { remove: true }
+export interface EditResult {
+  source: string
+  changed: boolean
+  error?: string
 }
 
 export type FormulaDiagnostic = {
@@ -114,9 +175,52 @@ export interface LayoutValidationProblem {
 }
 
 const module = wasmModule(glue, url)
+// Wasm strings use UTF-8. Reject lone surrogates on writes before the bridge
+// can turn them into replacement characters in an otherwise unrelated line.
+const loneSurrogate = /[\uD800-\uDFFF]/u
 
 const core: Core = {
   workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts.map(part => new Uint8Array(part)))).toString(),
+
+  parseDocument: (source, file) => JSON.parse(module.guard(() => glue.parse_document(source, file))),
+  frontmatterRegion: source => JSON.parse(module.guard(() => glue.frontmatter_region(source))),
+  frontmatterFieldLine: (source, field) => module.guard(() => glue.frontmatter_field_line(source, field)) ?? null,
+  setFieldValue: (source, path, edit) => {
+    if (loneSurrogate.test(source)) return { source, changed: false, error: 'Source contains an unpaired surrogate' }
+    let value: string | undefined
+    if ('value' in edit) {
+      value = JSON.stringify(edit.value)
+      if (value === undefined) return { source, changed: false, error: 'Expected a JSON value' }
+    }
+    try {
+      return JSON.parse(module.guard(() => glue.set_frontmatter_field(source, JSON.stringify(path), value)))
+    } catch (error) {
+      if (typeof error === 'string') return { source, changed: false, error }
+      throw error
+    }
+  },
+  replaceFrontmatterText: (source, text) => {
+    if (loneSurrogate.test(source) || loneSurrogate.test(text)) {
+      return { source, changed: false, error: 'Source contains an unpaired surrogate' }
+    }
+    return JSON.parse(module.guard(() => glue.replace_frontmatter(source, text)))
+  },
+  getFieldValue: (data, path) => JSON.parse(module.guard(() => glue.get_frontmatter_field(JSON.stringify(data), JSON.stringify(path)))),
+  formatScalar: value => module.guard(() => glue.format_frontmatter_scalar(JSON.stringify(value))),
+  documentSettingsFromData: data => JSON.parse(module.guard(() => glue.document_settings(JSON.stringify(data)))),
+  resolveSettings: input => JSON.parse(module.guard(() => glue.resolve_settings(JSON.stringify(input)))),
+  recordSettings: (source, file, active) => loneSurrogate.test(source)
+    ? { source, recorded: false }
+    : JSON.parse(module.guard(() => glue.record_settings(source, file, JSON.stringify(active)))),
+  setTemplateField: (source, id) => {
+    if (loneSurrogate.test(source) || loneSurrogate.test(id)) throw new Error('Source contains an unpaired surrogate')
+    try {
+      return module.guard(() => glue.set_template_field(source, id))
+    } catch (error) {
+      if (typeof error === 'string') throw new Error(error)
+      throw error
+    }
+  },
 
   computeFormulas: data => {
     const parsed = JSON.parse(module.guard(() => glue.compute_formulas(JSON.stringify(data))))
@@ -211,7 +315,7 @@ export function installCore(provider: Core): void {
   activeCore = provider
 }
 
-function currentCore(): Core {
+export function currentCore(): Core {
   if (!activeCore) throw new Error('The Wisch core has not been initialized')
   return activeCore
 }

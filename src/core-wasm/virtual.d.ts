@@ -12,6 +12,17 @@ declare module 'virtual:wisch-light-engine-glue' {
   export function __wbg_reset_state(): void
 
   export function workspaceIdentity(parts: Uint8Array[]): string
+  export function parse_document(source: string, file: string): string
+  export function frontmatter_region(source: string): string
+  export function frontmatter_field_line(source: string, field: string): number | undefined
+  export function set_frontmatter_field(source: string, path: string, value?: string): string
+  export function replace_frontmatter(source: string, yaml: string): string
+  export function get_frontmatter_field(data: string, path: string): string
+  export function format_frontmatter_scalar(value: string): string
+  export function document_settings(data: string): string
+  export function resolve_settings(input: string): string
+  export function record_settings(source: string, file: string, active: string): string
+  export function set_template_field(source: string, id: string): string
   export function compute_formulas(input: string): string
   export function markdown_to_html(body: string): string
   export function markdown_to_typst(body: string): string

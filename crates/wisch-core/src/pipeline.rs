@@ -172,20 +172,6 @@ pub fn is_calendar_date(text: &str) -> bool {
     shape && numbers::valid_date(text)
 }
 
-/// Settings from the document frontmatter that resolution looks at.
-fn document_settings(data: &Value) -> Value {
-    let mut settings = Map::new();
-    if data["profile"].is_string() || data.get("profile").is_some_and(Value::is_null) {
-        settings.insert("profile".into(), data["profile"].clone());
-    }
-    for key in ["theme", "layout", "locale"] {
-        if data[key].is_string() {
-            settings.insert(key.into(), data[key].clone());
-        }
-    }
-    Value::Object(settings)
-}
-
 /// The lookups resolution needs: each live entry, and a problem with a
 /// suggestion for each missing name it may ask for.
 fn reference_index(
@@ -324,7 +310,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let (workspace_settings, workspace_problems) = workspace_settings(input.workspace);
 
     // Read the profile resolution is about to select, for its suggested theme.
-    let document_settings = document_settings(data);
+    let document_settings = settings::from_document(data);
     let candidate_id = match document_settings.get("profile") {
         Some(profile) => profile.clone(),
         None => workspace_settings
