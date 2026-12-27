@@ -24,7 +24,7 @@ function jumpSource(source: string): JumpSource {
     markdown: parsed.body,
     body: parsed.body,
     bodyStartLine: parsed.bodyStartLine,
-    lineMap: converted.lineMap,
+    lineMap: Object.fromEntries(converted.lineMap),
   }
 }
 

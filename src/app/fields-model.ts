@@ -2,12 +2,12 @@
  * The form model behind the Fields pane. Pure: turns a layout declaration and
  * frontmatter data into field specs, grouped problems and picker options.
  */
-import { withDocumentDates } from '../core/date'
-import { computeFormulas } from '../core/formulas'
+import { localDateString, withDocumentDates } from '../core-wasm'
+import { computeFormulas } from '../core-wasm'
 import type { Diagnostic } from '../core/diagnostics'
-import type { LayoutField, LayoutFieldType } from '../core/layouts/fields'
-import { validateAgainstLayout } from '../core/layouts/fields'
-import { BUILTIN_LAYOUTS, BUILTIN_THEMES } from '../core/settings/resolve'
+import type { LayoutField, LayoutFieldType } from '../core-wasm'
+import { validateAgainstLayout } from '../core-wasm'
+import { builtinLayoutIds, builtinThemeIds } from '../core-wasm'
 import type { WorkspaceFile } from '../core/workspace'
 
 export interface FieldSpec {
@@ -214,7 +214,7 @@ export function problemsByField(
   declared: Record<string, LayoutField>,
   data: Record<string, unknown>,
 ): Map<string, FieldProblem[]> {
-  const computed = computeFormulas(withDocumentDates(data)).data
+  const computed = computeFormulas(withDocumentDates(data, localDateString())).data
   const diagnostics: Diagnostic[] = validateAgainstLayout({ fields: declared, profile: {} }, computed, null)
   const problems = new Map<string, FieldProblem[]>()
   for (const diagnostic of diagnostics) {
@@ -236,8 +236,8 @@ export interface PickerOptions {
 /** Picker choices from the workspace, with the built-in themes and layouts included. */
 export function pickerOptions(files: readonly WorkspaceFile[]): PickerOptions {
   const profiles: string[] = []
-  const themes = [...BUILTIN_THEMES]
-  const layouts = [...BUILTIN_LAYOUTS]
+  const themes: string[] = builtinThemeIds()
+  const layouts: string[] = builtinLayoutIds()
   for (const file of files) {
     if (file.kind === 'profile' && !profiles.includes(file.id)) profiles.push(file.id)
     if (file.kind === 'theme' && !themes.includes(file.id)) themes.push(file.id)

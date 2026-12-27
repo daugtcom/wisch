@@ -1,11 +1,8 @@
 import type { Diagnostic } from '../diagnostics'
-import type { LayoutDeclaration } from '../layouts'
-import type { LineMap } from '../markdown'
+import type { LayoutDeclaration, LineMap, PaperFormat, Theme } from '../../core-wasm'
 import type { RenderAssets } from '../assets'
-import type { Theme } from '../theme'
 import type { HistoryEntry } from '../history'
 import type { VersionTag } from '../storage/provider'
-import type { PaperFormat } from '../paper'
 
 /** Every tool exposed to agents; see docs/spec/agents.md and docs/spec/agent-commands.md. */
 export type AgentCommandName =

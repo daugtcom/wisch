@@ -152,7 +152,7 @@ fn shift_lines(problems: &Value, offset: usize) -> Value {
 
 /// The explicit document date, or today when it is missing or blank, plus
 /// `currentDate`. Never written back to the source.
-fn with_document_dates(data: &Value, today: &str) -> Value {
+pub fn with_document_dates(data: &Value, today: &str) -> Value {
     let mut dated = data.as_object().cloned().unwrap_or_default();
     let explicit = dated.get("date").cloned().unwrap_or(Value::Null);
     let valid = explicit.as_str().filter(|d| is_calendar_date(d));

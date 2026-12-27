@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isBlankDate } from '../core/date'
+import { isBlankDate } from '../core-wasm'
 import { parseDocument } from '../core/frontmatter'
 import type { WorkspaceIndex } from '../core/workspace'
 import type { EngineWorkspace } from '../render/engine/workspace'

@@ -266,7 +266,7 @@ describe('renderSentPdf', () => {
   const bytes = (value: string) => new TextEncoder().encode(value)
   const analysis = (changes: Partial<Analysis> = {}): Analysis => ({
     ...request, today: '2026-12-19', paths: ['letter.md'], files: new Map([['themes/own/theme.json', bytes('{}')]]),
-    diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: new Map(),
+    diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: {},
     layout: { declaration: { fields: {}, profile: {} } },
     settings: { profile: null, theme: 'own', layout: 'plain', locale: 'en', paper: 'a4' },
     ...changes,

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { Extension } from '@codemirror/state'
 import type { ReactNode } from 'react'
-import type { BuiltinLayoutId } from '../../core/layouts'
+import type { BuiltinLayoutId } from '../../core-wasm'
 import { CodeEditor } from '../editor/CodeEditor'
 import { useT } from '../preferences'
 import { BrandLoading, BrandMissing } from './BrandBits'

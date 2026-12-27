@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BUILTIN_THEMES } from '../settings/resolve'
+import { builtinThemeIds } from '../../core-wasm'
 import {
   BUILTIN_THEME_DEFINITIONS,
   BUILTIN_THEME_IDS,
@@ -16,7 +16,7 @@ import { BUILTIN_FONTS, parseTheme } from './schema'
 
 describe('built-in themes', () => {
   it('matches the built-in theme names in settings resolution', () => {
-    expect(BUILTIN_THEME_IDS).toEqual(BUILTIN_THEMES)
+    expect(BUILTIN_THEME_IDS).toEqual(builtinThemeIds())
     expect(DEFAULT_BUILTIN_THEME).toBe('classic')
     expect(isBuiltinTheme('modern')).toBe(true)
     expect(isBuiltinTheme('ocean')).toBe(false)

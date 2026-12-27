@@ -8,16 +8,15 @@
  * diagnostics.
  */
 import {
-  BUILTIN_FONTS,
-  BUILTIN_THEME_DEFINITIONS,
   builtinTheme,
-  DEFAULT_THEME,
+  builtinThemeIds,
   isBuiltinTheme,
   parseTheme,
   type BuiltinThemeId,
   type Theme,
   type ThemeDiagnostic,
-} from '../../core/theme'
+} from '../../core-wasm'
+import { BUILTIN_FONTS } from '../../render/font-urls'
 import { isRecord, lineOfJsonProperty, parseJson, serializeJson, type JsonProblem } from './json'
 import { themePath } from './paths'
 
@@ -42,7 +41,7 @@ function pickNumberLike(value: unknown, fallback: number): string {
 
 /** Builds the editable form from theme JSON, keeping raw invalid values where they are readable. */
 export function themeJsonToForm(json: unknown): ThemeForm {
-  const defaults = DEFAULT_THEME
+  const defaults = builtinTheme('classic')!
   const record = isRecord(json) ? json : {}
   const colors = isRecord(record.colors) ? record.colors : {}
   const fonts = isRecord(record.fonts) ? record.fonts : {}
@@ -187,7 +186,8 @@ export function fontFamilySuggestions(fontFiles: readonly string[]): string[] {
     if (name && !names.includes(name)) names.push(name)
   }
   for (const family of BUILTIN_FONTS) add(family)
-  for (const theme of Object.values(BUILTIN_THEME_DEFINITIONS)) {
+  for (const id of builtinThemeIds()) {
+    const theme = builtinTheme(id)!
     add(theme.fonts.body)
     add(theme.fonts.heading)
   }
@@ -231,7 +231,7 @@ export function duplicateBuiltinTheme(
     id = `${base}-${suffix}`
     suffix++
   }
-  const source = builtinTheme(builtinId)
+  const source = builtinTheme(builtinId)!
   const theme: Theme = { ...structuredClone(source), name: `${source.name} custom` }
   const path = themePath(id)
   if (!path) throw new Error(`Invalid theme id: ${id}`)

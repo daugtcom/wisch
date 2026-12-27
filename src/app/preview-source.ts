@@ -1,6 +1,6 @@
 import type { Diagnostic } from '../core/diagnostics'
 import { parseDocument } from '../core/frontmatter'
-import { INVALID_LAYOUT_FIELDS_CODE } from '../core/layouts'
+import { INVALID_LAYOUT_FIELDS_CODE } from '../core-wasm'
 import { classifyFile } from '../core/workspace'
 import type { Analysis } from '../render/engine/workspace'
 import { frontmatterFieldLine, frontmatterTextOf } from './editor/frontmatter-lines'

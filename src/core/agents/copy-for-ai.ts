@@ -5,7 +5,7 @@
  */
 import { stringify as stringifyYaml } from 'yaml'
 import { parseDocument } from '../frontmatter'
-import { parseLayoutFields, type LayoutDeclaration } from '../layouts'
+import { parseLayoutFields, type LayoutDeclaration } from '../../core-wasm'
 import { readText, type StorageProvider } from '../storage/provider'
 import type { WorkspaceFile } from '../workspace'
 import { formatGuide } from './format-guide'

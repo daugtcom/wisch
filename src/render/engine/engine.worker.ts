@@ -32,9 +32,8 @@ export async function run({ paths, files, path, source, locale, today, render }:
   const pdf = output.pdf
   output.free()
   if (missing.length > 0) return { missing }
-  const lines = new Map(Object.entries<number>(lineMap).map(([line, from]) => [Number(line), from]))
   const ms = performance.now() - started
-  return transfer({ missing: [], read, report: { ...report, lineMap: lines }, pdf, ms }, pdf ? [pdf.buffer] : [])
+  return transfer({ missing: [], read, report: { ...report, lineMap }, pdf, ms }, pdf ? [pdf.buffer] : [])
 }
 
 expose(run)

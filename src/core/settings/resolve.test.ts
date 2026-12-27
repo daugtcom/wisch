@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { resolveSettings, BUILTIN_THEMES, BUILTIN_LAYOUTS } from './resolve'
+import { resolveSettings } from './resolve'
+import { builtinLayoutIds, builtinThemeIds } from '../../core-wasm'
 import type { WorkspaceEntry, WorkspaceDiagnostic } from '../workspace/index'
 
 type AnyIndexResolve = (kind: 'profile' | 'theme' | 'layout', name: string) => WorkspaceEntry | WorkspaceDiagnostic
@@ -378,8 +379,8 @@ describe('resolveSettings', () => {
     })
 
     it('exports the built-in themes and layouts', () => {
-      expect(BUILTIN_THEMES).toEqual(['classic', 'modern', 'compact'])
-      expect(BUILTIN_LAYOUTS).toEqual(['plain', 'letter', 'proposal', 'agreement', 'invoice'])
+      expect(builtinThemeIds()).toEqual(['classic', 'modern', 'compact'])
+      expect(builtinLayoutIds()).toEqual(['plain', 'letter', 'proposal', 'agreement', 'invoice'])
     })
   })
 

@@ -17,7 +17,7 @@ describe('the core on the main thread', () => {
   it('answers a synchronous call with the result of the native core', async () => {
     const core = await loadCore()
     // No await: the call returns the value itself.
-    expect(core.workspaceIdentity(vector())).toBe(IDENTITY)
+    expect(core.workspaceIdentity(vector().map(part => Array.from(part)))).toBe(IDENTITY)
     expect(await loadCore()).toBe(core)
   })
 

@@ -1,4 +1,4 @@
-import { parseLayoutFields } from '../../core/layouts'
+import { parseLayoutFields } from '../../core-wasm'
 
 export interface SampleLetterOptions {
   /** Profile id selected in the sample's frontmatter. */

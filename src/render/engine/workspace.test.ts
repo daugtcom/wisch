@@ -9,7 +9,7 @@ const REQUEST = { path: 'offer.md', source: '# Offer', locale: 'de-DE' }
 const workspace = (files: Record<string, string>) => new MemoryWorkspace(files).open()
 
 const REPORT = {
-  diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: new Map(),
+  diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: {},
   layout: { declaration: { fields: {}, profile: {} } },
   settings: { profile: null, theme: 'classic', layout: 'plain', locale: 'de-DE', paper: 'a4' },
 }

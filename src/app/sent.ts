@@ -1,4 +1,4 @@
-import { isCalendarDate as isSentDate, localDateString } from '../core/date'
+import { isCalendarDate as isSentDate, localDateString } from '../core-wasm'
 import { parseDocument } from '../core/frontmatter'
 import { setFieldValue } from '../core/frontmatter/edit'
 import { recordEntry, type HistoryEntry } from '../core/history'

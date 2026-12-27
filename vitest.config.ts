@@ -2,6 +2,10 @@ import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 import { enginePlugin } from './build/vite-plugin-engine.ts'
 import { peerCommands } from './src/storage/test/commands.ts'
+import { buildWasmModule } from './scripts/wasm-build.mjs'
+
+// Generate the glue before Vite discovers and caches test dependencies.
+buildWasmModule('light')
 
 // Browser tests run in Chromium; set ALL_BROWSERS=1 to add Firefox and WebKit.
 const browsers = process.env.ALL_BROWSERS ? ['chromium', 'firefox', 'webkit'] as const : ['chromium'] as const
@@ -10,10 +14,12 @@ export default defineConfig({
   test: {
     projects: [
       {
+        plugins: [enginePlugin({ lazy: true })],
         test: {
           name: 'unit',
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: ['src/**/*.browser.test.{ts,tsx}'],
+          setupFiles: ['./src/core-wasm/unit-setup.ts'],
         },
       },
       {

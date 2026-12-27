@@ -5,7 +5,7 @@ import {
   HeadContent,
   Scripts,
 } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { registerServiceWorker } from '../app/service-worker'
 import { seoHead } from '../app/seo'
 import { loadCore } from '../core-wasm'
@@ -49,10 +49,6 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   useEffect(registerServiceWorker, [])
-  // Fetch the core early, for the code that will call it synchronously. A
-  // failure, such as leaving the page meanwhile, can wait: the next `loadCore`
-  // tries again and reports it to whoever needs the core.
-  useEffect(() => void loadCore().catch(() => {}), [])
   const preferences = useApplyPreferences()
 
   return (
@@ -66,13 +62,30 @@ function RootComponent() {
       <body>
         {/* Hydrate the shared SPA shell before rendering the current URL. */}
         <ClientOnly>
-          <LocalSession>
-            <Outlet />
-            <ShortcutHost />
-          </LocalSession>
+          <CoreGate />
         </ClientOnly>
         <Scripts />
       </body>
     </html>
+  )
+}
+
+function CoreGate() {
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  useEffect(() => {
+    let mounted = true
+    void loadCore().then(
+      () => { if (mounted) setState('ready') },
+      () => { if (mounted) setState('error') },
+    )
+    return () => { mounted = false }
+  }, [])
+  if (state === 'loading') return <p>Loading Wisch…</p>
+  if (state === 'error') return <p role="alert">The Wisch core could not be loaded. Please reload the page.</p>
+  return (
+    <LocalSession>
+      <Outlet />
+      <ShortcutHost />
+    </LocalSession>
   )
 }

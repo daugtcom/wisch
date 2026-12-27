@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { loadCore } from '.'
+import { installCore, loadCore, markdownToHtml } from '.'
 import type { Core } from './index'
 
 describe('core-wasm facade', () => {
@@ -9,11 +9,22 @@ describe('core-wasm facade', () => {
     core = await loadCore()
   })
 
+  it('routes app-facing calls through the installed backend', async () => {
+    const replacement: Core = { ...core, markdownToHtml: () => '<p>replacement</p>' }
+    try {
+      installCore(replacement)
+      expect(await loadCore()).toBe(replacement)
+      expect(markdownToHtml('ignored')).toBe('<p>replacement</p>')
+    } finally {
+      installCore(core)
+    }
+  })
+
   describe('workspaceIdentity', () => {
     it('returns a workspace identity', () => {
       const parts = [
-        new Uint8Array([1, 2, 3]),
-        new Uint8Array([4, 5, 6]),
+        [1, 2, 3],
+        [4, 5, 6],
       ]
       expect(core.workspaceIdentity(parts)).toBeDefined()
     })
@@ -87,20 +98,25 @@ describe('core-wasm facade', () => {
       const result = core.markdownToTypst('# Header\n\nText')
       expect(result.typst).toContain('Header')
       expect(result.diagnostics).toEqual([])
-      expect(result.lineMap).toBeInstanceOf(Map)
-      expect(result.lineMap.size).toBeGreaterThan(0)
+      expect(Object.keys(result.lineMap).length).toBeGreaterThan(0)
     })
 
     it('maps an empty document to an empty lineMap', () => {
       const result = core.markdownToTypst('')
       expect(result.typst).toBe('')
       expect(result.diagnostics).toEqual([])
-      expect(result.lineMap).toBeInstanceOf(Map)
-      expect(result.lineMap.size).toBe(0)
+      expect(result.lineMap).toEqual({})
     })
   })
 
   describe('parseLayoutFields', () => {
+    it('serves built-in layout sources from the core', () => {
+      expect(core.builtinLayoutIds()).toContain('letter')
+      const source = core.builtinLayoutSource('letter')
+      expect(source).toBeTruthy()
+      expect(core.parseLayoutFields(source!).diagnostics).toEqual([])
+      expect(core.builtinLayoutSource('missing')).toBeNull()
+    })
     it('parses a declaration block', () => {
       const source = [
         '// ---',
@@ -125,7 +141,7 @@ describe('core-wasm facade', () => {
 
   describe('validateAgainstLayout', () => {
     it('reports no problems for matching data', () => {
-      const declaration = { fields: { name: { type: 'string', required: true } }, profile: {} }
+      const declaration = { fields: { name: { type: 'string' as const, required: true } }, profile: {} }
       const data = { name: 'Test' }
       const result = core.validateAgainstLayout(declaration, data, {})
       expect(Array.isArray(result)).toBe(true)
@@ -133,7 +149,7 @@ describe('core-wasm facade', () => {
     })
 
     it('reports missing required fields', () => {
-      const declaration = { fields: { name: { type: 'string', required: true } }, profile: {} }
+      const declaration = { fields: { name: { type: 'string' as const, required: true } }, profile: {} }
       const result = core.validateAgainstLayout(declaration, {}, {})
       expect(result.length).toBeGreaterThan(0)
       expect(result[0].code).toBe('missing-required-field')
@@ -180,14 +196,13 @@ describe('core-wasm facade', () => {
   describe('withDocumentDates', () => {
     it('keeps a valid date and adds currentDate', () => {
       const data = { date: '2024-01-01' }
-      const result = core.withDocumentDates(data)
+      const result = core.withDocumentDates(data, '2024-06-15')
       expect(result.date).toBe('2024-01-01')
       expect(result.currentDate).toBe('2024-01-01')
     })
 
     it('fills a blank date with today', () => {
-      const now = new Date(2024, 5, 15)
-      const result = core.withDocumentDates({ date: '' }, now)
+      const result = core.withDocumentDates({ date: '' }, '2024-06-15')
       expect(result.date).toBe('2024-06-15')
       expect(result.currentDate).toBe('2024-06-15')
     })
@@ -244,6 +259,9 @@ describe('core-wasm facade', () => {
   })
 
   describe('builtinTheme', () => {
+    it('lists the built-in themes', () => {
+      expect(core.builtinThemeIds()).toEqual(['classic', 'modern', 'compact'])
+    })
     it('returns theme JSON for built-in themes', () => {
       const classic = core.builtinTheme('classic')
       expect(classic).not.toBeNull()

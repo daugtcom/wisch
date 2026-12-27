@@ -6,7 +6,7 @@ import { unified } from 'unified'
 import type { Diagnostic } from '../diagnostics/types'
 import { normalizePath } from '../storage/provider'
 import type { StorageError, StorageProvider } from '../storage/provider'
-import { typstString } from '../theme/typst'
+import { typstString } from '../../core-wasm'
 
 /** One image reference in a Markdown body, with its 1-based line in that body. */
 export interface MediaReference {

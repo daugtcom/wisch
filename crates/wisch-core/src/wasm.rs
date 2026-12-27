@@ -51,6 +51,18 @@ pub fn markdown_to_typst(body: String) -> String {
 
 // ----- Layouts -----------------------------------------------------------------
 
+/// IDs of the built-in layouts.
+#[wasm_bindgen]
+pub fn builtin_layout_ids() -> String {
+    serde_json::to_string(&crate::layouts::BUILTIN_IDS).expect("layout IDs are serializable")
+}
+
+/// Typst source of a built-in layout, or null if the ID is unknown.
+#[wasm_bindgen]
+pub fn builtin_layout_source(id: String) -> Option<String> {
+    crate::layouts::builtin_source(&id).map(str::to_owned)
+}
+
 /// Parse a layout field declaration from Typst source.
 ///
 /// Mirrors `crates/wisch-core/src/layouts/fields.rs::parse`.
@@ -77,6 +89,18 @@ pub fn validate_layout_fields(declaration: String, data: String, profile: String
 }
 
 // ----- Theme -------------------------------------------------------------------
+
+/// Escape a string as a Typst string literal.
+#[wasm_bindgen]
+pub fn typst_string(value: String) -> String {
+    crate::theme::string(&value)
+}
+
+/// IDs of the built-in themes.
+#[wasm_bindgen]
+pub fn builtin_theme_ids() -> String {
+    serde_json::to_string(&crate::theme::BUILTIN_IDS).expect("theme IDs are serializable")
+}
 
 /// The default theme as theme JSON.
 #[wasm_bindgen]
@@ -128,29 +152,18 @@ pub fn is_blank_date(value: String) -> bool {
 /// `src/core/date.ts::withDocumentDates`.
 #[wasm_bindgen]
 pub fn with_document_dates(data: String, now: String) -> String {
-    use serde_json::{Value, json};
-    let mut dated: Value = serde_json::from_str(&data).expect("data is not valid JSON");
-    let explicit = dated.get("date").cloned().unwrap_or(Value::Null);
-    let valid = match &explicit {
-        Value::String(s) if crate::pipeline::is_calendar_date(s) => Some(s.clone()),
-        _ => None,
-    };
-    let current = valid.unwrap_or_else(|| now.clone());
-    let blank = match &explicit {
-        Value::Null => true,
-        Value::String(s) => s.trim().is_empty(),
-        _ => false,
-    };
-    if let Value::Object(map) = &mut dated {
-        if blank {
-            map.insert("date".into(), json!(current));
-        }
-        map.insert("currentDate".into(), json!(current));
-    }
-    serde_json::to_string(&dated).expect("must be serializable")
+    let data: serde_json::Value = serde_json::from_str(&data).expect("data is not valid JSON");
+    serde_json::to_string(&crate::pipeline::with_document_dates(&data, &now))
+        .expect("must be serializable")
 }
 
 // ----- Paper ---------------------------------------------------------------------
+
+/// Default paper format.
+#[wasm_bindgen]
+pub fn default_paper_format() -> String {
+    crate::paper::DEFAULT_PAPER_FORMAT.to_owned()
+}
 
 /// Paper formats as JSON array: `["a4", "letter"]`.
 #[wasm_bindgen]

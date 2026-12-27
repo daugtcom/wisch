@@ -5,31 +5,34 @@
  * `src/app/` and `src/render/` to use the Rust `wisch-core` functions
  * compiled to WASM, instead of the pure-function TS modules in `src/core/`.
  *
- * Every function takes simple JS types (String, Vec<Uint8Array>, boolean)
- * and passes complex data as JSON strings. The TS layer does JSON.parse /
- * JSON.stringify to bridge the gap.
+ * The implementation converts JSON-compatible values at the WASM boundary.
  */
 import * as glue from 'virtual:wisch-light-engine-glue'
 import url from 'virtual:wisch-light-engine-wasm'
 import { wasmModule } from './module'
 
 export interface Core {
-  workspaceIdentity(parts: Uint8Array[]): string
+  workspaceIdentity(parts: number[][]): string
   computeFormulas(data: Record<string, unknown>): { data: Record<string, unknown>; diagnostics: FormulaDiagnostic[] }
   markdownToHtml(body: string): string
-  markdownToTypst(body: string): { typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: Map<number, number> }
-  parseLayoutFields(source: string): { declaration: Record<string, unknown>; diagnostics: LayoutDiagnostic[] }
-  validateAgainstLayout(declaration: Record<string, unknown>, data: Record<string, unknown>, profile: Record<string, unknown>): LayoutValidationProblem[]
+  markdownToTypst(body: string): { typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: LineMap }
+  parseLayoutFields(source: string): { declaration: LayoutDeclaration; diagnostics: LayoutDiagnostic[] }
+  builtinLayoutIds(): BuiltinLayoutId[]
+  builtinLayoutSource(id: string): string | null
+  validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): LayoutValidationProblem[]
   isCalendarDate(value: unknown): value is string
   isBlankDate(value: unknown): boolean
-  withDocumentDates(data: Record<string, unknown>, now?: Date): Record<string, unknown>
+  withDocumentDates(data: Record<string, unknown>, today: string): Record<string, unknown>
   paperFormats(): PaperFormat[]
+  defaultPaperFormat(): PaperFormat
   isPaperFormat(value: unknown): value is PaperFormat
   typstPaper(format: PaperFormat): 'a4' | 'us-letter'
-  defaultTheme(): { name: string; colors: { text: string; accent: string; muted: string }; fonts: { body: string; heading: string; files?: string[] } }
-  parseTheme(source: Record<string, unknown>): { theme: { name: string; colors: { text: string; accent: string; muted: string }; fonts: { body: string; heading: string; files?: string[] } }; diagnostics: ThemeDiagnostic[] }
+  defaultTheme(): Theme
+  typstString(value: string): string
+  builtinThemeIds(): BuiltinThemeId[]
+  parseTheme(source: unknown): { theme: Theme; diagnostics: ThemeDiagnostic[] }
   isBuiltinTheme(id: unknown): id is BuiltinThemeId
-  builtinTheme(id: string): Record<string, unknown> | null
+  builtinTheme(id: string): Theme | null
 }
 
 export type FormulaDiagnostic = {
@@ -64,6 +67,44 @@ export type ThemeDiagnostic = {
 export type PaperFormat = 'a4' | 'letter'
 export type BuiltinThemeId = 'classic' | 'modern' | 'compact'
 
+/** Maps a 1-based Typst output line to the 1-based Markdown body line it came from. */
+export type LineMap = Record<number, number>
+
+/** Layout field types (mirrors `src/core/layouts/fields.ts`). */
+export type LayoutFieldType = 'string' | 'text' | 'number' | 'date' | 'boolean' | 'list' | 'object'
+
+export interface LayoutField {
+  type: LayoutFieldType
+  required: boolean
+  label?: string
+  help?: string
+  default?: unknown
+  /** Item fields for `list`. */
+  of?: Record<string, LayoutField>;
+  /** Nested fields for `object`. */
+  fields?: Record<string, LayoutField>;
+}
+
+export type LayoutDeclaration = {
+  fields: Record<string, LayoutField>;
+  profile: Record<string, LayoutField>;
+}
+
+export interface Theme {
+  name: string
+  logo?: string
+  colors: { text: string; accent: string; muted: string }
+  fonts: { body: string; heading: string; files?: string[] }
+  sizes: { body: number; small: number; h1: number; h2: number; h3: number }
+  spacing: { paragraph: number; margin: { top: number; right: number; bottom: number; left: number } }
+}
+
+/** Shared layout error code (mirrors `src/core/layouts/fields.ts`). */
+export const INVALID_LAYOUT_FIELDS_CODE = 'invalid-layout-fields'
+
+/** Ids of the built-in layouts. */
+export type BuiltinLayoutId = 'plain' | 'letter' | 'proposal' | 'agreement' | 'invoice'
+
 export interface LayoutValidationProblem {
   severity: 'error'
   code: string
@@ -75,7 +116,7 @@ export interface LayoutValidationProblem {
 const module = wasmModule(glue, url)
 
 const core: Core = {
-  workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts)).toString(),
+  workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts.map(part => new Uint8Array(part)))).toString(),
 
   computeFormulas: data => {
     const parsed = JSON.parse(module.guard(() => glue.compute_formulas(JSON.stringify(data))))
@@ -89,7 +130,7 @@ const core: Core = {
     return {
       typst: parsed.typst,
       diagnostics: parsed.diagnostics,
-      lineMap: new Map(Object.entries(parsed.lineMap ?? {}).map(([k, v]) => [Number(k), Number(v)])),
+      lineMap: parsed.lineMap ?? {},
     }
   },
 
@@ -97,6 +138,8 @@ const core: Core = {
     const parsed = JSON.parse(module.guard(() => glue.parse_layout_fields(source)))
     return parsed
   },
+  builtinLayoutIds: () => JSON.parse(module.guard(() => glue.builtin_layout_ids())),
+  builtinLayoutSource: id => module.guard(() => glue.builtin_layout_source(id)) ?? null,
 
   validateAgainstLayout: (declaration, data, profile) => {
     const parsed = JSON.parse(module.guard(() => glue.validate_layout_fields(
@@ -118,13 +161,13 @@ const core: Core = {
     return module.guard(() => glue.is_blank_date(value))
   },
 
-  withDocumentDates: (data, now = new Date()) => {
-    const localDate = localDateString(now)
-    const parsed = JSON.parse(module.guard(() => glue.with_document_dates(JSON.stringify(data), localDate)))
+  withDocumentDates: (data, today) => {
+    const parsed = JSON.parse(module.guard(() => glue.with_document_dates(JSON.stringify(data), today)))
     return parsed
   },
 
   paperFormats: () => JSON.parse(module.guard(() => glue.paper_formats())),
+  defaultPaperFormat: () => module.guard(() => glue.default_paper_format()) as PaperFormat,
 
   isPaperFormat: (value): value is PaperFormat => {
     if (typeof value !== 'string') return false
@@ -134,6 +177,8 @@ const core: Core = {
   typstPaper: format => module.guard(() => glue.typst_paper(format)).toString() as 'a4' | 'us-letter',
 
   defaultTheme: () => JSON.parse(module.guard(() => glue.default_theme())),
+  typstString: value => module.guard(() => glue.typst_string(value)),
+  builtinThemeIds: () => JSON.parse(module.guard(() => glue.builtin_theme_ids())),
 
   parseTheme: source => {
     const parsed = JSON.parse(module.guard(() => glue.parse_theme(JSON.stringify(source))))
@@ -145,9 +190,9 @@ const core: Core = {
     return module.guard(() => glue.is_builtin_theme(value))
   },
 
-  builtinTheme: id => {
+  builtinTheme: (id: string): Theme | null => {
     const result = module.guard(() => glue.builtin_theme(id))
-    return result == null ? null : JSON.parse(result)
+    return result == null ? null : (JSON.parse(result) as Theme)
   },
 }
 
@@ -159,9 +204,89 @@ export function localDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
-export async function loadCore(): Promise<Core> {
-  await module.load()
-  return core
+let activeCore: Core | undefined
+
+/** Install an initialized backend for synchronous consumers. */
+export function installCore(provider: Core): void {
+  activeCore = provider
 }
 
-export { core }
+function currentCore(): Core {
+  if (!activeCore) throw new Error('The Wisch core has not been initialized')
+  return activeCore
+}
+
+export async function loadCore(): Promise<Core> {
+  if (activeCore) return activeCore
+  await module.load()
+  activeCore ??= core
+  return activeCore
+}
+
+export function computeFormulas(data: Record<string, unknown>) {
+  return currentCore().computeFormulas(data)
+}
+
+export function markdownToHtml(body: string) {
+  return currentCore().markdownToHtml(body)
+}
+
+export function markdownToTypst(body: string) {
+  return currentCore().markdownToTypst(body)
+}
+
+export function parseLayoutFields(source: string) {
+  return currentCore().parseLayoutFields(source)
+}
+
+export function builtinLayoutIds() {
+  return currentCore().builtinLayoutIds()
+}
+
+export function builtinLayoutSource(id: string) {
+  return currentCore().builtinLayoutSource(id)
+}
+
+export function builtinThemeIds() {
+  return currentCore().builtinThemeIds()
+}
+
+export function validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null) {
+  return currentCore().validateAgainstLayout(declaration, data, profile)
+}
+
+export function isCalendarDate(value: unknown): value is string {
+  return currentCore().isCalendarDate(value)
+}
+
+export function isBlankDate(value: unknown): boolean {
+  return currentCore().isBlankDate(value)
+}
+
+export function withDocumentDates(data: Record<string, unknown>, today: string) {
+  return currentCore().withDocumentDates(data, today)
+}
+
+export function parseTheme(source: unknown) {
+  return currentCore().parseTheme(source)
+}
+
+export function builtinTheme(id: BuiltinThemeId): Theme | null {
+  return currentCore().builtinTheme(id)
+}
+
+export function isBuiltinTheme(id: unknown): id is BuiltinThemeId {
+  return currentCore().isBuiltinTheme(id)
+}
+
+export function isPaperFormat(value: unknown): value is PaperFormat {
+  return currentCore().isPaperFormat(value)
+}
+
+export function typstString(value: string): string {
+  return currentCore().typstString(value)
+}
+
+export function defaultPaperFormat(): PaperFormat {
+  return currentCore().defaultPaperFormat()
+}

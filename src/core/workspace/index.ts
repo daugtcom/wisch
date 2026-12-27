@@ -1,6 +1,6 @@
 import type { StorageEvent, StorageProvider, Unsubscribe } from '../storage/provider'
 import { readText } from '../storage/provider'
-import { isPaperFormat, type PaperFormat } from '../paper'
+import { isPaperFormat, type PaperFormat } from '../../core-wasm'
 
 /**
  * A file in a workspace, classified by the workspace index.

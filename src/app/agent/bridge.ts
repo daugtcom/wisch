@@ -16,7 +16,7 @@ import {
   type RenderCallback,
   type RenderPreviewResult,
 } from '../../core/agent-commands'
-import { localDateString } from '../../core/date'
+import { localDateString } from '../../core-wasm'
 import { recordEntry } from '../../core/history'
 import {
   normalizePath,

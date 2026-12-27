@@ -1,4 +1,4 @@
-import { isBlankDate, isCalendarDate } from '../date';
+import { isBlankDate, isCalendarDate } from '../../core-wasm';
 import type { Diagnostic, Settings } from './types';
 
 function addDiag(diagnostics: Diagnostic[], code: string, message: string, filename: string) {

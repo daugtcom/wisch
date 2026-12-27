@@ -1,7 +1,7 @@
 import { stringify } from 'yaml'
 import { recordSettings } from '../frontmatter/record'
 import { recordEntry } from '../history'
-import { BUILTIN_LAYOUTS, parseLayoutFields, type BuiltinLayoutId } from '../layouts'
+import { builtinLayoutSource, parseLayoutFields } from '../../core-wasm'
 import { normalizePath, readText, writeText, type VersionTag } from '../storage/provider'
 import { classifyFile, createWorkspaceIndex, type WorkspaceIndex } from '../workspace'
 import {
@@ -216,8 +216,9 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
         if (!classified.ok) return classified
         const entry = findLiveEntry(classified.value.files, 'layout', layout)
         if (!entry) {
-          if (Object.hasOwn(BUILTIN_LAYOUTS, layout)) {
-            const { declaration, source } = BUILTIN_LAYOUTS[layout as BuiltinLayoutId]
+          const source = builtinLayoutSource(layout)
+          if (source !== null) {
+            const { declaration } = parseLayoutFields(source)
             return {
               ok: true,
               value: { layout, fields: declaration.fields, profile: declaration.profile, diagnostics: [], source },

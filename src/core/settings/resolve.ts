@@ -1,10 +1,5 @@
 import type { WorkspaceIndex, WorkspaceDiagnostic } from '../workspace/index'
-
-/** Themes always available without a workspace file. */
-export const BUILTIN_THEMES: readonly string[] = ['classic', 'modern', 'compact'] as const
-
-/** Layouts always available without a workspace file. */
-export const BUILTIN_LAYOUTS: readonly string[] = ['plain', 'letter', 'proposal', 'agreement', 'invoice'] as const
+import { builtinLayoutIds, builtinThemeIds, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
 
 /** Built-in defaults applied when neither document nor workspace sets a field. */
 const BUILTIN_PROFILE: string | null = null
@@ -153,12 +148,12 @@ export function resolveSettings(input: ResolveSettingsInput): ResolveSettingsRes
     if (missing) diagnostics.push(missingDiagnostic('missing-profile', missing))
   }
 
-  if (!BUILTIN_THEMES.includes(theme)) {
+  if (!builtinThemeIds().includes(theme as BuiltinThemeId)) {
     const missing = asDiagnostic(index.resolve('theme', theme))
     if (missing) diagnostics.push(missingDiagnostic('missing-theme', missing))
   }
 
-  if (!BUILTIN_LAYOUTS.includes(layout)) {
+  if (!builtinLayoutIds().includes(layout as BuiltinLayoutId)) {
     const missing = asDiagnostic(index.resolve('layout', layout))
     if (missing) diagnostics.push(missingDiagnostic('missing-layout', missing))
   }

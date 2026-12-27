@@ -1,5 +1,5 @@
 import { collectMediaReferences, resolveRenderAssets, type RenderAssets, type RenderThemeAssets } from '../assets'
-import { withDocumentDates } from '../date'
+import { builtinLayoutSource, computeFormulas, defaultPaperFormat, isBuiltinTheme, isPaperFormat, localDateString, markdownToTypst, parseLayoutFields, parseTheme, validateAgainstLayout, withDocumentDates, type LayoutDeclaration } from '../../core-wasm'
 import {
   canExport,
   collect,
@@ -8,15 +8,10 @@ import {
   fromTheme,
   type Diagnostic,
 } from '../diagnostics'
-import { computeFormulas } from '../formulas'
 import { parseDocument } from '../frontmatter'
-import { BUILTIN_LAYOUTS, parseLayoutFields, validateAgainstLayout, type BuiltinLayoutId, type LayoutDeclaration } from '../layouts'
-import { markdownToTypst } from '../markdown'
-import { DEFAULT_PAPER_FORMAT, isPaperFormat } from '../paper'
 import { fillPlaceholders } from '../placeholders'
-import { BUILTIN_THEMES, resolveSettings } from '../settings/resolve'
+import { resolveSettings } from '../settings/resolve'
 import { normalizePath, readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
-import { parseTheme } from '../theme'
 import { classifyFile, type WorkspaceEntry, type WorkspaceFile, type WorkspaceIndex, type WorkspaceKind, type WorkspaceSettings } from '../workspace'
 import type { AgentError, AgentResult, DocumentAnalysis } from './types'
 
@@ -333,7 +328,7 @@ export async function analyzeSource(
 
   const settings = {
     ...resolved.settings,
-    paper: isPaperFormat(workspaceSettings?.paper) ? workspaceSettings.paper : DEFAULT_PAPER_FORMAT,
+    paper: isPaperFormat(workspaceSettings?.paper) ? workspaceSettings.paper : defaultPaperFormat(),
   }
   const settingsDiagnostics: Diagnostic[] = resolved.diagnostics.map(diagnostic => ({
     severity: diagnostic.severity,
@@ -369,9 +364,7 @@ export async function analyzeSource(
       layoutSource = layoutRead.value.text
     }
   }
-  if (layoutSource === null && Object.hasOwn(BUILTIN_LAYOUTS, settings.layout)) {
-    layoutSource = BUILTIN_LAYOUTS[settings.layout as BuiltinLayoutId].source
-  }
+  if (layoutSource === null) layoutSource = builtinLayoutSource(settings.layout)
   let layoutDeclaration: LayoutDeclaration = { fields: {}, profile: {} }
   let layoutParseDiagnostics: Diagnostic[] = []
   if (layoutSource !== null) {
@@ -383,7 +376,7 @@ export async function analyzeSource(
   // Theme for rendering assets and theme diagnostics.
   let theme: DocumentAnalysis['theme'] = { id: settings.theme, theme: null, source: null }
   let themeDiagnostics: Diagnostic[] = []
-  if (!BUILTIN_THEMES.includes(settings.theme)) {
+  if (!isBuiltinTheme(settings.theme)) {
     const entry = findLiveEntry(files, 'theme', settings.theme)
     if (entry) {
       const themeRead = await readText(provider, entry.path)
@@ -415,7 +408,7 @@ export async function analyzeSource(
     }
   }
 
-  const formulaResult = computeFormulas(withDocumentDates(data, now))
+  const formulaResult = computeFormulas(withDocumentDates(data, localDateString(now)))
   const computed = formulaResult.data
   const formulaDiagnostics: Diagnostic[] = formulaResult.diagnostics.map(diagnostic => ({
     severity: diagnostic.severity,

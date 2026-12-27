@@ -36,7 +36,7 @@ export function enginePlugin({ lazy = false } = {}): Plugin {
       const variant = MODULES[match[1]]
       build(variant)
       const { out, name } = wasmModules[variant]
-      return match[2] === 'glue' ? `${out}/${name}.js` : `\0${id}`
+      return match[2] === 'glue' ? `${out}/${name}.js` : `\0${id.replace(/^\0/, '')}`
     },
     load(id) {
       const match = ID.exec(id)

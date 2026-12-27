@@ -1,12 +1,12 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { isBlankDate, localDateString } from '../core/date'
+import { isBlankDate, localDateString } from '../core-wasm'
 import { parseDocument } from '../core/frontmatter'
 import {
   replaceFrontmatterText,
   setFieldValue,
   type FieldPath,
 } from '../core/frontmatter/edit'
-import type { LayoutField } from '../core/layouts/fields'
+import type { LayoutField } from '../core-wasm'
 import type { WorkspaceFile } from '../core/workspace'
 import { frontmatterTextOf } from './editor/frontmatter-lines'
 import { YamlEditor } from './editor/YamlEditor'
