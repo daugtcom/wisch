@@ -9,10 +9,21 @@
  */
 import * as glue from 'virtual:wisch-light-engine-glue'
 import url from 'virtual:wisch-light-engine-wasm'
+import type { StorageEntry, StorageEvent } from '../core/storage/provider'
+import type { HistoryEntry } from '../core/history/types'
+import type { CompareResult } from './history'
 import { wasmModule } from './module'
+import type { WorkspaceDiagnostic, WorkspaceEntry, WorkspaceFile, WorkspaceKind, WorkspaceSettings } from './workspace'
 
 export interface Core {
   workspaceIdentity(parts: number[][]): string
+  classifyFile(path: string): WorkspaceFile
+  /** An empty index. Its caller reads the files; see `createWorkspaceIndex`. */
+  createWorkspaceIndexState(): WorkspaceIndexState
+  /** `files` holds the history files read so far; see `listEntries`. */
+  historyEntries(documentPath: string, files: HistoryFiles): HistoryStep<HistoryEntry[]>
+  historyEntryPath(documentPath: string, entryId: string, files: HistoryFiles): HistoryStep<string>
+  compareSources(before: string, after: string, filename: string): CompareResult
   parseDocument(source: string, file: string): ParsedDocument
   frontmatterRegion(source: string): FrontmatterRegion
   frontmatterFieldLine(source: string, field: string): number | null
@@ -45,6 +56,34 @@ export interface Core {
   isBuiltinTheme(id: unknown): id is BuiltinThemeId
   builtinTheme(id: string): Theme | null
 }
+
+export interface WorkspaceSnapshot {
+  files: WorkspaceFile[]
+  directories: string[]
+  settings: WorkspaceSettings | null
+  diagnostics: WorkspaceDiagnostic[]
+}
+
+export interface WorkspaceIndexState {
+  /** Replaces the files and folders. Call `setSettings` afterwards. */
+  load(entries: StorageEntry[]): void
+  /** Returns whether `wisch.json` has to be read again. */
+  apply(events: StorageEvent[]): boolean
+  /** The text of `wisch.json`, or null if it cannot be read. */
+  setSettings(text: string | null): void
+  snapshot(): WorkspaceSnapshot
+  resolve(kind: WorkspaceKind, name: string): WorkspaceEntry | WorkspaceDiagnostic
+  free(): void
+}
+
+/** Text of history files by path; null for a file that does not exist. */
+export type HistoryFiles = Record<string, string | null>
+
+export type HistoryStep<T> =
+  | { need: string }
+  | { value: T }
+  | { error: { code: 'not-found' | 'invalid-path'; path: string } }
+  | { corrupt: string }
 
 export interface ActiveSettings {
   profile: string | null
@@ -179,8 +218,62 @@ const module = wasmModule(glue, url)
 // can turn them into replacement characters in an otherwise unrelated line.
 const loneSurrogate = /[\uD800-\uDFFF]/u
 
+/**
+ * The index lives in WASM memory, which is lost when any call traps. Its
+ * inputs are kept here to build it again.
+ */
+function workspaceIndexState(): WorkspaceIndexState {
+  const entries = new Map<string, StorageEntry>()
+  let settings: string | null = null
+  let index = module.guard(() => new glue.WorkspaceIndex())
+
+  function call<T>(use: () => T): T {
+    try {
+      return module.guard(use)
+    } catch {
+      index = module.guard(() => new glue.WorkspaceIndex())
+      module.guard(() => {
+        index.load(JSON.stringify([...entries.values()]))
+        index.setSettings(settings)
+      })
+      return module.guard(use)
+    }
+  }
+
+  return {
+    load: next => {
+      entries.clear()
+      for (const entry of next) entries.set(entry.path, entry)
+      call(() => index.load(JSON.stringify(next)))
+    },
+    apply: events => {
+      for (const event of events) {
+        if (event.type === 'deleted') entries.delete(event.path)
+        else entries.set(event.path, { kind: 'file', path: event.path, size: 0, versionTag: event.versionTag })
+      }
+      return call(() => index.apply(JSON.stringify(events)))
+    },
+    setSettings: text => {
+      settings = text
+      call(() => index.setSettings(text))
+    },
+    snapshot: () => JSON.parse(call(() => index.snapshot())),
+    resolve: (kind, name) => JSON.parse(call(() => index.resolve(kind, name))),
+    free: () => {
+      // Freeing an index of a replaced instance throws; it is gone already.
+      try { index.free() } catch {}
+    },
+  }
+}
+
 const core: Core = {
   workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts.map(part => new Uint8Array(part)))).toString(),
+
+  classifyFile: path => JSON.parse(module.guard(() => glue.classifyFile(path))),
+  createWorkspaceIndexState: workspaceIndexState,
+  historyEntries: (documentPath, files) => JSON.parse(module.guard(() => glue.history_entries(documentPath, JSON.stringify(files)))),
+  historyEntryPath: (documentPath, entryId, files) => JSON.parse(module.guard(() => glue.history_entry_path(documentPath, entryId, JSON.stringify(files)))),
+  compareSources: (before, after, filename) => JSON.parse(module.guard(() => glue.compare_sources(before, after, filename))),
 
   parseDocument: (source, file) => JSON.parse(module.guard(() => glue.parse_document(source, file))),
   frontmatterRegion: source => JSON.parse(module.guard(() => glue.frontmatter_region(source))),

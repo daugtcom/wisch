@@ -12,6 +12,18 @@ declare module 'virtual:wisch-light-engine-glue' {
   export function __wbg_reset_state(): void
 
   export function workspaceIdentity(parts: Uint8Array[]): string
+  export function classifyFile(path: string): string
+  export class WorkspaceIndex {
+    load(entries: string): void
+    apply(events: string): boolean
+    setSettings(text: string | null): void
+    snapshot(): string
+    resolve(kind: string, name: string): string
+    free(): void
+  }
+  export function history_entries(document: string, files: string): string
+  export function history_entry_path(document: string, id: string, files: string): string
+  export function compare_sources(before: string, after: string, file: string): string
   export function parse_document(source: string, file: string): string
   export function frontmatter_region(source: string): string
   export function frontmatter_field_line(source: string, field: string): number | undefined

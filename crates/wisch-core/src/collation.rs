@@ -15,15 +15,17 @@ const ASCII_ORDER: &str = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789aAbBcCdD
 
 /// Compare two strings like `a.localeCompare(b)` in the TypeScript core.
 pub fn compare(a: &str, b: &str) -> Ordering {
-    let a = weights(a);
-    let b = weights(b);
-    let primary = |w: &[Weight]| w.iter().map(|w| w.primary).collect::<Vec<_>>();
-    let secondary = |w: &[Weight]| w.iter().map(|w| w.accent).collect::<Vec<_>>();
-    let tertiary = |w: &[Weight]| w.iter().map(|w| w.upper).collect::<Vec<_>>();
-    primary(&a)
-        .cmp(&primary(&b))
-        .then_with(|| secondary(&a).cmp(&secondary(&b)))
-        .then_with(|| tertiary(&a).cmp(&tertiary(&b)))
+    key(a).cmp(&key(b))
+}
+
+/// What `compare` orders by, for sorting long lists without recomputing it.
+pub fn key(text: &str) -> (Vec<u32>, Vec<u32>, Vec<bool>) {
+    let weights = weights(text);
+    (
+        weights.iter().map(|w| w.primary).collect(),
+        weights.iter().map(|w| w.accent).collect(),
+        weights.iter().map(|w| w.upper).collect(),
+    )
 }
 
 /// Sort strings like `list.sort((a, b) => a.localeCompare(b))`.

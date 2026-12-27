@@ -7,6 +7,7 @@ mod engine;
 mod frontmatter;
 #[cfg(feature = "storage-contract")]
 mod storage_contract;
+mod workspace;
 
 /// A workspace ID from path parts [Uint8Array].
 #[wasm_bindgen(js_name = workspaceIdentity)]
