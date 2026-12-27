@@ -14,6 +14,7 @@ pub mod js_storage;
 pub mod layouts;
 pub mod markdown;
 pub mod move_files;
+pub mod paper;
 mod paths;
 pub mod pipeline;
 pub mod placeholders;

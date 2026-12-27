@@ -166,7 +166,7 @@ fn with_document_dates(data: &Value, today: &str) -> Value {
 }
 
 /// `YYYY-MM-DD` with a real calendar day.
-fn is_calendar_date(text: &str) -> bool {
+pub fn is_calendar_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     let shape = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-';
     shape && numbers::valid_date(text)
