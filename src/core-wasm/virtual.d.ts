@@ -7,8 +7,23 @@ declare module 'virtual:wisch-light-engine-wasm' {
 /** The wasm-bindgen glue of the main-thread module: wisch-core without Typst. */
 declare module 'virtual:wisch-light-engine-glue' {
   export default function init(input: { module_or_path: string }): Promise<unknown>
-  export function workspaceIdentity(parts: Uint8Array[]): string
-  /** Replaces the instance, after a panic has left it unusable. */
   // oxlint-disable-next-line no-underscore-dangle -- wasm-bindgen's name
   export function __wbg_reset_state(): void
+
+  export function workspaceIdentity(parts: Uint8Array[]): string
+  export function compute_formulas(input: string): string
+  export function markdown_to_html(body: string): string
+  export function markdown_to_typst(body: string): string
+  export function parse_layout_fields(source: string): string
+  export function validate_layout_fields(declaration: string, data: string, profile: string): string
+  export function default_theme(): string
+  export function parse_theme(source: string): string
+  export function is_builtin_theme(id: string): bool
+  export function builtin_theme(id: string): string | undefined
+  export function typst_paper(format: string): string
+  export function is_calendar_date(value: string): bool
+  export function is_blank_date(value: string): bool
+  export function with_document_dates(data: string, now: string): string
+  export function paper_formats(): string
+  export function is_paper_format(value: string): bool
 }
