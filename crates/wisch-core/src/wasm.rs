@@ -5,6 +5,8 @@ use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "typst")]
 mod engine;
+#[cfg(feature = "storage-contract")]
+mod storage_contract;
 
 #[wasm_bindgen(js_name = workspaceIdentity)]
 pub fn workspace_identity(parts: Vec<Uint8Array>) -> String {

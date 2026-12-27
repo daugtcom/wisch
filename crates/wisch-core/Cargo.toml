@@ -32,6 +32,8 @@ default = ["typst"]
 # Typesetting. Without it the crate is the small main-thread module of the web
 # app, which must not carry Typst: build it with `--no-default-features`.
 typst = ["dep:comemo", "dep:typst", "dep:typst-pdf"]
+# Exports that drive `JsStorage` from the browser tests; never shipped.
+storage-contract = []
 # Small JPEG page images for `render_preview`, as the web app's preview
 # makes them. Off by default to keep the browser engine small.
 pages = ["typst", "dep:typst-render", "dep:image"]
@@ -39,6 +41,7 @@ pages = ["typst", "dep:typst-render", "dep:image"]
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
 js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
 
 [dev-dependencies]
 filekit = { path = "../filekit", features = ["folder"] }
