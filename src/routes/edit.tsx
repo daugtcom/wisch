@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { CoreGate } from '../app/CoreGate'
 import { Workbench } from '../app/Workbench'
 import { BROWSER_WORKSPACE } from '../app/workspaces'
 
@@ -17,5 +18,5 @@ export const Route = createFileRoute('/edit')({
 
 function Edit() {
   const { ws, doc } = Route.useSearch()
-  return <Workbench key={ws} ws={ws} doc={doc} />
+  return <CoreGate><Workbench key={ws} ws={ws} doc={doc} /></CoreGate>
 }

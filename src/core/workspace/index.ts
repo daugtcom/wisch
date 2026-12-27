@@ -1,6 +1,6 @@
 import type { StorageEvent, StorageProvider, Unsubscribe } from '../storage/provider'
 import { readText } from '../storage/provider'
-import { isPaperFormat, type PaperFormat } from '../../core-wasm'
+import { loadCore, type PaperFormat } from '../../core-wasm'
 
 /**
  * A file in a workspace, classified by the workspace index.
@@ -209,9 +209,12 @@ export async function createWorkspaceIndex(
     // paper: 'a4' | 'letter'
     if ('paper' in parsedObj) {
       const v = parsedObj.paper
-      if (isPaperFormat(v)) {
+      // The start screen indexes too, possibly before the core is there. It
+      // does without the paper size if the core cannot be loaded.
+      const core = await loadCore().catch(() => undefined)
+      if (core?.isPaperFormat(v)) {
         next.paper = v
-      } else {
+      } else if (core) {
         diagnostics = [settingsError("The paper setting must be 'a4' or 'letter'.")]
       }
     }

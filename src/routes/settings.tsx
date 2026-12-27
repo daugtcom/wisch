@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsArea, validateSettingsSearch } from '../app/brand/SettingsArea'
+import { CoreGate } from '../app/CoreGate'
 
 export const Route = createFileRoute('/settings')({
   validateSearch: validateSettingsSearch,
@@ -8,5 +9,5 @@ export const Route = createFileRoute('/settings')({
 
 function Settings() {
   const { ws, tab, id, builtin } = Route.useSearch()
-  return <SettingsArea key={ws} ws={ws} tab={tab} id={id} builtin={builtin} />
+  return <CoreGate><SettingsArea key={ws} ws={ws} tab={tab} id={id} builtin={builtin} /></CoreGate>
 }

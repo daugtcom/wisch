@@ -32,7 +32,8 @@ test('first preview shows engine loading while editing stays available', async (
   test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
   let release!: () => void
   const hold = new Promise<void>(resolve => { release = resolve })
-  await context.route('**/*.wasm', async route => {
+  // Only the engine: the editor itself needs the light core.
+  await context.route('**/wisch_core_bg-*.wasm', async route => {
     await hold
     await route.continue()
   })

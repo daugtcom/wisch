@@ -1,5 +1,5 @@
 import { readText, writeText, type StorageProvider } from '../core/storage'
-import { currentCore } from '../core-wasm'
+import { loadCore } from '../core-wasm'
 import exampleLetter from './starters/example-letter.md?raw'
 import letter from './starters/letter.md?raw'
 import nda from './starters/nda.md?raw'
@@ -44,7 +44,12 @@ export async function addStarterTemplates(provider: StorageProvider) {
  * Writes `source` as a new document named after its label, adding " 2", " 3"
  * and so on rather than ever replacing an existing file. Returns its path.
  */
-export async function createDocument(provider: StorageProvider, source: string, name = fileNameFor(source)) {
+export async function createDocument(provider: StorageProvider, source: string, name?: string) {
+  // The start screen calls this and does not wait for the core to render.
+  if (name === undefined) {
+    await loadCore()
+    name = fileNameFor(source)
+  }
   const stem = name.replace(/\.md$/i, '')
   for (let n = 1; n < 1000; n++) {
     const path = n === 1 ? `${stem}.md` : `${stem} ${n}.md`
@@ -64,7 +69,8 @@ export async function ensureExample(provider: StorageProvider) {
 
 /** Copies a template into a new document with `template: <id>` added, per the templates spec. */
 export async function createFromTemplate(provider: StorageProvider, template: { id: string; source: string }) {
-  return createDocument(provider, currentCore().setTemplateField(template.source, template.id))
+  const core = await loadCore()
+  return createDocument(provider, core.setTemplateField(template.source, template.id))
 }
 
 export async function readTemplate(provider: StorageProvider, path: string) {

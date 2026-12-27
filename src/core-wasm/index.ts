@@ -320,6 +320,11 @@ export function currentCore(): Core {
   return activeCore
 }
 
+/** Whether synchronous consumers can call the core already. */
+export function isCoreLoaded(): boolean {
+  return activeCore !== undefined
+}
+
 export async function loadCore(): Promise<Core> {
   if (activeCore) return activeCore
   await module.load()
