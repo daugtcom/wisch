@@ -333,6 +333,28 @@ describe('setFieldValue', () => {
     expect(setFieldValue(anchor, ['title'], 'Sam')).toEqual({ source: anchor, changed: false, error: expect.any(String) })
   })
 
+  it('writes a scalar beside its key when it replaces a block collection', () => {
+    const source = '---\nrecipient:\n  name: Alex\nafter: x\n---\n'
+    expect(setFieldValue(source, ['recipient'], 'Sam').source).toBe('---\nrecipient: Sam\nafter: x\n---\n')
+  })
+
+  it('escapes pasted Unicode line separators', () => {
+    const value = 'one\u2028two\u2029three'
+    const result = setFieldValue('---\ntitle: T\n---\n', ['title'], value)
+    expect(result.source).toBe('---\ntitle: "one\\u2028two\\u2029three"\n---\n')
+    expect(dataOf(result.source).title).toBe(value)
+  })
+
+  it('refuses list removals it cannot do without damaging the list', () => {
+    for (const [source, path] of [
+      ['---\nitems:\n  - a: 1\n    b: 2\n---\n', ['items', 0, 'a']],
+      ['---\nitems:\n  -\n    a: 1\n  -\n    a: 2\n---\n', ['items', 0]],
+      ['---\nitems:\n  - a: 1 # c\n  - a: 2\n---\n', ['items', 0]],
+    ] as const) {
+      expect(setFieldValue(source, path, undefined)).toEqual({ source, changed: false, error: expect.any(String) })
+    }
+  })
+
   it('refuses to truncate list indexes or replace unrelated unpaired surrogates', () => {
     const source = '---\nitems:\n  - First\n---\nBody\n'
     expect(setFieldValue(source, ['items', 2 ** 32], 'Wrong')).toEqual({ source, changed: false, error: expect.any(String) })

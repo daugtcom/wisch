@@ -268,8 +268,13 @@ pub fn scalar(v: &Value) -> String {
         || ["0x", "0o", "0b"]
             .iter()
             .any(|prefix| s.to_ascii_lowercase().starts_with(prefix))
+        || s.contains(['\u{2028}', '\u{2029}'])
     {
-        return v.to_string();
+        // YAML 1.1 reads these separators as line breaks, so escape them.
+        return v
+            .to_string()
+            .replace('\u{2028}', "\\u2028")
+            .replace('\u{2029}', "\\u2029");
     }
     s.to_owned()
 }
@@ -562,6 +567,9 @@ fn patch(text: &str, node: YamlNode, path: &[Value], updated: &Value, nl: &str) 
         let colon = key_range.end as usize;
         let colon = colon + text.get(colon..)?.find(':')? + 1;
         let child = entry.value_node();
+        let collection = child
+            .as_ref()
+            .is_some_and(|n| n.as_mapping().is_some() || n.as_sequence().is_some());
         let child_range = child.as_ref().map(YamlNode::byte_range);
         let a = child_range.as_ref().map_or(colon, |r| r.start as usize);
         let b = child_range.map_or(colon, |r| r.end as usize);
@@ -591,7 +599,13 @@ fn patch(text: &str, node: YamlNode, path: &[Value], updated: &Value, nl: &str) 
                 return patch(text, n, tail, value, nl);
             }
         }
-        if !old.is_empty() && !old.contains('\n') && !value.is_object() && !value.is_array() {
+        let below_key = collection && text.get(colon..a)?.contains('\n');
+        if !old.is_empty()
+            && !below_key
+            && !old.contains('\n')
+            && !value.is_object()
+            && !value.is_array()
+        {
             out.replace_range(a..a + old.len(), &scalar(value));
         } else {
             let mut end = a + old.len();
