@@ -31,13 +31,13 @@ When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version f
 | Command | Does |
 |---|---|
 | `mise run dev` | Start the dev server |
-| `mise run build` | Build the engine and static app into `dist/client/` (engine WASM as one file under 25 MiB) |
+| `mise run build` | Build the WASM modules and static app into `dist/client/` (every file under 25 MiB) |
 | `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
 | `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
 | `mise run lint` | Oxlint, including the `src/core` boundary rule |
 | `mise run typecheck` | Type-check without emitting |
 | `mise run test` | Run unit tests and Chromium storage tests |
-| `mise run test:browsers` | Browser storage tests in Chromium, Firefox and WebKit |
+| `mise run test:browsers` | Browser tests (storage, main-thread core) in Chromium, Firefox and WebKit |
 | `mise run check` | Run lint, type-check and tests |
 | `mise exec -- cargo test --workspace` | Run the Rust workspace tests |
 
@@ -51,7 +51,8 @@ Packaging sources for the native CLI and MCP server are in [`packaging/`](packag
 
 ## Architecture
 
-- `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly.
+- `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly. Without its `typst` feature it is the small module of the main thread.
+- `src/core-wasm/` — loads that main-thread module and replaces it after a panic.
 - `src/core/` — the framework-free TypeScript workspace logic: frontmatter editing, history, sync/recovery, templates, move/rename, ZIP and agent commands. Its older check and render pipeline is only a reference for the Rust tests. Must not import React, browser UI or `src/render`.
 - `src/render/` — the engine in a Web Worker and the PDF.js preview; bundled fonts, works offline.
 - `src/storage/` — storage providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
