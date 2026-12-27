@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareSources } from '../core/history/compare'
+import { compareSources } from '../core-wasm/history'
 import {
   buildDiffView,
   diffFieldView,

@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { readText } from '../storage/provider'
-import {
-  HISTORY_INDEX_PATH,
-  HISTORY_ROOT,
-  isoWeekKey,
-  listEntries,
-  pruneEntries,
-  readEntry,
-  recordEntry,
-  renameDocumentHistory,
-  selectEntriesToKeep,
-  type HistoryEntry,
-  type HistoryEntryKind,
-} from './index'
+import { HISTORY_INDEX_PATH, HISTORY_ROOT, isoWeekKey, pruneEntries, recordEntry, renameDocumentHistory, selectEntriesToKeep, type HistoryEntry, type HistoryEntryKind } from '.'
+import { listEntries, readEntry } from '../../core-wasm/history'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'
 

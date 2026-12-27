@@ -4,7 +4,7 @@
  */
 import { analyzeSource } from '../core/agent-commands'
 import type { StorageProvider } from '../core/storage'
-import type { WorkspaceIndex } from '../core/workspace'
+import type { WorkspaceIndex } from '../core-wasm/workspace'
 import { describeAnalysis, previewPathOf } from './preview-source'
 
 export async function analyzeEditorSource(

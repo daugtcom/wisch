@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import type { StorageProvider } from '../../core/storage'
-import type { WorkspaceFile } from '../../core/workspace'
+import type { WorkspaceFile } from '../../core-wasm/workspace'
 import { json } from '@codemirror/lang-json'
 import { CodeEditor } from '../editor/CodeEditor'
 import { PickerSelect } from '../PickerSelect'

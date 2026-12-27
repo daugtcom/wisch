@@ -1,7 +1,7 @@
 import type { Diagnostic as FrontmatterDiagnostic } from '../frontmatter/types'
 import type { Diagnostic as MarkdownDiagnostic } from '../markdown'
 import type { ThemeDiagnostic } from '../theme/schema'
-import type { WorkspaceDiagnostic } from '../workspace'
+import type { WorkspaceDiagnostic } from '../../core-wasm/workspace'
 import type { Diagnostic, DiagnosticLocation } from './types'
 
 /** Adapts frontmatter parser and settings validation diagnostics. */

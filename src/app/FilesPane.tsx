@@ -6,7 +6,7 @@ import { AGENTS_MD_PATH, agentsMdContent, writeAgentsMd } from '../core/agents'
 import { renameDocumentHistory } from '../core/history'
 import { moveDocument } from '../core/move'
 import type { StorageProvider } from '../core/storage'
-import type { WorkspaceFile } from '../core/workspace'
+import type { WorkspaceFile } from '../core-wasm/workspace'
 import { isFolderWorkspaceSupported, pickFolderWorkspace } from '../storage'
 import {
   CheckIcon,

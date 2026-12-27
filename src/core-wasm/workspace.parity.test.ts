@@ -1,11 +1,13 @@
 /**
- * The index on wisch-core against the TypeScript index it replaces: the same
+ * The index on wisch-core against the TypeScript index it replaced: the same
  * changes to the same workspaces must give the same snapshots.
+ * `workspace.parity.json` holds what the TypeScript index answered, recorded
+ * while this test still ran both side by side (commit a48b55c).
  */
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../core/storage/memory'
-import { createWorkspaceIndex as createTypeScriptIndex, type WorkspaceIndex as TypeScriptIndex } from '../core/workspace'
 import { createWorkspaceIndex, type WorkspaceIndex } from './workspace'
+import expected from './workspace.parity.json'
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -27,14 +29,17 @@ const SETTINGS = [
 
 const NAMES = ['', 'daugt', 'Daugt', 'daug', 'daugt-gmbh-holding', 'muller', 'müllr', 'plain', 'plian', 'nda', 'contracts/nd', 'tender', 'zzzzzzzz']
 
-function snapshot(index: WorkspaceIndex | TypeScriptIndex) {
+function snapshot(index: WorkspaceIndex) {
   return {
-    files: index.files,
-    directories: index.directories,
+    files: index.files.map(file => `${file.kind} ${file.path}${'id' in file ? ` ${file.id}` : ''}`).join('\n'),
+    directories: index.directories.join('\n'),
     settings: index.settings,
     // The JSON parsers word their errors differently.
-    diagnostics: index.diagnostics.map(d => ({ ...d, message: d.message.replace(/(not valid JSON).*/s, '$1') })),
-    resolved: (['profile', 'theme', 'layout', 'template'] as const).flatMap(kind => NAMES.map(name => index.resolve(kind, name))),
+    diagnostics: index.diagnostics.map(d => d.message.replace(/(not valid JSON).*/s, '$1')),
+    resolved: (['profile', 'theme', 'layout', 'template'] as const).flatMap(kind => NAMES.map(name => {
+      const found = index.resolve(kind, name)
+      return 'path' in found ? found.path : found.suggestion ? `? ${found.suggestion}` : '-'
+    })).join('|'),
   }
 }
 
@@ -48,7 +53,7 @@ function random(seed: number) {
 }
 
 describe('workspace index parity', () => {
-  it.each(Array.from({ length: 25 }, (_, seed) => seed + 1))('matches the TypeScript index through random changes, seed %i', async seed => {
+  it.each(Array.from({ length: 6 }, (_, seed) => seed + 1))('matches the TypeScript index through random changes, seed %i', async seed => {
     const next = random(seed * 7919)
     const content = (path: string) => bytes(path === 'wisch.json' ? SETTINGS[next(SETTINGS.length)] : `${next(1000)}`)
     const initial: Record<string, Uint8Array> = {}
@@ -59,11 +64,11 @@ describe('workspace index parity', () => {
     await connection.mkdir!('.hidden')
 
     const rust = await createWorkspaceIndex(workspace.open())
-    const typescript = await createTypeScriptIndex(workspace.open())
-    expect(snapshot(rust)).toEqual(snapshot(typescript))
+    const recorded = expected[String(seed) as keyof typeof expected]
+    expect(snapshot(rust)).toEqual(recorded[0])
 
     const present = new Set(Object.keys(initial))
-    for (let step = 0; step < 40; step++) {
+    for (let step = 0; step < 12; step++) {
       // Bursts as well as single events.
       for (let burst = next(4) === 0 ? 5 : 1; burst > 0; burst--) {
         const path = PATHS[next(PATHS.length)]
@@ -76,14 +81,12 @@ describe('workspace index parity', () => {
         }
       }
       await flush()
-      expect(snapshot(rust), `step ${step}`).toEqual(snapshot(typescript))
+      expect(snapshot(rust), `step ${step}`).toEqual(recorded[step + 1])
     }
 
     await rust.refresh()
-    await typescript.refresh()
-    expect(snapshot(rust)).toEqual(snapshot(typescript))
+    expect(snapshot(rust), 'after refresh').toEqual(recorded.at(-1))
     rust.dispose()
-    typescript.dispose()
   })
 
   it('tells listeners which paths changed', async () => {

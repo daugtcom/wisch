@@ -1,7 +1,7 @@
 import { recordEntry } from '../history'
 import { builtinLayoutSource, currentCore, parseLayoutFields } from '../../core-wasm'
 import { normalizePath, readText, writeText, type VersionTag } from '../storage/provider'
-import { classifyFile, createWorkspaceIndex, type WorkspaceIndex } from '../workspace'
+import { classifyFile, createWorkspaceIndex, type WorkspaceIndex } from '../../core-wasm/workspace'
 import {
   analyzeDocument,
   findLiveEntry,

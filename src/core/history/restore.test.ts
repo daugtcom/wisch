@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { readText } from '../storage/provider'
-import { listEntries, readEntry, recordEntry } from './index'
-import { compareEntries } from './compare'
+import { recordEntry } from '.'
+import { listEntries, readEntry, compareEntries } from '../../core-wasm/history'
 import { restoreEntry, restoreField, restoreTextChanges } from './restore'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'

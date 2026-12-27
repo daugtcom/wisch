@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { resolveSettings } from './resolve'
 import { builtinLayoutIds, builtinThemeIds } from '../../core-wasm'
-import type { WorkspaceEntry, WorkspaceDiagnostic } from '../workspace/index'
+import type { WorkspaceEntry, WorkspaceDiagnostic } from '../../core-wasm/workspace'
 
 type AnyIndexResolve = (kind: 'profile' | 'theme' | 'layout', name: string) => WorkspaceEntry | WorkspaceDiagnostic
 

@@ -4,15 +4,15 @@ import {
   expect,
   it,
 } from 'vitest'
-import { MemoryWorkspace } from '../storage/memory'
-import type { Unsubscribe } from '../storage/provider'
+import { MemoryWorkspace } from '../core/storage/memory'
+import type { Unsubscribe } from '../core/storage/provider'
 import {
   createWorkspaceIndex,
   classifyFile,
   type WorkspaceDiagnostic,
   type WorkspaceFile,
   type WorkspaceIndex,
-} from './index'
+} from './workspace'
 
 async function flush(): Promise<void> {
   await Promise.resolve()

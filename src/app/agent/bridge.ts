@@ -24,7 +24,7 @@ import {
   writeText,
   type StorageProvider,
 } from '../../core/storage'
-import { classifyFile, type WorkspaceIndex } from '../../core/workspace'
+import { classifyFile, type WorkspaceIndex } from '../../core-wasm/workspace'
 
 const MAX_ACTIVITY = 20
 

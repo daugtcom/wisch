@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  listEntries,
-  readEntry,
-  recordEntry,
-} from '../history'
+import { recordEntry } from '../history'
+import { listEntries, readEntry } from '../../core-wasm/history'
 import { MemoryWorkspace } from '../storage/memory'
 import type { StorageProvider } from '../storage/provider'
 import { moveDocument, renameEntity } from './index'

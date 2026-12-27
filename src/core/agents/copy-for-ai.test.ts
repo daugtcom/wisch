@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
-import { createWorkspaceIndex } from '../workspace'
+import { createWorkspaceIndex } from '../../core-wasm/workspace'
 import {
   buildCopyForAiText,
   collectCopyForAiText,

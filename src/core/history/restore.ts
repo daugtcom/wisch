@@ -1,8 +1,8 @@
 import { currentCore } from '../../core-wasm'
 import { normalizePath, readText, writeText } from '../storage/provider'
 import type { StorageProvider } from '../storage/provider'
-import { listEntries, readEntry, recordEntry } from './index'
-import { compareEntries } from './compare'
+import { recordEntry } from './index'
+import { listEntries, readEntry, compareEntries } from '../../core-wasm/history'
 import { splitFieldPath, typedFieldPath } from '../agent-commands/edits'
 
 function shortRestoredName(createdAt: string): string {

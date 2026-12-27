@@ -5,7 +5,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { EXAMPLE_PROFILE as PROFILE, SPEC_EXAMPLES as EXAMPLES } from './examples'
-import { createWorkspaceIndex } from '../workspace'
+import { createWorkspaceIndex } from '../../core-wasm/workspace'
 import {
   composeTypst,
   countPdfPages,

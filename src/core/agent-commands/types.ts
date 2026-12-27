@@ -177,7 +177,7 @@ export interface RenderOutput {
 export interface AgentCommandsOptions {
   provider: import('../storage/provider').StorageProvider
   /** Optional workspace index. One is created lazily when omitted. */
-  index?: import('../workspace').WorkspaceIndex
+  index?: import('../../core-wasm/workspace').WorkspaceIndex
   render?: RenderCallback
   /** Checks a document; defaults to the TypeScript pipeline. */
   analyze?: (path: string) => Promise<AgentResult<CheckedDocument>>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace } from '../storage/memory'
-import { type HistoryEntryKind, recordEntry } from './index'
-import { compareEntries, compareSources, latestSentEntry } from './compare'
+import { MemoryWorkspace } from '../core/storage/memory'
+import { type HistoryEntryKind, recordEntry } from '../core/history'
+import { compareEntries, compareSources, latestSentEntry } from './history'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'
 

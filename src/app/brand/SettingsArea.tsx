@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { builtinLayoutIds, builtinLayoutSource, builtinTheme as builtinThemeDefinition, builtinThemeIds, isBuiltinTheme, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
 import type { StorageProvider } from '../../core/storage'
 import { writeText } from '../../core/storage'
-import type { WorkspaceFile, WorkspaceIndex } from '../../core/workspace'
+import type { WorkspaceFile, WorkspaceIndex } from '../../core-wasm/workspace'
 import { DocumentActions, DocumentContextMenu, DocumentMenu } from '../DocumentActions'
 import {
   addStarterTemplates,

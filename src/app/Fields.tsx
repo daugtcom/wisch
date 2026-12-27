@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { currentCore, isBlankDate, localDateString, type EditResult, type FieldPath, type LayoutField } from '../core-wasm'
-import type { WorkspaceFile } from '../core/workspace'
+import type { WorkspaceFile } from '../core-wasm/workspace'
 import { YamlEditor } from './editor/YamlEditor'
 import {
   deriveFormFields,

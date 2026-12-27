@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
-import { createWorkspaceIndex, type WorkspaceIndex } from '../workspace'
-import { listEntries, readEntry } from '../history'
+import { createWorkspaceIndex, type WorkspaceIndex } from '../../core-wasm/workspace'
+import { listEntries, readEntry } from '../../core-wasm/history'
 import type { StorageProvider } from '../storage/provider'
 import {
   AGENT_COMMAND_SCHEMAS,

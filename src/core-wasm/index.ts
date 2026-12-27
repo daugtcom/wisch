@@ -73,7 +73,6 @@ export interface WorkspaceIndexState {
   setSettings(text: string | null): void
   snapshot(): WorkspaceSnapshot
   resolve(kind: WorkspaceKind, name: string): WorkspaceEntry | WorkspaceDiagnostic
-  free(): void
 }
 
 /** Text of history files by path; null for a file that does not exist. */
@@ -259,10 +258,6 @@ function workspaceIndexState(): WorkspaceIndexState {
     },
     snapshot: () => JSON.parse(call(() => index.snapshot())),
     resolve: (kind, name) => JSON.parse(call(() => index.resolve(kind, name))),
-    free: () => {
-      // Freeing an index of a replaced instance throws; it is gone already.
-      try { index.free() } catch {}
-    },
   }
 }
 

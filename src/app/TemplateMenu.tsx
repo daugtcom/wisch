@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { useNavigate } from '@tanstack/react-router'
-import type { WorkspaceFile } from '../core/workspace'
+import type { WorkspaceFile } from '../core-wasm/workspace'
 import { ChevronDown } from './icons'
 import { useT } from './preferences'
 

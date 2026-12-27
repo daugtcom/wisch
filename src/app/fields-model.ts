@@ -8,7 +8,7 @@ import type { Diagnostic } from '../core/diagnostics'
 import type { LayoutField, LayoutFieldType } from '../core-wasm'
 import { validateAgainstLayout } from '../core-wasm'
 import { builtinLayoutIds, builtinThemeIds } from '../core-wasm'
-import type { WorkspaceFile } from '../core/workspace'
+import type { WorkspaceFile } from '../core-wasm/workspace'
 
 export interface FieldSpec {
   name: string

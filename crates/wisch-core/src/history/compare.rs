@@ -1,4 +1,4 @@
-//! Compare two versions of a document. Mirrors src/core/history/compare.ts.
+//! Compare two versions of a document.
 //!
 //! Changed frontmatter fields come first, by their deepest dotted path,
 //! then a word-level diff of the bodies.

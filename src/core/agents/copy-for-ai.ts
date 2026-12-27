@@ -6,7 +6,7 @@
 import { stringify as stringifyYaml } from 'yaml'
 import { currentCore, parseLayoutFields, type LayoutDeclaration } from '../../core-wasm'
 import { readText, type StorageProvider } from '../storage/provider'
-import type { WorkspaceFile } from '../workspace'
+import type { WorkspaceFile } from '../../core-wasm/workspace'
 import { formatGuide } from './format-guide'
 
 export interface CopyForAiLayout {

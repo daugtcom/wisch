@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { listEntries, readEntry } from '../core/history'
-import { compareEntries, latestSentEntry } from '../core/history/compare'
+import { listEntries, readEntry, compareEntries, latestSentEntry } from '../core-wasm/history'
 import type { Analysis, EngineWorkspace } from '../render/engine/workspace'
 import { MemoryWorkspace } from '../core/storage/memory'
 import {

@@ -10,7 +10,7 @@ import {
 } from '../diagnostics'
 import { fillPlaceholders } from '../placeholders'
 import { normalizePath, readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
-import { classifyFile, type WorkspaceEntry, type WorkspaceFile, type WorkspaceIndex, type WorkspaceKind, type WorkspaceSettings } from '../workspace'
+import { classifyFile, type WorkspaceEntry, type WorkspaceFile, type WorkspaceIndex, type WorkspaceKind, type WorkspaceSettings } from '../../core-wasm/workspace'
 import type { AgentError, AgentResult, DocumentAnalysis } from './types'
 
 /** Maps provider errors to command errors; conflicts become typed `stale` errors. */

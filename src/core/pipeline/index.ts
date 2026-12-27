@@ -24,7 +24,7 @@ import {
   type BuiltinThemeId,
   type Theme,
 } from '../theme'
-import type { WorkspaceIndex } from '../workspace'
+import type { WorkspaceIndex } from '../../core-wasm/workspace'
 
 /** Everything the Typst compiler needs: the main file, shadow files by path and extra fonts. */
 export interface TypstProject {

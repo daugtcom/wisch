@@ -21,7 +21,7 @@ The TypeScript core in `src/core` is the reference. Modules mirror it:
 | `theme/` | `theme/` |
 | `layouts/` | `layouts/` (the `.typ` files are shared) |
 | `assets.rs` | `assets/resolve.ts` |
-| `workspace/` | `workspace/index.ts`: `classifyFile`, suggestions, the live index |
+| `workspace/` | the former `workspace/index.ts`: `classifyFile`, suggestions, the live index |
 | `pipeline.rs` | `analyzeSource` in `agent-commands/analyze.ts`, `pipeline/index.ts` |
 | `render.rs` | the Typst worker (Typst 0.14.2, in memory) |
 | `wasm.rs` | the browser interface: `new Engine(fonts)`, `check`, `render` |

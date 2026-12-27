@@ -6,10 +6,10 @@ import {
   type RenderOutput,
   type WriteResult,
 } from '../../core/agent-commands'
-import { listEntries } from '../../core/history'
+import { listEntries } from '../../core-wasm/history'
 import { MemoryWorkspace } from '../../core/storage'
 import type { StorageProvider } from '../../core/storage'
-import { createWorkspaceIndex } from '../../core/workspace'
+import { createWorkspaceIndex } from '../../core-wasm/workspace'
 import {
   createWebMcpBridge,
   findModelContext,

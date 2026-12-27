@@ -1,9 +1,8 @@
 //! The live index of one workspace: every file classified, the parsed
-//! `wisch.json`, and lookups with "did you mean" suggestions. Mirrors
-//! `createWorkspaceIndex` in src/core/workspace/index.ts.
+//! `wisch.json`, and lookups with "did you mean" suggestions. The CLI uses it
+//! through `Storage`, the web app through src/core-wasm/workspace.ts.
 //!
-//! The TypeScript index subscribes to the provider's watch. filekit watches
-//! by polling instead, so the caller polls its `Watch` and passes the
+//! filekit watches by polling, so the caller polls its `Watch` and passes the
 //! events to `apply`; when `apply` returns, the index is up to date and the
 //! caller can notify its listeners. Dropping the index stops all updates.
 //!

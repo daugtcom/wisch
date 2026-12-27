@@ -19,7 +19,6 @@ declare module 'virtual:wisch-light-engine-glue' {
     setSettings(text: string | null): void
     snapshot(): string
     resolve(kind: string, name: string): string
-    free(): void
   }
   export function history_entries(document: string, files: string): string
   export function history_entry_path(document: string, id: string, files: string): string

@@ -1,6 +1,6 @@
 import { currentCore, type ActiveSettings } from '../core-wasm'
 import { readText, type StorageProvider } from '../core/storage'
-import { classifyFile, type WorkspaceIndex } from '../core/workspace'
+import { classifyFile, type WorkspaceIndex } from '../core-wasm/workspace'
 
 /**
  * Records the active settings on the first valid save: adds only the missing

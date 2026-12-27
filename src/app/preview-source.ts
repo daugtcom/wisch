@@ -1,6 +1,6 @@
 import type { Diagnostic } from '../core/diagnostics'
 import { currentCore, INVALID_LAYOUT_FIELDS_CODE } from '../core-wasm'
-import { classifyFile } from '../core/workspace'
+import { classifyFile } from '../core-wasm/workspace'
 import type { Analysis } from '../render/engine/workspace'
 import { placeholderMarks, type PlaceholderMark } from './editor/liquid'
 import type { Problem } from './problems'

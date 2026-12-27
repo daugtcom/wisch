@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../core/storage/memory'
-import { createWorkspaceIndex } from '../core/workspace'
+import { createWorkspaceIndex } from '../core-wasm/workspace'
 import { currentCore } from '../core-wasm'
 import {
   applyFirstSaveSettings,

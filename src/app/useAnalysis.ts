@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { currentCore, isBlankDate } from '../core-wasm'
-import type { WorkspaceIndex } from '../core/workspace'
+import type { WorkspaceIndex } from '../core-wasm/workspace'
 import type { EngineWorkspace } from '../render/engine/workspace'
 import { describeAnalysis, previewPathOf, type AnalyzedDocument } from './preview-source'
 

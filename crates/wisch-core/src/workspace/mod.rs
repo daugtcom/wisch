@@ -1,6 +1,5 @@
-//! Workspace files by kind (docs/spec/workspace.md). Mirrors
-//! src/core/workspace/index.ts: `classifyFile` and the name suggestion
-//! here, the live index in `index.rs`.
+//! Workspace files by kind (docs/spec/workspace.md): `classify_file` and the
+//! name suggestion here, the live index in `index.rs`.
 mod index;
 
 pub use index::{Diagnostic, WorkspaceIndex, WorkspaceSettings};

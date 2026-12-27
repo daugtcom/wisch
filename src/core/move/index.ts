@@ -12,7 +12,7 @@ import type {
   StorageProvider,
   VersionTag,
 } from '../storage/provider'
-import { classifyFile } from '../workspace'
+import { classifyFile } from '../../core-wasm/workspace'
 import {
   applyReplacements,
   findLinkOccurrences,

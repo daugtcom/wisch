@@ -1,4 +1,4 @@
-import type { WorkspaceIndex, WorkspaceDiagnostic } from '../workspace/index'
+import type { WorkspaceIndex, WorkspaceDiagnostic } from '../../core-wasm/workspace'
 import { builtinLayoutIds, builtinThemeIds, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
 
 /** Built-in defaults applied when neither document nor workspace sets a field. */

@@ -4,8 +4,6 @@ import {
   writeText,
 } from '../storage/provider'
 import type {
-  StorageError,
-  StoragePath,
   StorageProvider,
   StorageResult,
   VersionTag,
@@ -113,52 +111,6 @@ export async function recordEntry(
   }
 
   return { ok: true, value: entry }
-}
-
-/** Lists a document's history entries, newest first. */
-export async function listEntries(
-  provider: StorageProvider,
-  documentPath: string,
-): Promise<StorageResult<HistoryEntry[]>> {
-  const normalized = normalizePath(documentPath)
-  if (!normalized.ok) return normalized
-
-  const index = await loadIndex(provider)
-  if (!index.ok) return index
-  const folder = index.value.map[normalized.value]
-  if (!folder) return { ok: true, value: [] }
-
-  const manifest = await loadManifest(provider, folder)
-  if (!manifest.ok) return manifest
-  return { ok: true, value: newestFirst(manifest.value.entries) }
-}
-
-/** Reads the exact source stored in one history entry. */
-export async function readEntry(
-  provider: StorageProvider,
-  documentPath: string,
-  entryId: string,
-): Promise<StorageResult<string>> {
-  const normalized = normalizePath(documentPath)
-  if (!normalized.ok) return normalized
-  const docPath = normalized.value
-
-  const index = await loadIndex(provider)
-  if (!index.ok) return index
-  const folder = index.value.map[docPath]
-  if (!folder) return notFound(docPath)
-
-  const manifest = await loadManifest(provider, folder)
-  if (!manifest.ok) return manifest
-  const entry = manifest.value.entries.find(candidate => candidate.id === entryId)
-  if (!entry) return notFound(docPath)
-
-  // Defense in depth: the resolved path must stay inside `.wisch/history/<folder>/`.
-  if (!isHistoryEntryPath(folder, entry.file)) return notFound(docPath)
-
-  const result = await readText(provider, entryPath(folder, entry.file))
-  if (!result.ok) return result
-  return { ok: true, value: result.value.text }
 }
 
 /**
@@ -406,11 +358,6 @@ function entryPath(folder: string, file: string): string {
 function isHistoryEntryPath(folder: string, file: string): boolean {
   if (!isSafeSegment(folder) || !isSafeSegment(file)) return false
   return entryPath(folder, file).startsWith(`${HISTORY_ROOT}/${folder}/`)
-}
-
-function notFound(path: StoragePath): StorageResult<never> {
-  const error: StorageError = { code: 'not-found', path }
-  return { ok: false, error }
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
