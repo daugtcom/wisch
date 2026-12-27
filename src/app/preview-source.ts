@@ -1,9 +1,7 @@
 import type { Diagnostic } from '../core/diagnostics'
-import { parseDocument } from '../core/frontmatter'
-import { INVALID_LAYOUT_FIELDS_CODE } from '../core-wasm'
+import { currentCore, INVALID_LAYOUT_FIELDS_CODE } from '../core-wasm'
 import { classifyFile } from '../core/workspace'
 import type { Analysis } from '../render/engine/workspace'
-import { frontmatterFieldLine, frontmatterTextOf } from './editor/frontmatter-lines'
 import { placeholderMarks, type PlaceholderMark } from './editor/liquid'
 import type { Problem } from './problems'
 
@@ -66,8 +64,6 @@ export function problemsIn(
   diagnostics: readonly Diagnostic[],
 ): Problem[] {
   const previewPath = previewPathOf(path)
-  const parsed = parseDocument(source, path.slice(path.lastIndexOf('/') + 1))
-  const frontmatterText = frontmatterTextOf(source)
   const themeFile = `themes/${theme}/theme.json`
   const layoutFile = `layouts/${layout}.typ`
 
@@ -106,7 +102,7 @@ export function problemsIn(
     // theme fields live in theme.json and profile fields in the profile file.
     const profileField = diagnosticSource === 'layout' && field?.startsWith('profile.') === true
     if (line === undefined && field !== undefined && diagnosticSource !== 'theme' && !profileField) {
-      line = frontmatterFieldLine(parsed.yamlDocument, frontmatterText, field)
+      line = currentCore().frontmatterFieldLine(source, field) ?? undefined
     }
 
     const message = location && 'file' in location && !diagnostic.message.includes(location.file)
@@ -131,7 +127,7 @@ export function problemsIn(
 export function describeAnalysis<Check extends CheckedSource>(path: string, analysis: Check): AnalyzedDocument<Check> {
   const { source, settings, diagnostics, blocking } = analysis
   return {
-    label: parseDocument(source, path.slice(path.lastIndexOf('/') + 1)).label,
+    label: currentCore().parseDocument(source, path.slice(path.lastIndexOf('/') + 1)).label,
     analysis,
     problems: problemsIn(source, path, settings, diagnostics),
     blocking: problemsIn(source, path, settings, blocking),
@@ -142,7 +138,7 @@ export function describeAnalysis<Check extends CheckedSource>(path: string, anal
 
 /** A file name for new text: its label, made safe, with `.md`. */
 export function fileNameFor(source: string) {
-  const { label } = parseDocument(source, 'Untitled.md')
+  const { label } = currentCore().parseDocument(source, 'Untitled.md')
   const safe = label.replace(/[\\/:*?"<>|\0]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/^\.+/, '')
   return `${safe || 'Untitled'}.md`
 }

@@ -97,7 +97,7 @@ test('templates are ordinary workspace files: add starters, use, delete and rest
   await expect(page.getByRole('button', { name: 'New document from template' })).toBeVisible()
   await page.getByRole('button', { name: 'New document from template' }).click()
   await expect(page).toHaveURL(/\/edit\?ws=browser&doc=Mutual(\+|%20)NDA\.md/)
-  await expect.poll(() => editorText(page.getByRole('textbox', { name: 'Document source' }))).toMatch(/^---\ntemplate: "nda"/)
+  await expect.poll(() => editorText(page.getByRole('textbox', { name: 'Document source' }))).toMatch(/^template: nda$/m)
 })
 
 test('the editor creates documents from workspace templates through New', async ({ page }) => {
@@ -115,7 +115,7 @@ test('the editor creates documents from workspace templates through New', async 
   await page.getByRole('menuitem', { name: 'From template' }).click()
   await page.getByRole('menuitem', { name: 'letter', exact: true }).click()
   await expect(page).toHaveURL(/doc=Letter\.md/)
-  await expect.poll(() => editorText(page.getByRole('textbox', { name: 'Document source' }))).toMatch(/^---\ntemplate: "letter"/)
+  await expect.poll(() => editorText(page.getByRole('textbox', { name: 'Document source' }))).toMatch(/^template: letter$/m)
 })
 
 

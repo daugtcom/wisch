@@ -1,6 +1,4 @@
-import { isCalendarDate as isSentDate, localDateString } from '../core-wasm'
-import { parseDocument } from '../core/frontmatter'
-import { setFieldValue } from '../core/frontmatter/edit'
+import { currentCore, isCalendarDate as isSentDate, localDateString } from '../core-wasm'
 import { recordEntry, type HistoryEntry } from '../core/history'
 import type { StorageError, StorageProvider, StorageResult } from '../core/storage'
 import { sameInputs, type Analysis, type EngineWorkspace, type Request } from '../render/engine/workspace'
@@ -10,8 +8,9 @@ export { isSentDate, localDateString }
 /** Freeze the draft date without reserializing the rest of the frontmatter. */
 export function applySentDate(source: string, date: string): { ok: true; source: string } | { ok: false; message: string } {
   if (!isSentDate(date)) return { ok: false, message: 'Choose a valid date.' }
-  const updated = setFieldValue(source, ['date'], date)
-  if (parseDocument(updated.source, '').data.date !== date) {
+  const core = currentCore()
+  const updated = core.setFieldValue(source, ['date'], { value: date })
+  if (updated.error || core.parseDocument(updated.source, '').data.date !== date) {
     return { ok: false, message: 'Fix the document frontmatter before marking it as sent.' }
   }
   return { ok: true, source: updated.source }

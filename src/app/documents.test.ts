@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace, readText } from '../core/storage'
-import { addStarterTemplates, copyStarterTemplate, createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, STARTER_TEMPLATES, withTemplateField } from './documents'
+import { addStarterTemplates, copyStarterTemplate, createDocument, createFromTemplate, ensureExample, EXAMPLE_PATH, STARTER_TEMPLATES } from './documents'
+import { currentCore } from '../core-wasm'
 import { classifyFile } from '../core/workspace'
 import { trackDocument } from '../core/sync'
 import { analyzeEditorSource } from './analyze-typescript'
@@ -78,19 +79,20 @@ describe('templates', () => {
     const preview = await analyzeEditorSource(provider, undefined, path, source)
     expect(preview.analysis.typst).toContain('New terms.')
     const doc = await createFromTemplate(provider, { id: 'contracts/nda', source })
-    expect(await readText(provider, doc)).toMatchObject({ value: { text: `---\ntemplate: "contracts/nda"\n---\n${source}` } })
+    expect(await readText(provider, doc)).toMatchObject({ value: { text: `---\ntemplate: contracts/nda\n---\n${source}` } })
     expect(await readText(provider, path)).toMatchObject({ value: { text: '# Original' } })
   })
 
   it('adds the template name to the copy', async () => {
     const provider = new MemoryWorkspace().open()
     const path = await createFromTemplate(provider, { id: 'nda', source: '---\ntitle: Mutual NDA\n---\nBody\n' })
-    expect(await readText(provider, path)).toMatchObject({ ok: true, value: { text: '---\ntemplate: "nda"\ntitle: Mutual NDA\n---\nBody\n' } })
+    expect(await readText(provider, path)).toMatchObject({ ok: true, value: { text: '---\ntitle: Mutual NDA\ntemplate: nda\n---\nBody\n' } })
   })
 
   it('adds frontmatter when the template has none and replaces an older template name', () => {
-    expect(withTemplateField('Body\n', 'letter')).toBe('---\ntemplate: "letter"\n---\nBody\n')
-    expect(withTemplateField('---\ntemplate: old\ntitle: T\n---\nBody\n', 'new')).toBe('---\ntemplate: "new"\ntitle: T\n---\nBody\n')
+    const { setTemplateField } = currentCore()
+    expect(setTemplateField('Body\n', 'letter')).toBe('---\ntemplate: letter\n---\nBody\n')
+    expect(setTemplateField('---\ntemplate: old\ntitle: T\n---\nBody\n', 'new')).toBe('---\ntemplate: new\ntitle: T\n---\nBody\n')
   })
 })
 

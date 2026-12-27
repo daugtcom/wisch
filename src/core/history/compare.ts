@@ -1,5 +1,4 @@
-import type { ParsedDocument } from '../frontmatter/types';
-import { parseDocument } from '../frontmatter';
+import { currentCore, type ParsedDocument } from '../../core-wasm';
 import { diffWordsWithSpace } from 'diff';
 import { listEntries, readEntry } from './index';
 import type { StorageProvider } from '../storage/provider';
@@ -124,8 +123,9 @@ export function compareSources(
   after: string,
   filename: string,
 ): CompareResult {
-  const beforeDoc = parseDocument(before, filename);
-  const afterDoc = parseDocument(after, filename);
+  const core = currentCore();
+  const beforeDoc = core.parseDocument(before, filename);
+  const afterDoc = core.parseDocument(after, filename);
 
   const result: CompareResult = { fields: [], text: [] };
 

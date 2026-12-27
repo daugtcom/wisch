@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isBlankDate } from '../core-wasm'
-import { parseDocument } from '../core/frontmatter'
+import { currentCore, isBlankDate } from '../core-wasm'
 import type { WorkspaceIndex } from '../core/workspace'
 import type { EngineWorkspace } from '../render/engine/workspace'
 import { describeAnalysis, previewPathOf, type AnalyzedDocument } from './preview-source'
@@ -41,7 +40,7 @@ export function useAnalysis(
         setError(undefined)
         // Refresh untouched drafts at local midnight, including across DST changes.
         clearTimeout(timer)
-        if (isBlankDate(parseDocument(source, path).data.date)) {
+        if (isBlankDate(currentCore().parseDocument(source, path).data.date)) {
           const midnight = new Date()
           midnight.setHours(24, 0, 0, 0)
           timer = setTimeout(run, midnight.getTime() - Date.now())

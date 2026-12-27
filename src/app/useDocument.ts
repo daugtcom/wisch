@@ -11,7 +11,7 @@ import {
   type TrackEvent,
 } from '../core/sync'
 import type { WorkspaceIndex } from '../core/workspace'
-import { applyFirstSaveSettings, resolveActiveSettings } from './save-settings'
+import { applyFirstSaveSettings, settingsForFirstSave } from './save-settings'
 import { tabRecoveryStore, TabRecoveryStore } from './tab-recovery'
 import { WorkspaceStorage } from './workspace-storage'
 
@@ -147,7 +147,7 @@ async function saveSession(session: Session): Promise<void> {
     let toWrite = content
     if (!session.settingsRecorded) {
       try {
-        const active = await resolveActiveSettings(
+        const active = await settingsForFirstSave(
           session.provider,
           session.index(),
           session.path,
@@ -497,7 +497,7 @@ export function useDocument(
       let source = result.source
       if (!session.settingsRecorded) {
         try {
-          const active = await resolveActiveSettings(
+          const active = await settingsForFirstSave(
             session.provider,
             session.index(),
             session.path,

@@ -1,7 +1,5 @@
-import { stringify } from 'yaml'
-import { recordSettings } from '../frontmatter/record'
 import { recordEntry } from '../history'
-import { builtinLayoutSource, parseLayoutFields } from '../../core-wasm'
+import { builtinLayoutSource, currentCore, parseLayoutFields } from '../../core-wasm'
 import { normalizePath, readText, writeText, type VersionTag } from '../storage/provider'
 import { classifyFile, createWorkspaceIndex, type WorkspaceIndex } from '../workspace'
 import {
@@ -14,7 +12,7 @@ import {
   normalizeWritableFilePath,
   storageError,
 } from './analyze'
-import { addTemplateField, replaceExactText, setFrontmatterField } from './edits'
+import { replaceExactText, setFrontmatterField } from './edits'
 import type {
   AgentCommands,
   AgentCommandsOptions,
@@ -274,13 +272,9 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
 
         const ws = await loadWorkspaceSettings(provider)
         if (!ws.ok) return ws
-        const workspaceSettings = ws.value.settings
-        const active = {
-          profile: workspaceSettings?.profile !== undefined ? workspaceSettings.profile : null,
-          theme: workspaceSettings?.theme ?? 'classic',
-          layout: workspaceSettings?.layout ?? 'plain',
-          locale: workspaceSettings?.locale ?? browserLocale,
-        }
+        const core = currentCore()
+        const workspace = ws.value.settings && core.documentSettingsFromData({ ...ws.value.settings })
+        const { settings: active } = core.resolveSettings({ document: {}, workspace, browserLocale })
 
         let source: string
         if (input.template !== undefined) {
@@ -297,16 +291,16 @@ export function createAgentCommands(options: AgentCommandsOptions): AgentCommand
           }
           const templateRead = await readText(provider, entry.path)
           if (!templateRead.ok) return failure(storageError(templateRead.error))
-          source = recordSettings(addTemplateField(templateRead.value.text, template), path, active).source
-        } else {
-          let blank = ''
-          if (input.title !== undefined) {
-            const yamlText = stringify({ title: input.title }, { lineWidth: 0 })
-            blank = `---\n${yamlText.endsWith('\n') ? yamlText : `${yamlText}\n`}---\n`
+          try {
+            source = core.setTemplateField(templateRead.value.text, template)
+          } catch (error) {
+            return failure({ code: 'invalid-source', message: String(error) })
           }
-          source = recordSettings(blank, path, active).source
+        } else {
+          source = input.title === undefined ? '' : core.setFieldValue('', ['title'], { value: input.title }).source
         }
 
+        source = core.recordSettings(source, path, active).source
         return commitDocumentWrite(path, base.value, existing.value, source)
       })
     },

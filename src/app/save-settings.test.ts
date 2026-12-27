@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../core/storage/memory'
 import { createWorkspaceIndex } from '../core/workspace'
+import { currentCore } from '../core-wasm'
 import {
   applyFirstSaveSettings,
-  documentSettingsFromData,
-  resolveActiveSettings,
+  settingsForFirstSave,
 } from './save-settings'
 
 const active = { profile: null, theme: 'classic', layout: 'plain', locale: 'en-GB' }
 
 describe('documentSettingsFromData', () => {
   it('keeps only fields of the right type', () => {
+    const { documentSettingsFromData } = currentCore()
     expect(documentSettingsFromData({
       profile: null,
       theme: 'modern',
@@ -55,9 +56,16 @@ describe('applyFirstSaveSettings', () => {
     const source = '---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: en-GB\n---\nBody\n'
     expect(applyFirstSaveSettings(source, 'x.md', active)).toEqual({ source, recorded: true })
   })
+
+  it('records defaults on a flow mapping without moving its comment or body', () => {
+    const source = '\uFEFF---\r\n{title: München, profile: null} # keep\r\n---\r\nBody\n'
+    const result = applyFirstSaveSettings(source, 'x.md', active)
+    expect(result.recorded).toBe(true)
+    expect(result.source).toBe(source.replace('null}', 'null, "theme": "classic", "layout": "plain", "locale": "en-GB"}'))
+  })
 })
 
-describe('resolveActiveSettings', () => {
+describe('settingsForFirstSave', () => {
   it('uses workspace defaults and a profile-suggested theme', async () => {
     const workspace = new MemoryWorkspace({
       'wisch.json': JSON.stringify({ profile: 'daugt', layout: 'letter' }),
@@ -66,9 +74,9 @@ describe('resolveActiveSettings', () => {
     const provider = workspace.open()
     const index = await createWorkspaceIndex(provider)
     try {
-      const settings = await resolveActiveSettings(provider, index, 'x.md', '# Hi\n', 'de-AT')
+      const settings = await settingsForFirstSave(provider, index, 'x.md', '# Hi\n', 'de-AT')
       expect(settings).toEqual({ profile: 'daugt', theme: 'modern', layout: 'letter', locale: 'de-AT' })
-      const own = await resolveActiveSettings(
+      const own = await settingsForFirstSave(
         provider,
         index,
         'x.md',

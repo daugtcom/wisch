@@ -1,5 +1,5 @@
 import { collectMediaReferences, resolveRenderAssets, type RenderAssets, type RenderThemeAssets } from '../assets'
-import { builtinLayoutSource, computeFormulas, defaultPaperFormat, isBuiltinTheme, isPaperFormat, localDateString, markdownToTypst, parseLayoutFields, parseTheme, validateAgainstLayout, withDocumentDates, type LayoutDeclaration } from '../../core-wasm'
+import { builtinLayoutSource, computeFormulas, currentCore, defaultPaperFormat, isBuiltinTheme, isPaperFormat, localDateString, markdownToTypst, parseLayoutFields, parseTheme, validateAgainstLayout, withDocumentDates, type LayoutDeclaration, type SettingsInput } from '../../core-wasm'
 import {
   canExport,
   collect,
@@ -8,9 +8,7 @@ import {
   fromTheme,
   type Diagnostic,
 } from '../diagnostics'
-import { parseDocument } from '../frontmatter'
 import { fillPlaceholders } from '../placeholders'
-import { resolveSettings } from '../settings/resolve'
 import { normalizePath, readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
 import { classifyFile, type WorkspaceEntry, type WorkspaceFile, type WorkspaceIndex, type WorkspaceKind, type WorkspaceSettings } from '../workspace'
 import type { AgentError, AgentResult, DocumentAnalysis } from './types'
@@ -187,12 +185,6 @@ export async function loadWorkspaceSettings(
   return { ok: true, value: { settings: parsed as WorkspaceSettings, diagnostics: [] } }
 }
 
-interface LoadedProfile {
-  id: string
-  path: string
-  data: Record<string, unknown>
-}
-
 async function readProfileFile(
   provider: StorageProvider,
   path: string,
@@ -261,9 +253,10 @@ export async function analyzeSource(
   if (!pathResult.ok) return pathResult
   const path = pathResult.value
 
-  const parsed = parseDocument(source, path)
+  const core = currentCore()
+  const parsed = core.parseDocument(source, path)
   const frontmatterDiagnostics = fromFrontmatter(parsed.diagnostics)
-  const data = parsed.data as Record<string, unknown>
+  const data = parsed.data
 
   const classified = await listClassifiedFiles(provider)
   if (!classified.ok) return classified
@@ -274,57 +267,36 @@ export async function analyzeSource(
   const workspaceSettings = ws.value.settings
   const workspaceDiagnostics = ws.value.diagnostics
 
-  // Resolution must see live files, even before the index's watch events arrive.
-  const resolveAdapter: Pick<WorkspaceIndex, 'resolve'> = {
-    resolve(kind, name) {
-      const entry = findLiveEntry(files, kind, name)
-      if (entry) return entry
-      return missingEntryDiagnostic(index, kind, name)
-    },
+  const input: SettingsInput = {
+    document: core.documentSettingsFromData(data),
+    workspace: workspaceSettings && core.documentSettingsFromData({ ...workspaceSettings }),
+    browserLocale,
   }
-
-  const documentSettings: {
-    profile?: string | null
-    theme?: string
-    layout?: string
-    locale?: string
-  } = {}
-  if (typeof data.profile === 'string' || data.profile === null) {
-    documentSettings.profile = data.profile as string | null
-  }
-  if (typeof data.theme === 'string') documentSettings.theme = data.theme
-  if (typeof data.layout === 'string') documentSettings.layout = data.layout
-  if (typeof data.locale === 'string') documentSettings.locale = data.locale
-
-  // Pre-read the profile that resolution is about to select, for its suggested theme.
-  const candidateProfileId =
-    documentSettings.profile !== undefined
-      ? documentSettings.profile
-      : workspaceSettings?.profile !== undefined
-        ? workspaceSettings.profile
-        : null
-  let candidateProfile: LoadedProfile | null = null
-  if (typeof candidateProfileId === 'string') {
-    const entry = findLiveEntry(files, 'profile', candidateProfileId)
+  const { settings: { profile: profileId } } = core.resolveSettings(input)
+  let profile: DocumentAnalysis['profile'] = null
+  if (profileId !== null) {
+    const entry = findLiveEntry(files, 'profile', profileId)
     if (entry) {
       const profileData = await readProfileFile(provider, entry.path)
       if (!profileData.ok) return profileData
       if (profileData.value !== null) {
-        candidateProfile = { id: candidateProfileId, path: entry.path, data: profileData.value }
+        profile = { id: profileId, data: profileData.value }
       }
     }
   }
 
-  const resolved = resolveSettings({
-    document: documentSettings,
-    workspace: workspaceSettings,
-    index: resolveAdapter,
-    readProfileSuggestedTheme: (id) =>
-      candidateProfile && candidateProfile.id === id && typeof candidateProfile.data.theme === 'string'
-        ? candidateProfile.data.theme
-        : undefined,
-    browserLocale,
-  })
+  if (typeof profile?.data.theme === 'string') input.suggested = profile.data.theme
+  const { settings: selected } = core.resolveSettings(input)
+  // Use live paths before the index's watch events arrive. Missing references
+  // may still use the index's suggestion.
+  const lookups: NonNullable<SettingsInput['index']> = {}
+  for (const kind of ['profile', 'theme', 'layout'] as const) {
+    const id = selected[kind]
+    if (id !== null) {
+      lookups[`${kind}:${id}`] = findLiveEntry(files, kind, id) ?? missingEntryDiagnostic(index, kind, id)
+    }
+  }
+  const resolved = core.resolveSettings({ ...input, index: lookups })
 
   const settings = {
     ...resolved.settings,
@@ -337,21 +309,6 @@ export async function analyzeSource(
     source: 'settings',
     ...(diagnostic.suggestion !== undefined ? { suggestion: diagnostic.suggestion } : {}),
   }))
-
-  // Selected profile data (may differ from the candidate only when resolution changed it).
-  let profile: DocumentAnalysis['profile'] = null
-  if (typeof settings.profile === 'string') {
-    if (candidateProfile && candidateProfile.id === settings.profile) {
-      profile = { id: candidateProfile.id, data: candidateProfile.data }
-    } else {
-      const entry = findLiveEntry(files, 'profile', settings.profile)
-      if (entry) {
-        const profileData = await readProfileFile(provider, entry.path)
-        if (!profileData.ok) return profileData
-        if (profileData.value !== null) profile = { id: settings.profile, data: profileData.value }
-      }
-    }
-  }
 
   // A workspace layout file wins over the built-in layout with the same id.
   let layoutSource: string | null = null

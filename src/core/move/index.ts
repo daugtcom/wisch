@@ -1,6 +1,5 @@
 import type { Diagnostic } from '../diagnostics/types'
-import { parseDocument } from '../frontmatter'
-import { setFieldValue } from '../frontmatter/edit'
+import { currentCore } from '../../core-wasm'
 import { renameDocumentHistory } from '../history'
 import {
   normalizePath,
@@ -231,9 +230,10 @@ export async function renameEntity(
           return failFromStorage(read.error)
         }
         const source = read.value.text
-        const parsed = parseDocument(source, file.path)
+        const core = currentCore()
+        const parsed = core.parseDocument(source, file.path)
         if (parsed.data[kind] !== oldName) continue
-        const edit = setFieldValue(source, [kind], newName)
+        const edit = core.setFieldValue(source, [kind], { value: newName })
         if (!edit.changed) continue
         const written = await writeText(provider, file.path, edit.source, read.value.versionTag)
         if (!written.ok) return failFromStorage(written.error)
@@ -449,7 +449,8 @@ export async function moveDocument(
     const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
     const sourceText = decoder.decode(sourceRead.value.bytes)
 
-    const parsedSource = parseDocument(sourceText, from)
+    const core = currentCore()
+    const parsedSource = core.parseDocument(sourceText, from)
     const body = parsedSource.body
     const bodyOffset = sourceText.length - body.length
     const lineOffset = parsedSource.bodyStartLine - 1
@@ -468,7 +469,7 @@ export async function moveDocument(
         return failFromStorage(read.error)
       }
       const text = decoder.decode(read.value.bytes)
-      const parsed = parseDocument(text, entry.path)
+      const parsed = core.parseDocument(text, entry.path)
       const docBody = parsed.body
       otherDocs.push({
         path: entry.path,

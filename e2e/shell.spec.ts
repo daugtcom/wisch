@@ -124,7 +124,7 @@ test('a template copy names its template', async ({ page, errors }) => {
   await page.getByRole('button', { name: 'New from template' }).click()
   await expect(page.getByRole('menuitem', { name: 'letter', exact: true })).toBeVisible()
   await page.getByRole('menuitem', { name: 'nda', exact: true }).click()
-  await expectEditorText(sourceEditor(page), /^---\ntemplate: "nda"\ntitle: Mutual NDA/)
+  await expectEditorText(sourceEditor(page), /^---\ntitle: Mutual NDA\n[\s\S]*?\ntemplate: nda\n---/)
   expect(errors).toEqual([])
 })
 

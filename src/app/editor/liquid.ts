@@ -4,7 +4,7 @@
  * placeholder diagnostics. No DOM access.
  */
 import type { Diagnostic } from '../../core/diagnostics'
-import { splitLines } from '../../core/frontmatter/parse'
+import { currentCore } from '../../core-wasm'
 
 export interface LiquidToken {
   kind: 'output' | 'tag'
@@ -41,13 +41,8 @@ export interface DirectiveToken {
 }
 
 /** Offset of the first body line after a closed leading `---` frontmatter block, or 0. */
-export function bodyStartOffset(source: string): number {
-  const lines = splitLines(source)
-  if (lines.length === 0 || lines[0].text.trim() !== '---') return 0
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i].text.trim() === '---') return lines[i].endOffset
-  }
-  return 0
+function bodyStartOffset(source: string): number {
+  return currentCore().frontmatterRegion(source).bodyOffset
 }
 
 function lineStartsOf(source: string): number[] {
@@ -180,14 +175,15 @@ const FENCE_LINE = /^[ \t]{0,3}(`{3,}|~{3,})/
 /** Finds block directives (`::pagebreak`, `:::signatures`, `::signature{...}`, `:::`). */
 export function scanDirectives(source: string): DirectiveToken[] {
   const tokens: DirectiveToken[] = []
-  const lines = splitLines(source)
   const bodyStart = bodyStartOffset(source)
   let fence: string | undefined
+  let offset = 0
 
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]
-    if (line.startOffset < bodyStart) continue
-    const text = line.text
+  for (const [index, raw] of source.split('\n').entries()) {
+    const startOffset = offset
+    offset += raw.length + 1
+    if (startOffset < bodyStart) continue
+    const text = raw.endsWith('\r') ? raw.slice(0, -1) : raw
     const fenceMatch = FENCE_LINE.exec(text)
     if (fenceMatch) {
       const marker = fenceMatch[1][0]
@@ -200,10 +196,10 @@ export function scanDirectives(source: string): DirectiveToken[] {
     const closeMatch = DIRECTIVE_CLOSE.exec(text)
     if (closeMatch) {
       const indent = closeMatch[1].length
-      const fenceFrom = line.startOffset + indent
+      const fenceFrom = startOffset + indent
       tokens.push({
         from: fenceFrom,
-        to: line.startOffset + text.length,
+        to: startOffset + text.length,
         fenceFrom,
         fenceTo: fenceFrom + closeMatch[2].length,
         line: index + 1,
@@ -214,7 +210,7 @@ export function scanDirectives(source: string): DirectiveToken[] {
     const match = DIRECTIVE_LINE.exec(text)
     if (!match) continue
     const indent = match[1].length
-    const fenceFrom = line.startOffset + indent
+    const fenceFrom = startOffset + indent
     const fenceTo = fenceFrom + match[2].length
     const nameFrom = fenceTo
     const nameTo = nameFrom + match[3].length
@@ -224,7 +220,7 @@ export function scanDirectives(source: string): DirectiveToken[] {
     const end = match[0].search(/[ \t]*$/)
     tokens.push({
       from: fenceFrom,
-      to: line.startOffset + (end === -1 ? text.length : end),
+      to: startOffset + (end === -1 ? text.length : end),
       name: match[3],
       nameFrom,
       nameTo,

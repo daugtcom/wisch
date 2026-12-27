@@ -1,8 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { useEffect, useRef, useState } from 'react'
 import { collectCopyForAiText } from '../core/agents'
-import { locateFrontmatter } from '../core/frontmatter/parse'
-import { markdownToHtml } from '../core-wasm'
+import { currentCore, markdownToHtml } from '../core-wasm'
 import type { StorageProvider } from '../core/storage'
 import type { WorkspaceFile } from '../core/workspace'
 import { ChevronDown } from './icons'
@@ -47,11 +46,10 @@ function htmlToPlainText(html: string): string {
   return text
 }
 
-function formattedTextParts(source: string, path: string) {
-  const filename = path.slice(path.lastIndexOf('/') + 1)
-  const region = locateFrontmatter(source, [], filename)
-  const html = markdownToHtml(region.bodyText)
-  const plain = htmlToPlainText(html) || region.bodyText.trim()
+function formattedTextParts(source: string) {
+  const body = source.slice(currentCore().frontmatterRegion(source).bodyOffset)
+  const html = markdownToHtml(body)
+  const plain = htmlToPlainText(html) || body.trim()
   return { html, plain }
 }
 
@@ -91,7 +89,7 @@ export function CopyMenu({ provider, files, path, source, onReplace }: {
   }, t('Copied for AI', 'Für KI kopiert'))
 
   const copyFormatted = () => run(async () => {
-    const { html, plain } = formattedTextParts(source, path)
+    const { html, plain } = formattedTextParts(source)
     await writeRichText(html, plain)
   }, t('Copied formatted text', 'Formatierter Text kopiert'))
 

@@ -4,8 +4,7 @@
  * declaration and the selected profile's facts.
  */
 import { stringify as stringifyYaml } from 'yaml'
-import { parseDocument } from '../frontmatter'
-import { parseLayoutFields, type LayoutDeclaration } from '../../core-wasm'
+import { currentCore, parseLayoutFields, type LayoutDeclaration } from '../../core-wasm'
 import { readText, type StorageProvider } from '../storage/provider'
 import type { WorkspaceFile } from '../workspace'
 import { formatGuide } from './format-guide'
@@ -107,15 +106,6 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
   return null
 }
 
-function parseWorkspaceSettings(text: string): { profile?: string | null; layout?: string } {
-  const parsed = parseJsonObject(text)
-  if (!parsed) return {}
-  const settings: { profile?: string | null; layout?: string } = {}
-  if (typeof parsed.profile === 'string' || parsed.profile === null) settings.profile = parsed.profile
-  if (typeof parsed.layout === 'string') settings.layout = parsed.layout
-  return settings
-}
-
 /**
  * Reads the workspace files needed for "Copy for AI" and builds the text.
  * Missing layouts or profiles are simply left out.
@@ -127,21 +117,20 @@ export async function collectCopyForAiText(
   source: string,
 ): Promise<string> {
   const filename = documentPath.slice(documentPath.lastIndexOf('/') + 1)
-  const document = parseDocument(source, filename)
+  const core = currentCore()
+  const document = core.documentSettingsFromData(core.parseDocument(source, filename).data)
 
-  let workspaceSettings: { profile?: string | null; layout?: string } = {}
+  let workspace = null
   if (files.some(file => file.kind === 'workspace-settings')) {
     const result = await readText(provider, 'wisch.json')
-    if (result.ok) workspaceSettings = parseWorkspaceSettings(result.value.text)
+    if (result.ok) {
+      const data = parseJsonObject(result.value.text)
+      if (data) workspace = core.documentSettingsFromData(data)
+    }
   }
 
-  const data = document.data as Record<string, unknown>
-  const explicitLayout = typeof data.layout === 'string' ? data.layout : undefined
-  const layoutId = explicitLayout ?? workspaceSettings.layout ?? 'plain'
-  const explicitProfile = typeof data.profile === 'string' ? data.profile : undefined
-  const profileId = data.profile === null
-    ? null
-    : explicitProfile ?? workspaceSettings.profile ?? null
+  const { settings: { layout: layoutId, profile: profileId } } =
+    core.resolveSettings({ document, workspace, browserLocale: 'en' })
 
   let layout: CopyForAiLayout | null = null
   const layoutFile = files.find(

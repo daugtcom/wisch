@@ -1,14 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { isBlankDate, localDateString } from '../core-wasm'
-import { parseDocument } from '../core/frontmatter'
-import {
-  replaceFrontmatterText,
-  setFieldValue,
-  type FieldPath,
-} from '../core/frontmatter/edit'
-import type { LayoutField } from '../core-wasm'
+import { currentCore, isBlankDate, localDateString, type EditResult, type FieldPath, type LayoutField } from '../core-wasm'
 import type { WorkspaceFile } from '../core/workspace'
-import { frontmatterTextOf } from './editor/frontmatter-lines'
 import { YamlEditor } from './editor/YamlEditor'
 import {
   deriveFormFields,
@@ -48,7 +40,9 @@ export function Fields({
   onChange,
 }: FieldsProps) {
   const t = useT()
+  const core = currentCore()
   const [yamlMode, setYamlMode] = useState(false)
+  const [failedEdit, setFailedEdit] = useState<string>()
   const [addingLanguage, setAddingLanguage] = useState(false)
   const [languageDraft, setLanguageDraft] = useState('')
   const [languageError, setLanguageError] = useState<string>()
@@ -56,10 +50,12 @@ export function Fields({
   const documentLanguages = useMemo(() => allDocumentLanguages(customLanguages), [customLanguages])
   const languageId = useId()
   const languageInputId = useId()
-  const parsed = useMemo(() => parseDocument(source, filename), [source, filename])
-  const data = parsed.data as Record<string, unknown>
-  const parseErrors = parsed.diagnostics.filter(diagnostic => diagnostic.severity === 'error')
-  const malformed = parseErrors.length > 0
+  const parsed = useMemo(() => core.parseDocument(source, filename), [core, source, filename])
+  const data = parsed.data
+  const parseError = parsed.diagnostics.find(diagnostic => diagnostic.severity === 'error')
+  const malformed = parsed.diagnostics.some(({ code }) =>
+    code === 'malformed-yaml' || code === 'missing-closing-frontmatter' || code === 'frontmatter-not-mapping',
+  )
   const model = useMemo(
     () => (malformed ? [] : deriveFormFields(declared, data)),
     [malformed, declared, data],
@@ -69,11 +65,20 @@ export function Fields({
     [malformed, declared, data],
   )
   const options = useMemo(() => pickerOptions(files), [files])
-  const frontmatter = frontmatterTextOf(source)
+  const frontmatter = core.frontmatterRegion(source).text
 
-  const updateField = (path: FieldPath, value: unknown) => {
-    const result = setFieldValue(source, path, value)
+  const applyEdit = (result: EditResult) => {
+    setFailedEdit(result.error ? source : undefined)
     if (result.changed) onChange(result.source)
+  }
+
+  const updateField = (path: FieldPath, value: unknown) =>
+    applyEdit(core.setFieldValue(source, path, value === undefined ? { remove: true } : { value }))
+
+  const updateYaml = (text: string) => {
+    // CodeMirror emits LF regardless of the incoming line separator.
+    const yaml = (frontmatter || source).includes('\r\n') ? text.replaceAll('\n', '\r\n') : text
+    applyEdit(core.replaceFrontmatterText(source, yaml))
   }
 
   const applySetting = (key: 'profile' | 'theme' | 'layout' | 'locale', raw: string) => {
@@ -111,10 +116,20 @@ export function Fields({
           className="button fields-toggle"
           type="button"
           aria-pressed={yamlMode}
-          onClick={() => setYamlMode(mode => !mode)}
+          onClick={() => {
+            setFailedEdit(undefined)
+            setYamlMode(mode => !mode)
+          }}
         >
           {yamlMode ? t('Edit as form', 'Als Formular bearbeiten') : t('Edit as YAML', 'Als YAML bearbeiten')}
         </button>
+      </div>
+      <div role="status">
+        {failedEdit === source && (
+          <p className="fields-notice">
+            {t('This edit could not be applied safely. Edit the frontmatter in the source editor.', 'Diese Änderung konnte nicht sicher angewendet werden. Bearbeite das Frontmatter im Quelltexteditor.')}
+          </p>
+        )}
       </div>
 
       {!malformed && (
@@ -214,10 +229,7 @@ export function Fields({
         <div className="fields-yaml">
           <YamlEditor
             value={frontmatter}
-            onChange={text => {
-              const result = replaceFrontmatterText(source, text)
-              if (result.changed) onChange(result.source)
-            }}
+            onChange={updateYaml}
           />
           <p className="fields-yaml-hint">
             {t('The YAML block between the', 'Der YAML-Block zwischen den')} <code>---</code> {t('lines. Edits write to the same file as the editor below.', 'Zeilen. Änderungen landen in derselben Datei wie im Editor unten.')}
@@ -225,9 +237,10 @@ export function Fields({
         </div>
       ) : (
         <>
-          {malformed && (
+          {parseError && (
             <div className="fields-notice" role="alert">
-              {t('Frontmatter has a problem:', 'Problem im Frontmatter:')} {parseErrors[0]?.message} {t('Fix it in the editor or switch to “Edit as YAML”.', 'Behebe es im Editor oder wechsle zu „Als YAML bearbeiten“.')}
+              {t('Frontmatter has a problem:', 'Problem im Frontmatter:')} {parseError.message}{' '}
+              {malformed && t('Fix it in the editor or switch to “Edit as YAML”.', 'Behebe es im Editor oder wechsle zu „Als YAML bearbeiten“.')}
             </div>
           )}
           {layoutErrors && layoutErrors.length > 0 && (
