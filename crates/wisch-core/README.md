@@ -19,6 +19,7 @@ crate and its recorded fixtures:
 | `formulas/` | exact formula evaluation |
 | `placeholders/` | MiniJinja templates |
 | `markdown/` | Markdown to Typst and HTML |
+| `qr.rs` | local QR code matrices for `::qr` and future `::payment-qr` |
 | `theme/` | theme parsing and Typst preamble |
 | `layouts/` | layout field declarations and built-in `.typ` layouts |
 | `assets.rs` | media and theme asset resolution |

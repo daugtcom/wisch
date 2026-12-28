@@ -271,6 +271,7 @@ mod format_guide {
             "::pagebreak",
             ":::signatures",
             "::signature{",
+            "::qr{",
             "money",
             "{{ currentDate | date }}",
             "date",

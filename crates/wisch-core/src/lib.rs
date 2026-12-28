@@ -20,6 +20,7 @@ pub mod pipeline;
 pub mod placeholders;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod planned;
+pub mod qr;
 pub mod render;
 pub mod requested;
 pub mod settings;

@@ -124,8 +124,16 @@ fn fix(code: &str, suggestion: Option<&str>) -> Option<String> {
         "broken-reference" => "Label the heading with {#name}, or fix the reference.",
         "duplicate-label" => "Give each heading its own label.",
         "invalid-label" => "Use letters, digits and dashes in labels.",
+        "qr-missing-value" => {
+            "Add a non-empty value attribute, for example ::qr{value=\"https://example.com\"}."
+        }
+        "qr-invalid-size" => {
+            "Write the size as millimetres between 20 and 100, for example size=35."
+        }
+        "qr-value-too-long" => "Shorten the value; it must fit in a QR code.",
+        "qr-invalid-value" => "Check the value; it could not be encoded as a QR code.",
         "raw-html" => "Write it in Markdown; HTML is shown as text.",
-        "unknown-directive" => "Use ::pagebreak, :::signatures or ::signature.",
+        "unknown-directive" => "Use ::pagebreak, ::qr, :::signatures or ::signature.",
         "nesting-too-deep" => "Use fewer nested lists, quotes or brackets.",
         "invalid-workspace-settings" => "Fix wisch.json; it must be a JSON object.",
         _ => return None,
