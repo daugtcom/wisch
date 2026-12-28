@@ -38,7 +38,6 @@ const STARTER_DIR = join(HERE, 'wisch');
 // Scoped package names (e.g. @daugt/wisch-darwin-arm64) must be verified before publication.
 const TARGETS = [
   { name: '@daugt/wisch-darwin-arm64', os: 'darwin', cpu: 'arm64', triplet: 'aarch64-apple-darwin', ext: '' },
-  { name: '@daugt/wisch-darwin-x64', os: 'darwin', cpu: 'x64', triplet: 'x86_64-apple-darwin', ext: '' },
   { name: '@daugt/wisch-linux-arm64', os: 'linux', cpu: 'arm64', triplet: 'aarch64-unknown-linux-gnu', ext: '' },
   { name: '@daugt/wisch-linux-x64', os: 'linux', cpu: 'x64', triplet: 'x86_64-unknown-linux-gnu', ext: '' },
   { name: '@daugt/wisch-windows-x64', os: 'win32', cpu: 'x64', triplet: 'x86_64-pc-windows-msvc', ext: '.exe' },
@@ -61,7 +60,7 @@ function versionFromCrate() {
 // the right binary lands in the right package.
 function hostTriplet() {
   if (process.platform === 'darwin') {
-    return process.arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin';
+    return process.arch === 'arm64' ? 'aarch64-apple-darwin' : null;
   }
   if (process.platform === 'linux') {
     return process.arch === 'arm64' ? 'aarch64-unknown-linux-gnu' : 'x86_64-unknown-linux-gnu';

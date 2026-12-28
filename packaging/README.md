@@ -33,7 +33,6 @@ manifests and all docs:
 | Platform | npm package | Release asset |
 |---|---|---|
 | macOS Apple Silicon | `@daugt/wisch-darwin-arm64` | `wisch-darwin-arm64-<version>.tar.gz` |
-| macOS Intel | `@daugt/wisch-darwin-x64` | `wisch-darwin-x64-<version>.tar.gz` |
 | Linux ARM64 | `@daugt/wisch-linux-arm64` | `wisch-linux-arm64-<version>.tar.gz` |
 | Linux x86_64 | `@daugt/wisch-linux-x64` | `wisch-linux-x64-<version>.tar.gz` |
 | Windows x64 | `@daugt/wisch-windows-x64` | `wisch-windows-x64-<version>.zip` |
@@ -111,17 +110,17 @@ runners and stages the packages there.
 `.github/workflows/build.yml` takes its toolchain versions from `mise.toml`:
 
 - `web-ui` job builds the web app of `wisch ui` once (`mise run build:ui`).
-- `build` job builds **five** targets, each natively (macOS arm64 on
-  macos-latest, x64 on macos-15-intel; Linux x64 on ubuntu-22.04, arm64 on
+- `build` job builds **four** targets, each natively (macOS arm64 on
+  macos-latest; Linux x64 on ubuntu-22.04, arm64 on
   ubuntu-22.04-arm; Windows x64 on windows-latest) with that web app
   embedded, runs the unit, CLI, UI and MCP tests for each, collects licence notices, archives each binary with those notices as
   `wisch-<platform>-<version>.tar.gz|zip` plus standard `hash  name`
   SHA-256 lines, stages the npm packages and uploads `dist/` as artifacts.
-- `assemble` job collects the five direct-download archives, the six npm
-  tarballs (five native packages plus the starter) and one combined
+- `assemble` job collects the four direct-download archives, the five npm
+  tarballs (four native packages plus the starter) and one combined
   `SHA256SUMS` into the `wisch-release` artifact, then verifies every
   checksum. It does not create a GitHub Release or publish anything.
-- `smoke` job, on all five platforms, downloads that assembled artifact, verifies its checksums,
+- `smoke` job, on all four platforms, downloads that assembled artifact, verifies its checksums,
   runs the starter tests, picks the starter and native tarballs for the
   runner, installs them **outside the repository** in the runner temp
   directory, runs `wisch --version`, `init`, `validate`, `render`, the MCP
@@ -192,9 +191,9 @@ performed; the artifacts in this repo are preparation only.
    `wisch` starter name is free; configure npm trusted publishing for a
    manual GitHub Actions publish workflow.
 2. **GitHub Release**: tag `v<version>`, download the `wisch-release`
-   artifact, create the release and attach `direct/*` (the five
+   artifact, create the release and attach `direct/*` (the four
    `wisch-<platform>-<version>.tar.gz|zip` assets) plus `SHA256SUMS`.
-3. **npm publish**: publish the five `@daugt/wisch-<platform>` packages
+3. **npm publish**: publish the four `@daugt/wisch-<platform>` packages
    and the `wisch` starter from the artifact's `npm/` folder for that version.
 4. **Homebrew tap**: create the tap repository, fill in `url`/`sha256` in
    `packaging/homebrew/wisch.rb` with the released asset URLs and
