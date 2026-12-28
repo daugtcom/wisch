@@ -43,6 +43,10 @@ export and lists every blocking error.
 | `broken-reference` | markdown | error | yes | A reference points to a heading label that does not exist. |
 | `duplicate-label` | markdown | error | yes | More than one heading uses the same label. |
 | `invalid-label` | markdown | error | yes | A heading label or link target is not a valid Typst label id. |
+| `qr-missing-value` | markdown | error | yes | A `::qr` directive has no non-empty `value`. |
+| `qr-invalid-size` | markdown | error | yes | A `::qr` size is not a number of millimetres between 20 and 100. |
+| `qr-value-too-long` | markdown | error | yes | A `::qr` value does not fit in a QR code. |
+| `qr-invalid-value` | markdown | error | yes | A `::qr` value could not be encoded as a QR code. |
 | `blank-placeholder` | placeholder | error | yes | A placeholder resolves to a blank value. |
 | `unknown-placeholder` | placeholder | error | yes | A placeholder references a field that does not exist. |
 | `formula-syntax` | formula | error | yes | A formula has invalid syntax. |

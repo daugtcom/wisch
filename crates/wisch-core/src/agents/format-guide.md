@@ -2,11 +2,11 @@
 
 This guide teaches an agent to write Wisch documents, templates, profiles, themes and layouts. Write only the file contents; Wisch handles saving, history and rendering.
 
-With tools, finish by validating the document and opening it for review when available.
+Finish by validating the document and opening it for review when available.
 
 ## What Wisch is
 
-Wisch helps people and their assistants prepare personal and business documents as Markdown files in a workspace: a folder of documents, templates, profiles, themes, layouts and assets, in the browser or on disk.
+Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace: a folder of plain files holding documents, templates, profiles, themes, layouts and assets, in the browser or on disk.
 
 ## Workspace folder layout
 
@@ -33,7 +33,7 @@ my-workspace/
 
 ## Read the current workspace first
 
-Before writing, inspect the workspace root and use the files that are actually there:
+This guide does not list workspace files; before writing, inspect the workspace root and use the files actually there:
 
 - `wisch.json` for the live workspace defaults (`profile`, `theme`, `layout`, `locale`, `paper`).
 - `profiles/*.json` for profile IDs and sender facts.
@@ -42,11 +42,11 @@ Before writing, inspect the workspace root and use the files that are actually t
 - `layouts/*.typ` for custom workspace layout IDs.
 - Every other `.md` file outside reserved folders is a document.
 
-Built-in themes (`classic`, `modern`, `compact`) and built-in layouts (`plain`, `letter`, `proposal`, `agreement`, `invoice`) need no files. Create a profile, theme, layout or template only when the task needs one, using the folder and naming rules below. There is no registry file to update after adding or renaming one.
+Built-in themes (`classic`, `modern`, `compact`) and built-in layouts (`plain`, `letter`, `proposal`, `agreement`, `invoice`) need no files. Create one only when the task needs it, following the naming rules below.
 
 ## Document frontmatter
 
-A document is an ordinary `.md` file with optional YAML frontmatter: a flat YAML mapping. Plain Markdown with no frontmatter is valid and renders immediately.
+A document is an ordinary `.md` file with optional YAML frontmatter: a flat mapping. Plain Markdown without frontmatter is valid and renders immediately.
 
 Wisch reserves these fields:
 
@@ -62,7 +62,7 @@ Wisch reserves these fields:
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
 
-Malformed YAML, invalid settings and missing references are saved as drafts without rewriting the source; opening or previewing never modifies it.
+Malformed YAML, invalid settings and missing references stay saved as drafts without rewriting the source; opening or previewing never modifies it.
 
 ## Markdown, placeholders and filters
 
@@ -120,6 +120,7 @@ Directives use the generic Markdown directive syntax. Unknown directives produce
 | `::pagebreak` | Start a new page. |
 | `:::signatures` … `:::` | A signature block that is never split across pages. |
 | `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
+| `::qr{value label size}` | Locally generated vector QR code, black on white with a quiet zone. `value` is required and may hold placeholders; `label` prints beneath it; `size` is width in mm (default 35, 20–100). Links print their address. Missing, blank, unresolved, invalid-size or too-long values block export. |
 
 ```md
 :::signatures

@@ -45,7 +45,7 @@ The render pipeline composes one Typst file and its shadow filesystem like this:
 
    Omit keys whose value is `null`, `undefined` or a blank string, so layout defaults (for example `currency: EUR`) apply; blank strings never need to be represented. Values not referenced by the layout are harmless and may be kept. Both `#let doc` and `#let profile` are **always** emitted, with `(:)` when there is no profile. Formulas must already be computed, so numeric formulas arrive as numbers. For layouts that declare `items[].vat_rate` (the built-in invoice), the pipeline also runs the shared calculation in `crates/wisch-core/src/invoice.rs` and adds `items[].amount`, `vat_breakdown`, `subtotal`, `tax` and `total` to `doc` before placeholders and rendering; layouts format them and never calculate tax or totals themselves.
 3. **Layout source.** The selected layout `.typ` file (built-in or workspace), after the two lines above.
-4. **Body.** The converted Markdown body is mapped as the shadow file `/body.typ`. Every built-in layout includes it with `#include "body.typ"` and the main file is compiled from `/main.typ`, so the relative include resolves to `/body.typ`.
+4. **Body.** The converted Markdown body is mapped as the shadow file `/body.typ`, preceded by the Typst helpers it uses (`wisch-signatures`, `wisch-qr`). Every built-in layout includes it with `#include "body.typ"` and the main file is compiled from `/main.typ`, so the relative include resolves to `/body.typ`.
 
 ## Fields printed by each layout
 

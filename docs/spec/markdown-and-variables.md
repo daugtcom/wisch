@@ -58,12 +58,17 @@ These use the generic Markdown directive syntax. Unknown directives produce a wa
 | `::pagebreak` | Start a new page. |
 | `:::signatures` … `:::` | A signature block that is never split across pages. |
 | `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
+| `::qr{value label size}` | A QR code generated locally and drawn as vector graphics. `value` is required and may contain placeholders. `label` is printed under the code. `size` is the width in millimetres (default 35, minimum 20, maximum 100). A link value (`http://`, `https://`, `mailto:` or `tel:`) prints its address under the code too. The code is always dark on light with a quiet zone, whatever the theme colours. A missing or blank value, an invalid size, an unresolved placeholder or a value too long for a QR code blocks export. "Copy as formatted text" keeps the label and value as readable text. |
 
 ```md
 :::signatures
 ::signature{party="{{ profile.name }}" name="Felix Beer" role="Managing Director"}
 ::signature{party="{{ counterparty.name }}"}
 :::
+```
+
+```md
+::qr{value="{{ profile.website }}" label="Book a call"}
 ```
 
 ## References
