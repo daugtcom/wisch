@@ -1,5 +1,5 @@
 //! Document history in `.wisch/history/` (docs/spec/history.md and
-//! history-format.md). Mirrors src/core/history.
+//! history-format.md). Used by the web app through src/core-wasm/history.ts.
 //!
 //! This file, `retention.rs` and `time.rs` only use filekit, `serde_json`
 //! and the shared sort order, so they can move into filekit if a second
@@ -264,7 +264,7 @@ pub async fn read_entry(
     entry_id: &str,
 ) -> Result<String> {
     let file = entry_location(storage, document_path, entry_id).await?;
-    Ok(storage::read_text(storage, &file).await?.text)
+    Ok(storage::read_text_keeping_bom(storage, &file).await?.text)
 }
 
 /// The path of the file that holds one entry.
@@ -622,7 +622,7 @@ mod tests {
 
     #[test]
     fn folder_ids_match_the_typescript_core() {
-        // Values from src/core/history/index.ts in Node 24.
+        // Values from the retired TypeScript core in Node 24.
         let cases = [
             ("bids/2026-12-stadt-wien/response.md", "response-eebf41f8"),
             ("Angebot Müller.MD", "angebot-mu-ller-25c0ccc2"),

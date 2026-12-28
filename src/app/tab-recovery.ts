@@ -1,4 +1,4 @@
-import type { StorageProvider, VersionTag } from '../core/storage'
+import type { StorageProvider, VersionTag } from '../storage'
 
 /** Stores live across route changes, and disappear when the page reloads. */
 const stores = new Map<string, TabRecoveryStore>()

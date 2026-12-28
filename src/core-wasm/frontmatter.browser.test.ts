@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { MemoryWorkspace, readText, writeText } from '../core/storage'
+import { MemoryWorkspace, readText, writeText } from '../storage'
 import { currentCore, loadCore, type FieldPath } from './index'
 
 beforeAll(async () => { await loadCore() })

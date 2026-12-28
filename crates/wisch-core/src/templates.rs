@@ -1,5 +1,6 @@
 //! Documents from templates, duplicates and "Save as template"
-//! (docs/spec/templates.md). Mirrors src/core/templates.
+//! (docs/spec/templates.md). Used by the web app through
+//! src/core-wasm/templates.ts.
 //!
 //! Every copy is created only if its target does not exist yet, so nothing
 //! is ever overwritten.
@@ -27,7 +28,7 @@ pub async fn create_from_template(
     target: &str,
 ) -> Result<Tag, TemplateError> {
     let template_path = format!("templates/{template_id}.md");
-    let Ok(template) = storage::read_text(storage, &template_path).await else {
+    let Ok(template) = storage::read_text_keeping_bom(storage, &template_path).await else {
         return Err(TemplateError::MissingTemplate(template_path));
     };
     let source = try_set_template_field(&template.text, template_id)?;
@@ -40,7 +41,7 @@ pub async fn duplicate_document(
     source_path: &str,
     target: &str,
 ) -> Result<Tag, TemplateError> {
-    let Ok(source) = storage::read_text(storage, source_path).await else {
+    let Ok(source) = storage::read_text_keeping_bom(storage, source_path).await else {
         return Err(TemplateError::NotFound(source_path.into()));
     };
     create(storage, target, &source.text).await
@@ -52,7 +53,7 @@ pub async fn save_as_template(
     document_path: &str,
     template_id: &str,
 ) -> Result<Tag, TemplateError> {
-    let Ok(document) = storage::read_text(storage, document_path).await else {
+    let Ok(document) = storage::read_text_keeping_bom(storage, document_path).await else {
         return Err(TemplateError::NotFound(document_path.into()));
     };
     let source = remove_template_field(&document.text);

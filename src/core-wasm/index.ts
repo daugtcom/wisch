@@ -3,19 +3,96 @@
  *
  * Synchronous, main-thread exports that rewrite the TS call sites in
  * `src/app/` and `src/render/` to use the Rust `wisch-core` functions
- * compiled to WASM, instead of the pure-function TS modules in `src/core/`.
+ * compiled to WASM.
  *
  * The implementation converts JSON-compatible values at the WASM boundary.
  */
 import * as glue from 'virtual:wisch-light-engine-glue'
 import url from 'virtual:wisch-light-engine-wasm'
-import type { StorageEntry, StorageEvent } from '../core/storage/provider'
-import type { HistoryEntry } from '../core/history/types'
-import type { CompareResult } from './history'
+import type { StorageEntry, StorageEvent } from '../storage/provider'
+import type {
+  CompareResult,
+  HistoryEntry,
+  PruneResult,
+  RecordJson,
+  RestoreOutcome,
+  StorageOutcome,
+  TemplateOutcome,
+} from './history'
+import type {
+  EntityKind,
+  MoveDocumentOutcome,
+  MoveOptionsJson,
+  RenameOutcome,
+} from './move'
 import { wasmModule } from './module'
 import type { WorkspaceDiagnostic, WorkspaceEntry, WorkspaceFile, WorkspaceKind, WorkspaceSettings } from './workspace'
+import type { AgentResult, AgentToolSchema, DocumentAnalysis as AgentDocumentAnalysis } from './agent-commands'
+import type { WriteAgentsMdResult } from './agents'
+
+export interface AgentCommandOptions {
+  browserLocale: string
+  /** ISO timestamp for history entries. */
+  now: string
+  /** Local date as YYYY-MM-DD for date defaults and placeholders. */
+  today: string
+}
+
+export interface AgentAnalyzeOptions {
+  path: string
+  /** Unsaved editor text; omitted to analyze the stored file. */
+  source?: string
+  versionTag?: string | null
+  browserLocale: string
+  today: string
+}
+
+export type ConflictChoice = 'keep-mine' | 'keep-theirs' | 'keep-copy'
+
+/** A file supplied to the document tracker: its text and version tag. */
+export type TrackerFile = { text: string; tag: string }
+export type TrackerFiles = Record<string, TrackerFile | null>
+
+export type TrackerEventJson =
+  | { type: 'reloaded'; source: string; versionTag: string | null }
+  | { type: 'conflict'; externalSource: string | null; externalVersionTag: string | null }
+
+export type TrackerStorageError = {
+  code?: string
+  path?: string
+  message?: string
+  actualVersionTag?: string | null
+}
+
+export type TrackerSaveResult =
+  | { kind: 'saved'; versionTag: VersionRef }
+  | { kind: 'conflict'; externalSource: string | null; externalVersionTag: string | null }
+  | { kind: 'error'; error: TrackerStorageError }
+
+export type TrackerResolveResult =
+  | { kind: 'resolved'; source: string; versionTag: VersionRef | null }
+  | { kind: 'error'; message: string }
+
+/** One step of a tracker operation: a file to read, or planned writes and the result. */
+export type TrackerStep<T> = { need: string } | { actions: CoreAction[]; result: T }
+
+/** The wasm-backed state machine for one open document. */
+export interface DocumentTrackerState {
+  path(): string
+  baseVersionTag(): string | null
+  savedSource(): string | null
+  isDirty(): boolean
+  edit(source: string): void
+  confirmTag(tag: string): void
+  duplicate(): DocumentTrackerState
+  free(): void
+  apply(events: StorageEvent[], files: TrackerFiles): TrackerStep<TrackerEventJson[]>
+  save(source: string, files: TrackerFiles): TrackerStep<TrackerSaveResult>
+  resolveConflict(choice: ConflictChoice, mine: string | null, files: TrackerFiles): TrackerStep<TrackerResolveResult>
+}
 
 export interface Core {
+  createDocumentTracker(path: string, file: TrackerFile | null): DocumentTrackerState
   workspaceIdentity(parts: number[][]): string
   classifyFile(path: string): WorkspaceFile
   /** An empty index. Its caller reads the files; see `createWorkspaceIndex`. */
@@ -24,6 +101,18 @@ export interface Core {
   historyEntries(documentPath: string, files: HistoryFiles): HistoryStep<HistoryEntry[]>
   historyEntryPath(documentPath: string, entryId: string, files: HistoryFiles): HistoryStep<string>
   compareSources(before: string, after: string, filename: string): CompareResult
+  recordEntry(documentPath: string, source: string, options: RecordJson, files: HistoryWriteFiles): WriteStep<StorageOutcome<HistoryEntry | null>>
+  renameDocumentHistory(from: string, to: string, files: HistoryWriteFiles): WriteStep<StorageOutcome<boolean>>
+  pruneEntries(documentPath: string, now: string, files: HistoryWriteFiles): WriteStep<StorageOutcome<PruneResult>>
+  restoreEntry(documentPath: string, entryId: string, expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
+  restoreField(documentPath: string, entryId: string, field: string, expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
+  restoreTextChanges(documentPath: string, entryId: string, selected: number[], expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
+  createFromTemplate(templateId: string, target: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
+  duplicateDocument(sourcePath: string, target: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
+  saveAsTemplate(documentPath: string, templateId: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
+  moveDocument(from: string, to: string, options: MoveOptionsJson, entries: StorageEntry[], files: HistoryWriteFiles): WriteStep<MoveDocumentOutcome>
+  renameEntity(kind: EntityKind, oldName: string, newName: string, updateReferences: boolean, entries: StorageEntry[], files: HistoryWriteFiles): WriteStep<RenameOutcome>
+  removeTemplateField(source: string): string
   parseDocument(source: string, file: string): ParsedDocument
   frontmatterRegion(source: string): FrontmatterRegion
   frontmatterFieldLine(source: string, field: string): number | null
@@ -55,6 +144,34 @@ export interface Core {
   parseTheme(source: unknown): { theme: Theme; diagnostics: ThemeDiagnostic[] }
   isBuiltinTheme(id: unknown): id is BuiltinThemeId
   builtinTheme(id: string): Theme | null
+  agentToolSchemas(): AgentToolSchema[]
+  agentCommand(
+    name: string,
+    input: unknown,
+    options: AgentCommandOptions,
+    entries: StorageEntry[],
+    files: HistoryWriteFiles,
+  ): WriteStep<AgentResult<unknown>>
+  agentAnalyze(
+    options: AgentAnalyzeOptions,
+    entries: StorageEntry[],
+    files: HistoryWriteFiles,
+  ): WriteStep<AgentResult<AgentDocumentAnalysis>>
+  agentDocumentPath(input: unknown): AgentResult<string>
+  agentsMdPath(): string
+  agentsMdMarker(): string
+  agentsFormatGuide(): string
+  agentsMdContent(guide?: string): string
+  agentFenceFor(content: string, language: string): string
+  buildCopyForAiText(input: unknown): string
+  extractMarkdownFromAiAnswer(answer: string): string
+  writeAgentsMd(content: string, files: HistoryWriteFiles): WriteStep<WriteAgentsMdResult>
+  collectCopyForAiText(
+    files: readonly WorkspaceFile[],
+    documentPath: string,
+    source: string,
+    supplied: HistoryWriteFiles,
+  ): WriteStep<string>
 }
 
 export interface WorkspaceSnapshot {
@@ -83,6 +200,32 @@ export type HistoryStep<T> =
   | { value: T }
   | { error: { code: 'not-found' | 'invalid-path'; path: string } }
   | { corrupt: string }
+
+/**
+ * A file read for a planned operation: its text (with a Markdown BOM kept)
+ * or its bytes in base64, and its version tag.
+ */
+export type HistoryFile =
+  | { text: string; tag: string }
+  | { base64: string; tag: string }
+export type HistoryWriteFiles = Record<string, HistoryFile | null>
+
+/** How a planned write names the version it expects to replace. */
+export type VersionRef =
+  | { kind: 'any' }
+  | { kind: 'absent' }
+  | { kind: 'tag'; tag: string }
+  | { kind: 'action'; index: number }
+
+/** One write or delete of a planned operation, in order. */
+export type CoreAction =
+  | { kind: 'write'; path: string; text: string; expect: VersionRef }
+  | { kind: 'write'; path: string; base64: string; expect: VersionRef }
+  | { kind: 'delete'; path: string; expect: VersionRef; ignoreNotFound: boolean }
+
+export type WriteStep<T> =
+  | { need: string }
+  | { actions: CoreAction[]; result: T | { corrupt: string } }
 
 export interface ActiveSettings {
   profile: string | null
@@ -169,7 +312,7 @@ export type BuiltinThemeId = 'classic' | 'modern' | 'compact'
 /** Maps a 1-based Typst output line to the 1-based Markdown body line it came from. */
 export type LineMap = Record<number, number>
 
-/** Layout field types (mirrors `src/core/layouts/fields.ts`). */
+/** Layout field types (see `docs/spec/layout-fields.md`). */
 export type LayoutFieldType = 'string' | 'text' | 'number' | 'date' | 'boolean' | 'list' | 'object'
 
 export interface LayoutField {
@@ -198,7 +341,7 @@ export interface Theme {
   spacing: { paragraph: number; margin: { top: number; right: number; bottom: number; left: number } }
 }
 
-/** Shared layout error code (mirrors `src/core/layouts/fields.ts`). */
+/** Shared layout error code. */
 export const INVALID_LAYOUT_FIELDS_CODE = 'invalid-layout-fields'
 
 /** Ids of the built-in layouts. */
@@ -261,7 +404,36 @@ function workspaceIndexState(): WorkspaceIndexState {
   }
 }
 
+function documentTrackerState(path: string, file: TrackerFile | null): DocumentTrackerState {
+  const initialFiles = JSON.stringify({ [path]: file })
+  const initial = module.guard(() => {
+    try {
+      return new glue.DocumentTracker(path, initialFiles)
+    } catch (error) {
+      if (typeof error === 'string') throw new Error(error, { cause: error })
+      throw error
+    }
+  })
+  const wrap = (tracker: glue.DocumentTracker): DocumentTrackerState => ({
+    path: () => module.guard(() => tracker.path()),
+    baseVersionTag: () => module.guard(() => tracker.baseVersionTag() ?? null),
+    savedSource: () => module.guard(() => tracker.savedSource() ?? null),
+    isDirty: () => module.guard(() => tracker.isDirty()),
+    edit: source => module.guard(() => tracker.edit(source)),
+    confirmTag: tag => module.guard(() => tracker.confirmTag(tag)),
+    duplicate: () => wrap(module.guard(() => tracker.duplicate())),
+    free: () => tracker.free(),
+    apply: (events, supplied) => JSON.parse(module.guard(() => tracker.apply(JSON.stringify(events), JSON.stringify(supplied)))),
+    save: (source, supplied) => JSON.parse(module.guard(() => tracker.save(source, JSON.stringify(supplied)))),
+    resolveConflict: (choice, mine, supplied) => JSON.parse(
+      module.guard(() => tracker.resolveConflict(choice, mine, JSON.stringify(supplied))),
+    ),
+  })
+  return wrap(initial)
+}
+
 const core: Core = {
+  createDocumentTracker: (path, file) => documentTrackerState(path, file),
   workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts.map(part => new Uint8Array(part)))).toString(),
 
   classifyFile: path => JSON.parse(module.guard(() => glue.classifyFile(path))),
@@ -269,6 +441,18 @@ const core: Core = {
   historyEntries: (documentPath, files) => JSON.parse(module.guard(() => glue.history_entries(documentPath, JSON.stringify(files)))),
   historyEntryPath: (documentPath, entryId, files) => JSON.parse(module.guard(() => glue.history_entry_path(documentPath, entryId, JSON.stringify(files)))),
   compareSources: (before, after, filename) => JSON.parse(module.guard(() => glue.compare_sources(before, after, filename))),
+  recordEntry: (documentPath, source, options, files) => JSON.parse(module.guard(() => glue.recordEntry(documentPath, source, JSON.stringify(options), JSON.stringify(files)))),
+  renameDocumentHistory: (from, to, files) => JSON.parse(module.guard(() => glue.renameDocumentHistory(from, to, JSON.stringify(files)))),
+  pruneEntries: (documentPath, now, files) => JSON.parse(module.guard(() => glue.pruneEntries(documentPath, JSON.stringify({ now }), JSON.stringify(files)))),
+  restoreEntry: (documentPath, entryId, expected, now, files) => JSON.parse(module.guard(() => glue.restoreEntry(documentPath, entryId, JSON.stringify({ expected, now }), JSON.stringify(files)))),
+  restoreField: (documentPath, entryId, field, expected, now, files) => JSON.parse(module.guard(() => glue.restoreField(documentPath, entryId, JSON.stringify({ field, expected, now }), JSON.stringify(files)))),
+  restoreTextChanges: (documentPath, entryId, selected, expected, now, files) => JSON.parse(module.guard(() => glue.restoreTextChanges(documentPath, entryId, JSON.stringify({ selected, expected, now }), JSON.stringify(files)))),
+  createFromTemplate: (templateId, target, files) => JSON.parse(module.guard(() => glue.createFromTemplate(templateId, target, JSON.stringify(files)))),
+  duplicateDocument: (sourcePath, target, files) => JSON.parse(module.guard(() => glue.duplicateDocument(sourcePath, target, JSON.stringify(files)))),
+  saveAsTemplate: (documentPath, templateId, files) => JSON.parse(module.guard(() => glue.saveAsTemplate(documentPath, templateId, JSON.stringify(files)))),
+  moveDocument: (from, to, options, entries, files) => JSON.parse(module.guard(() => glue.moveDocument(from, to, JSON.stringify(options), JSON.stringify(entries), JSON.stringify(files)))),
+  renameEntity: (kind, oldName, newName, updateReferences, entries, files) => JSON.parse(module.guard(() => glue.renameEntity(kind, oldName, newName, updateReferences, JSON.stringify(entries), JSON.stringify(files)))),
+  removeTemplateField: source => module.guard(() => glue.remove_template_field(source)),
 
   parseDocument: (source, file) => JSON.parse(module.guard(() => glue.parse_document(source, file))),
   frontmatterRegion: source => JSON.parse(module.guard(() => glue.frontmatter_region(source))),
@@ -386,6 +570,31 @@ const core: Core = {
     const result = module.guard(() => glue.builtin_theme(id))
     return result == null ? null : (JSON.parse(result) as Theme)
   },
+
+  agentToolSchemas: () => JSON.parse(module.guard(() => glue.agentToolSchemas())),
+  agentCommand: (name, input, options, entries, files) => JSON.parse(module.guard(() =>
+    glue.agentCommand(
+      name,
+      JSON.stringify(input ?? null),
+      JSON.stringify(options),
+      JSON.stringify(entries),
+      JSON.stringify(files),
+    ))),
+  agentAnalyze: (options, entries, files) => JSON.parse(module.guard(() =>
+    glue.agentAnalyze(JSON.stringify(options), JSON.stringify(entries), JSON.stringify(files)))),
+  agentDocumentPath: input => JSON.parse(module.guard(() =>
+    glue.agentDocumentPath(JSON.stringify(input ?? null)))),
+  agentsMdPath: () => module.guard(() => glue.agentsMdPath()),
+  agentsMdMarker: () => module.guard(() => glue.agentsMdMarker()),
+  agentsFormatGuide: () => module.guard(() => glue.agentsFormatGuide()),
+  agentsMdContent: guide => module.guard(() => glue.agentsMdContent(guide)),
+  agentFenceFor: (content, language) => module.guard(() => glue.agentFenceFor(content, language)),
+  buildCopyForAiText: input => module.guard(() => glue.buildCopyForAiText(JSON.stringify(input))),
+  extractMarkdownFromAiAnswer: answer => module.guard(() => glue.extractMarkdownFromAiAnswer(answer)),
+  writeAgentsMd: (content, files) => JSON.parse(module.guard(() =>
+    glue.writeAgentsMd(content, JSON.stringify(files)))),
+  collectCopyForAiText: (files, documentPath, source, supplied) => JSON.parse(module.guard(() =>
+    glue.collectCopyForAiText(JSON.stringify(files), documentPath, source, JSON.stringify(supplied)))),
 }
 
 /** A calendar day in the user's time zone, without a conversion to UTC. */

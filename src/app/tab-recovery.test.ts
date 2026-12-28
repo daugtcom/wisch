@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { MemoryWorkspace } from '../core/storage'
+import { MemoryWorkspace } from '../storage'
 import { tabRecoveryStore } from './tab-recovery'
 
 it('retires all drafts for the bookmark when another draft cannot be verified', async () => {

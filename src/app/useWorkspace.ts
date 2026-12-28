@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { StorageProvider } from '../core/storage'
+import type { StorageProvider } from '../storage'
 import { createWorkspaceIndex, type WorkspaceFile, type WorkspaceIndex } from '../core-wasm/workspace'
 import { openWorkspace, type Opened } from './workspaces'
 

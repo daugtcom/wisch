@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  AGENT_COMMAND_SCHEMAS,
+  agentCommandSchemas,
   type AgentResult,
   type ReadFileResult,
   type RenderOutput,
   type WriteResult,
-} from '../../core/agent-commands'
+} from '../../core-wasm/agent-commands'
 import { listEntries } from '../../core-wasm/history'
-import { MemoryWorkspace } from '../../core/storage'
-import type { StorageProvider } from '../../core/storage'
+import { MemoryWorkspace } from '../../storage'
+import type { StorageProvider } from '../../storage'
 import { createWorkspaceIndex } from '../../core-wasm/workspace'
 import {
   createWebMcpBridge,
@@ -100,9 +100,10 @@ describe('WebMCP bridge registration', () => {
   it('feature-detects navigator.modelContext and registers all 12 tools with guide pointers', async () => {
     const { fake, bridge } = await setup()
     expect(findModelContext()).toBe(fake)
-    expect([...fake.tools.keys()]).toEqual(AGENT_COMMAND_SCHEMAS.map(schema => schema.name))
+    const schemas = agentCommandSchemas()
+    expect([...fake.tools.keys()]).toEqual(schemas.map(schema => schema.name))
 
-    for (const schema of AGENT_COMMAND_SCHEMAS) {
+    for (const schema of schemas) {
       const tool = fake.tools.get(schema.name)!
       expect(tool.description.startsWith(schema.description)).toBe(true)
       expect(tool.description).toMatch(/format guide/i)
@@ -169,6 +170,22 @@ describe('WebMCP bridge tool execution', () => {
     })
     expect(snapshot.activity[0]).toMatchObject({ tool: 'set_field', status: 'ok', path: 'doc.md' })
     expect(edits).toHaveBeenCalledWith({ path: 'doc.md', before: DEFAULT_DOC, after: text, tool: 'set_field' })
+  })
+
+  it('aborts a tool call whose signal is already aborted', async () => {
+    const { fake, bridge, provider } = await setup()
+    const controller = new AbortController()
+    controller.abort()
+    const tool = fake.tools.get('set_field')!
+    await expect(tool.execute({
+      path: 'doc.md',
+      baseVersionTag: 'm1',
+      field: 'title',
+      value: 'Never',
+    }, { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(await fileText(provider, 'doc.md')).toBe(DEFAULT_DOC)
+    expect(bridge.getSnapshot().lastEdit).toBeNull()
+    expect(bridge.getSnapshot().activity).toEqual([])
   })
 
   it('rejects a stale version tag without changing the file', async () => {

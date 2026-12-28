@@ -3,7 +3,7 @@
  * a source line, a form field or a workspace file, plus the ordering and
  * grouping the problems list shows. Pure, so it can be unit tested.
  */
-import type { DiagnosticSeverity, DiagnosticSource } from '../core/diagnostics'
+import type { DiagnosticSeverity, DiagnosticSource } from '../diagnostics'
 
 export type ProblemSource = DiagnosticSource | 'render'
 

@@ -1,5 +1,5 @@
 //! Fill placeholders in a document body (docs/spec/markdown-and-variables.md).
-//! Mirrors src/core/placeholders, with MiniJinja instead of Liquid.
+//! Mirrors the retired TypeScript core, with MiniJinja instead of Liquid.
 //!
 //! The engine is sandboxed: no loaders, so no includes or imports; only the
 //! filters in `filters.rs`; fuel bounds the work and memory; the output size

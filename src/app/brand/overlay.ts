@@ -3,7 +3,7 @@
  * by the Brand area to render live previews through the real pipeline before
  * an edit has been saved. Writes and deletes still go to the real provider.
  */
-import { normalizePath, type StorageProvider } from '../../core/storage'
+import { normalizePath, type StorageProvider } from '../../storage'
 
 export type OverrideContent = string | Uint8Array
 

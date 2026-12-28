@@ -1,7 +1,7 @@
-import { normalizePath } from '../core/storage'
+import { normalizePath } from './index'
 import type {
   StorageEntry, StorageEvent, StorageListener, StorageProvider, StorageResult, VersionTag,
-} from '../core/storage'
+} from './index'
 
 /**
  * Posted on the workspace's BroadcastChannel after a change. Receivers re-read

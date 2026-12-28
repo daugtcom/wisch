@@ -1,5 +1,5 @@
 //! Text helpers over the filekit `Storage` trait. Mirrors `readText` and
-//! `writeText` in src/core/storage/provider.ts.
+//! `writeText` in the retired TypeScript core
 //!
 //! Workspaces, history and agent commands use any `Storage`: a folder, the
 //! in-memory store, or later browser storage. Every write passes the
@@ -22,6 +22,28 @@ pub async fn read_text(storage: &impl Storage, path: &str) -> Result<Text, Error
         text: decode(&file.bytes),
         tag: file.tag,
     })
+}
+
+/// Read a file as the web app's `readText` does: a leading byte order mark is
+/// kept for Markdown files, so an edit can write it back, and dropped for
+/// other files such as JSON.
+pub async fn read_text_keeping_bom(storage: &impl Storage, path: &str) -> Result<Text, Error> {
+    let file = storage.read(path).await?;
+    let text = if path.to_ascii_lowercase().ends_with(".md") {
+        decode_keeping_bom(&file.bytes)
+    } else {
+        decode(&file.bytes)
+    };
+    Ok(Text {
+        text,
+        tag: file.tag,
+    })
+}
+
+/// Decode UTF-8 like `TextDecoder`: invalid bytes become U+FFFD and a
+/// leading byte order mark is kept.
+pub fn decode_keeping_bom(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 pub async fn write_text(

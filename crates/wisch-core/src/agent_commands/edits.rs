@@ -1,5 +1,5 @@
 //! Edits that keep every other byte of a document. Mirrors
-//! src/core/agent-commands/edits.ts.
+//! the retired TypeScript core
 use super::error::{AgentError, Code};
 use crate::document;
 use serde_json::{Value, json};

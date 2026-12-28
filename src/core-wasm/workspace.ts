@@ -2,7 +2,7 @@
  * The live index of one workspace. wisch-core classifies, sorts, parses
  * `wisch.json` and resolves names; this file reads and watches the provider.
  */
-import { readText, type StorageEvent, type StorageProvider, type Unsubscribe } from '../core/storage/provider'
+import { readText, type StorageEvent, type StorageProvider, type Unsubscribe } from '../storage/provider'
 import { currentCore, loadCore, type PaperFormat } from './index'
 
 /**

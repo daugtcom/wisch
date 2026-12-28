@@ -8,32 +8,33 @@ and, through WebAssembly, the web app. Files come through the filekit
 `Storage` trait (a folder, memory, later browser storage) and the time
 through the caller.
 
-The TypeScript core in `src/core` is the reference. Modules mirror it:
+The former TypeScript core has been retired; its behaviour is now defined by this
+crate and its recorded fixtures:
 
-| Rust | TypeScript |
+| Module | Responsibility |
 |---|---|
-| `document/` | `frontmatter/parse.ts`, `validate.ts`, `record.ts` |
-| `diagnostics.rs` | `diagnostics/` |
-| `settings.rs` | `settings/resolve.ts` |
-| `formulas/` | `formulas/` |
-| `placeholders/` | `placeholders/` (MiniJinja instead of Liquid) |
-| `markdown/` | `markdown/` (`markdown` crate plus our directives) |
-| `theme/` | `theme/` |
-| `layouts/` | `layouts/` (the `.typ` files are shared) |
-| `assets.rs` | `assets/resolve.ts` |
-| `workspace/` | the former `workspace/index.ts`: `classifyFile`, suggestions, the live index |
-| `pipeline.rs` | `analyzeSource` in `agent-commands/analyze.ts`, `pipeline/index.ts` |
-| `render.rs` | the Typst worker (Typst 0.14.2, in memory) |
+| `document/` | frontmatter parsing, validation and recording |
+| `diagnostics.rs` | shared diagnostic shape, sorting and export gate |
+| `settings.rs` | settings defaults and workspace resolution |
+| `formulas/` | exact formula evaluation |
+| `placeholders/` | MiniJinja templates |
+| `markdown/` | Markdown to Typst and HTML |
+| `theme/` | theme parsing and Typst preamble |
+| `layouts/` | layout field declarations and built-in `.typ` layouts |
+| `assets.rs` | media and theme asset resolution |
+| `workspace/` | file classification, suggestions and the live index |
+| `pipeline.rs` | document analysis and Typst project composition |
+| `render.rs` | the Typst compiler (Typst 0.14.2, in memory) |
 | `wasm.rs` | the browser interface: `new Engine(fonts)`, `check`, `render` |
-| `storage.rs` | `readText` and `writeText` in `storage/provider.ts`, over filekit |
-| `history/` | `history/` (with a port of jsdiff's `diffWordsWithSpace`) |
-| `sync/` | `sync/`: outside changes, conflicts, recovery drafts |
-| `move_files/` | `move/` (`move` is a Rust keyword) |
-| `templates.rs` | `templates/` |
-| `workspace_zip/` | `workspace-zip/` (its own small ZIP reader and writer) |
-| `agents/` | `agents/`, with a format guide for MiniJinja |
-| `agent_commands/` | `agent-commands/` |
-| `collation.rs` | `localeCompare`, used for sorting |
+| `storage.rs` | storage text helpers over filekit |
+| `history/` | document history (with a port of jsdiff's `diffWordsWithSpace`) |
+| `sync/` | outside changes, conflicts and recovery drafts |
+| `move_files/` | moving documents and renaming entities |
+| `templates.rs` | templates, duplicates and save as template |
+| `workspace_zip/` | workspace ZIP export and import |
+| `agents/` | format guide, copy for AI, paste from AI and AGENTS.md |
+| `agent_commands/` | the twelve agent tools |
+| `collation.rs` | locale-aware sorting |
 
 The shared crates `frontmatter` (YAML edits that keep comments and layout) and
 `numbers` (exact decimals, number, money and date formats) contain no Wisch
@@ -43,35 +44,25 @@ rules.
 
 ```sh
 cargo test --workspace --all-features   # includes the reference replay
-node scripts/compare-pdfs.mjs           # PDF text of the samples, after the tests
-node scripts/compare-engines.mjs        # both engines on fixtures/core/compare-cases.json
-npx vitest run --config scripts/interop.config.mjs   # history across cores, after the tests
+node scripts/compare-pdfs.mjs           # PDF text of the frozen samples, after the tests
 node scripts/wasm-size.mjs              # browser download size
 node scripts/wasm-check.mjs             # the browser engine survives deep input, after wasm-size
 ```
 
-`compare-engines.mjs` runs the same cases through the TypeScript core and
-the Rust core (`examples/compare.rs`) and prints which agree. A case that is
-meant to differ says why in `differs`; any other difference fails. Add a
-case whenever a bug is found in either engine.
+The fixtures in `fixtures/core/` are frozen from the retired TypeScript core
+and the scripts that recorded them are gone. `tests/reference.rs` replays
+every call in `calls.jsonl`; the `frontmatter` crate replays the YAML edit
+calls, and `tests/reference_workspace.rs` the calls of the workspace, history,
+move, template and agent parts (pure functions; the ones that use storage are
+covered by the ported tests). `tests/pdf.rs` runs the recorded sample
+documents through the whole pipeline, compares `main.typ`, `body.typ`,
+settings and problems, and writes the PDFs that `compare-pdfs.mjs` checks.
+`agent-schemas.json` is the recorded schema list; `schemas.json` in
+`src/agent_commands/` is the single source of truth.
 
-`npx vitest run --config scripts/fixtures.config.mjs` records every call to
-the reference functions made by the TypeScript tests into
-`fixtures/core/calls.jsonl`, and renders the sample documents (the spec
-examples and the longer ones in `scripts/samples/`) into
-`fixtures/core/samples.json`. `tests/reference.rs` replays every call; the
-`frontmatter` crate replays the YAML edit calls, and
-`tests/reference_workspace.rs` the calls of the workspace, history, move,
-template and agent parts (pure functions; the ones that use storage are
-covered by the ported tests). `tests/pdf.rs` runs the samples through the
-whole pipeline, compares `main.typ`, `body.typ`, settings and problems, and
-writes the PDFs that `compare-pdfs.mjs` checks. The same run records the
-agent tool schemas into `fixtures/core/agent-schemas.json`.
-
-`scripts/interop.test.mjs` lets the TypeScript core write a real folder with
-history and a ZIP into `fixtures/core/interop/`; `tests/interop.rs` reads
-them with filekit's `Folder`, goes on writing, and writes its own into
-`target/interop/`, which the second TypeScript test reads and extends.
+`tests/interop.rs` reads the frozen TypeScript folder and ZIP in
+`fixtures/core/interop/` with filekit's `Folder`, goes on writing, and writes
+its own output into `target/interop/`.
 
 ## In the web app
 
@@ -82,10 +73,9 @@ worker. It asks for the workspace files it reads and is called again with
 them, so no other file is read, and a PDF is typeset from exactly the files
 that were checked.
 
-`src/core` still holds the workspace logic the app uses (history, sync,
-templates, moving, ZIP and the agents' writing tools) and the older check and
-render pipeline, which the app no longer calls and which the reference tests
-here replay.
+History, sync, templates, moving and the agents' tools go through
+`src/core-wasm` to this crate; storage provider types and `MemoryWorkspace`
+live in `src/storage/`.
 
 ## Templates
 
@@ -183,8 +173,8 @@ let result = commands.call("set_field", &input).await;  // {ok, value} or {ok: f
 do and returns the same JSON; the PDF and page images are base64 strings.
 Each tool is also a method (`commands.validate(&input)`, …), and
 `render_preview` and `prepare_export` return the bytes directly.
-`tool_schemas()` is `schemas.json`, generated from
-`src/core/agent-commands/schemas.ts` and checked against the recording.
+`tool_schemas()` is `schemas.json` in this folder, the single source of truth
+(checked against the recorded fixture).
 There is no tool for "Mark as sent": it is a human action.
 
 The other modules, for the app and the command line:
@@ -292,7 +282,11 @@ their pure functions replay without a difference):
     is worded by `serde_json`.
 18. Restoring takes the time as a parameter and edits a restored list item
     or removed field in place, keeping comments; TypeScript rewrites the
-    whole frontmatter there.
+    whole frontmatter there. Before overwriting, a restore records the
+    current source as an automatic `idle` entry (skipped when it equals the
+    latest entry), so text that was never recorded survives. Restoring text
+    changes into a document without frontmatter replaces its body;
+    TypeScript appended the restored body to the old text.
 19. The top-level `template` field is found through the YAML syntax tree,
     so a quoted key or a comment under the value is handled too; TypeScript
     reads the indentation of lines. Both leave nested keys alone and take
@@ -335,13 +329,14 @@ Small differences that are not fixed yet, with what people see:
   mapping, or changing an anchored value. The edit fails and the source stays
   unchanged; the TypeScript core makes the edit and drops the comment.
 
-## TypeScript tests without a Rust counterpart
+## Retired TypeScript tests
 
-All other test cases of the ported parts are covered by the recorded calls or
-by the Rust tests in `tests/`.
+The TypeScript tests in the former core were retired with it. Test cases
+of the ported parts are covered by the recorded calls or by the Rust tests in
+`tests/`. The following had no Rust counterpart and were dropped:
 
 - `diagnostics.test.ts`, the three `DIAGNOSTIC_CODES` tests: the code registry
-  is editor metadata. The blocking rule itself is replayed through every
+  was editor metadata. The blocking rule itself is replayed through every
   recorded `isBlocking` and `canExport` call.
 - `pipeline.test.ts`, "counts PDF pages from the page tree": Typst reports the
   page count directly.
@@ -352,16 +347,22 @@ by the Rust tests in `tests/`.
 - `layouts/builtin/builtin.test.ts` and `pipeline.test.ts` compile layouts
   with every built-in theme through typst.ts. Rust compiles the eight sample
   documents, which cover every built-in layout with the default theme.
+- `markdown/typst-roundtrip.test.ts` compiles one set of Markdown escape
+  lines through typst.ts. The conversion is replayed from `calls.jsonl` and
+  the Rust compiler typesets the recorded sample documents.
 - `workspace/index.test.ts`, "stops updating after dispose": the Rust index
   changes only when the caller applies events, and dropping it is the
   dispose.
-- `sync/recovery.storage.test.ts`, "uses globalThis.localStorage when no
-  storage is injected": there is no global storage in Rust.
-- `storage/memory.test.ts` and `storage/contract.ts` test the TypeScript
-  providers; filekit has its own contract tests for `Memory` and `Folder`.
+- `index.test.ts` (`documentLabel`): the same label rules are checked in the
+  app's `documents.test.ts` and in the recorded `parseDocument` calls.
 
-The 205 other test cases of the workspace, sync, history, move, templates,
-workspace ZIP, agents and agent command tests have Rust counterparts with
-the same names in `tests/`, plus Rust-only tests for the differences above,
-for stale edits through every tool and for failures between a document
-write and its history entry.
+The recovery tests moved with the live TypeScript recovery stores to
+`src/sync/`; the Rust counterparts remain in `tests/sync.rs`. The storage
+provider contract and `MemoryWorkspace` tests moved to `src/storage/`.
+filekit has its own contract tests for `Memory` and `Folder`.
+
+The 205 test cases of the workspace, sync, history, move, templates, workspace
+ZIP, agents and agent command tests have Rust counterparts with the same names
+in `tests/`, plus Rust-only tests for the differences above, for stale edits
+through every tool and for failures between a document write and its history
+entry.

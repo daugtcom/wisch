@@ -1,9 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { recordEntry, type HistoryEntry, type HistoryEntryKind } from '../core/history'
-import { listEntries, compareEntries, latestSentEntry, type CompareResult } from '../core-wasm/history'
-import { restoreEntry, restoreField, restoreTextChanges } from '../core/history/restore'
-import type { StorageProvider } from '../core/storage'
+import { recordEntry, type HistoryEntry, type HistoryEntryKind } from '../core-wasm/history'
+import { listEntries, compareEntries, latestSentEntry, restoreEntry, restoreField, restoreTextChanges, type CompareResult } from '../core-wasm/history'
+import type { StorageProvider } from '../storage'
 import {
   buildDiffView,
   formatHistoryTime,

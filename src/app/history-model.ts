@@ -2,7 +2,7 @@
  * Pure view model for the History panel: entry labels and times, and the
  * changed-fields-first / word-level text diff built from a CompareResult.
  */
-import type { HistoryEntry, HistoryEntryKind } from '../core/history'
+import type { HistoryEntry, HistoryEntryKind } from '../core-wasm/history'
 import type { CompareResult, FieldChange } from '../core-wasm/history'
 
 export const HISTORY_KIND_LABEL: Record<HistoryEntryKind, string> = {

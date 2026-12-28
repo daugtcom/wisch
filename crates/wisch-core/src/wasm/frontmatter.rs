@@ -99,3 +99,8 @@ pub fn record_settings(source: &str, file: &str, active: &str) -> Result<String,
 pub fn set_template_field(source: &str, id: &str) -> Result<String, String> {
     templates::try_set_template_field(source, id).map_err(|error| error.to_string())
 }
+
+#[wasm_bindgen]
+pub fn remove_template_field(source: &str) -> String {
+    templates::remove_template_field(source)
+}

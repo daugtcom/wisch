@@ -1,8 +1,8 @@
 //! The twelve agent tools (docs/spec/agents.md and agent-commands.md), for
 //! the command line tool, the MCP server and WebMCP in the browser.
-//! Mirrors src/core/agent-commands: the same names, JSON input and output
+//! Mirrors the retired TypeScript core: the same names, JSON input and output
 //! shapes and error codes, and the same schemas (`schemas.json` is
-//! generated from src/core/agent-commands/schemas.ts).
+//! generated from the retired TypeScript core).
 //!
 //! Every write takes `baseVersionTag` and goes through storage with that
 //! tag, so an agent can never overwrite a newer file: a mismatch writes
@@ -14,10 +14,10 @@
 mod analyze;
 pub(crate) mod edits;
 mod error;
-mod input;
+pub(crate) mod input;
 mod tools;
 
-pub use analyze::{Analyzed, analyze_document};
+pub use analyze::{Analyzed, analyze_document, analyze_source};
 pub use edits::{add_template_field, replace_exact_text, set_frontmatter_field};
 pub use error::{AgentError, Code};
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MemoryWorkspace } from '../../core/storage/memory'
-import type { StorageProvider } from '../../core/storage/provider'
+import { MemoryWorkspace } from '../../storage/memory'
+import type { StorageProvider } from '../../storage/provider'
 import { createEngineWorkspace, sameInputs, type EngineInput, type EngineOutput, type Ticket } from './workspace'
 
 const bytes = (text: string) => new TextEncoder().encode(text)

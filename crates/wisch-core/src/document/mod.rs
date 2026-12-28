@@ -1,4 +1,4 @@
-//! A document's frontmatter and body. Mirrors src/core/frontmatter:
+//! A document's frontmatter and body. Mirrors the retired TypeScript core:
 //! `parse.ts` (here `parse`), `validate.ts` and `record.ts`.
 mod record;
 mod validate;

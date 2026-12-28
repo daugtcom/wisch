@@ -1,5 +1,5 @@
 //! Formula syntax: tokens and the expression tree. Mirrors
-//! src/core/formulas/expression.ts.
+//! the retired TypeScript core
 //!
 //! A formula is arithmetic (`+ - * /`, parentheses, unary minus) on
 //! numbers, dotted field names and the calls `sum(list, expr)` and

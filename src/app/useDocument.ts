@@ -1,16 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { recordEntry } from '../core/history'
+import { recordEntry } from '../core-wasm/history'
 import { listEntries } from '../core-wasm/history'
-import { readText, type StorageProvider, type VersionTag } from '../core/storage'
-import {
-  listRecoveryDrafts,
-  LocalStorageRecoveryStore,
-  saveRecoveryDraft,
-  trackDocument,
-  type DocumentTracker,
-  type RecoveryStore,
-  type TrackEvent,
-} from '../core/sync'
+import { readText, type StorageProvider, type VersionTag } from '../storage'
+import { listRecoveryDrafts, LocalStorageRecoveryStore, saveRecoveryDraft, type RecoveryStore } from '../sync'
+import { trackDocument, type DocumentTracker, type TrackEvent } from '../core-wasm/track'
 import type { WorkspaceIndex } from '../core-wasm/workspace'
 import { applyFirstSaveSettings, settingsForFirstSave } from './save-settings'
 import { tabRecoveryStore, TabRecoveryStore } from './tab-recovery'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace } from '../core/storage/memory'
+import { MemoryWorkspace } from '../storage/memory'
 import { createWorkspaceIndex } from '../core-wasm/workspace'
 import { currentCore } from '../core-wasm'
 import {

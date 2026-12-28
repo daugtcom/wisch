@@ -1,8 +1,10 @@
 # Agent commands
 
-Status: implementation of [Agents](agents.md). Pure TypeScript in `src/core/agent-commands/`; no WebMCP or browser dependency.
+Status: implementation of [Agents](agents.md). The Rust implementation lives in `crates/wisch-core/src/agent_commands/`; `src/core-wasm/agent-commands.ts` exposes it through the main-thread wasm module, with no WebMCP or browser dependency. Rendering stays in the app's worker engine.
 
-`createAgentCommands({ provider, index?, render?, browserLocale?, now? })` returns the 12 tools below. Each tool is an async function named exactly like the tool, returns `{ ok: true, value }` or `{ ok: false, error }`, and never throws. `AGENT_TOOL_SCHEMAS` (also `AGENT_COMMAND_SCHEMAS`) exports a JSON-schema-like `{ name, description, inputSchema, outputSchema }` for every tool for WebMCP registration.
+`createAgentCommands({ provider, render?, analyze?, browserLocale?, now? })` returns the 12 tools below. Each tool is an async function named exactly like the tool, returns `{ ok: true, value }` or `{ ok: false, error }`, and never throws. `agentCommandSchemas()` returns a JSON-schema-like `{ name, description, inputSchema, outputSchema }` for every tool for WebMCP registration (from `crates/wisch-core/src/agent_commands/schemas.json`).
+
+The facade in `src/core-wasm/agent-commands.ts` calls the Rust core through synchronous wasm exports that ask for one file at a time and return planned writes; the facade reads the files and runs the writes with the provider's version checks. No async wasm export can be left pending by a trap.
 
 ## Version tags and stale writes
 
@@ -34,7 +36,7 @@ Document edits (`set_field`, `replace_text`, `write_document`) record a history 
 
 ## Rendering boundary
 
-Core never imports a browser engine. `render(request)` receives a `DocumentAnalysis`: path, source, version tag, frontmatter `data` and formula-computed `computed`, rendered `markdown`, `typst`, resolved `settings`, selected `profile`, parsed `theme`, `layout` source and `LayoutDeclaration`, resolved `assets` (media/font bytes), `diagnostics`, `canExport` and `blocking`. It returns `{ pdf: Uint8Array, pageCount, pages: Uint8Array[], warnings: string[] }`. A missing callback yields `not-supported`; a thrown renderer error yields `render-failed`.
+Core never imports a browser engine. `render(request)` receives a `DocumentAnalysis`: path, source, version tag, frontmatter `data` and formula-computed `computed`, rendered `markdown`, `typst`, resolved `settings`, selected `profile`, parsed `theme`, `layout` source and `LayoutDeclaration`, resolved `assets` (media/font bytes), `diagnostics`, `canExport` and `blocking`. It returns `{ pdf: Uint8Array, pageCount, pages: Uint8Array[], warnings: string[] }`. A missing callback yields `not-supported`; a thrown renderer error yields `render-failed`. The main-thread wasm facade checks with the injected engine checker (or the Rust pipeline) and calls the injected render callback, so no async wasm export has to stay pending.
 
 ## Error codes
 

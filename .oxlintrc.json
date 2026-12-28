@@ -52,40 +52,6 @@
   "overrides": [
     {
       "files": [
-        "src/core/**"
-      ],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": [
-                  "react",
-                  "react-dom",
-                  "react/*",
-                  "@tanstack/*",
-                  "@base-ui*"
-                ],
-                "message": "src/core is the framework-free document engine."
-              },
-              {
-                "group": [
-                  "**/render/**",
-                  "**/storage/opfs*",
-                  "**/storage/folder*",
-                  "**/storage/handles*",
-                  "**/routes/**"
-                ],
-                "message": "src/core must not depend on browser or UI code."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "e2e/**"
       ],
       "rules": {

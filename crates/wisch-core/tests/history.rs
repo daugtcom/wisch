@@ -1,4 +1,4 @@
-//! Counterparts of src/core/history/history.test.ts, compare.test.ts and
+//! Counterparts of the retired TypeScript core, compare.test.ts and
 //! restore.test.ts. Test names follow the TypeScript `it` descriptions.
 mod common;
 
@@ -1337,10 +1337,32 @@ mod restore {
             .collect();
         assert!(sources.contains(&"# Typed outside Wisch\n".to_owned()));
     }
+
+    #[test]
+    fn refuses_an_entry_with_invalid_frontmatter_without_touching_the_document() {
+        let broken = "---\ntitle: [\n---\nBody\n";
+        let (storage, entry) = setup(broken);
+        let valid = "---\ntitle: T\n---\nBody\n";
+        overwrite(&storage, valid);
+        let result = block_on(restore_field(
+            &storage,
+            DOC,
+            &entry.id,
+            "title",
+            None,
+            at(NOW),
+        ));
+        assert!(matches!(
+            result,
+            Err(RestoreError::InvalidSource(message))
+                if message == "The history entry has invalid frontmatter."
+        ));
+        assert_eq!(block_on(text(&storage, DOC)), valid);
+    }
 }
 
-/// Counterparts of the tests added with the history fixes in
-/// src/core/history/history.test.ts and restore.test.ts.
+/// Counterparts of the tests added with the history fixes in the history and
+/// restore tests.
 mod after_the_history_fixes {
     use super::*;
 
@@ -1574,5 +1596,105 @@ mod after_the_history_fixes {
                 other => panic!("expected stale, got {other:?}"),
             }
         }
+    }
+}
+
+/// A leading byte order mark must survive recording, reading and restoring,
+/// so an editor that wrote one never loses it through Wisch.
+mod byte_order_mark {
+    use super::*;
+
+    const NOW: &str = "2026-12-21T12:00:00.000Z";
+
+    fn has_bom(storage: &Memory, path: &str) -> bool {
+        let file = block_on(storage.read(path)).expect("read");
+        file.bytes.starts_with(b"\xEF\xBB\xBF")
+    }
+
+    #[test]
+    fn records_reads_and_restores_the_whole_document_with_a_bom() {
+        let original = "\u{feff}---\ntitle: T\n---\n\nHello\n";
+        let changed = "---\ntitle: U\n---\n\nChanged\n";
+        let storage = memory(&[(DOC, changed)]);
+        let entry = record(
+            &storage,
+            original,
+            Kind::Created,
+            at("2026-12-21T09:00:00.000Z"),
+        )
+        .unwrap();
+        assert_eq!(
+            block_on(read_entry(&storage, DOC, &entry.id)).unwrap(),
+            original
+        );
+
+        let restored = block_on(restore_entry(&storage, DOC, &entry.id, None, at(NOW))).unwrap();
+        assert_eq!(restored.source, original);
+        assert_eq!(block_on(text(&storage, DOC)), original);
+        assert!(has_bom(&storage, DOC));
+    }
+
+    #[test]
+    fn restores_a_field_with_a_bom() {
+        let original = "\u{feff}---\ntitle: T\nterm_months: 12\n---\n\nHello\n";
+        let changed = "\u{feff}---\ntitle: T\nterm_months: 24\n---\n\nHello\n";
+        let storage = memory(&[(DOC, changed)]);
+        let entry = record(
+            &storage,
+            original,
+            Kind::Created,
+            at("2026-12-21T09:00:00.000Z"),
+        )
+        .unwrap();
+        let restored = block_on(restore_field(
+            &storage,
+            DOC,
+            &entry.id,
+            "term_months",
+            None,
+            at(NOW),
+        ))
+        .unwrap();
+        assert_eq!(restored.source, original);
+        assert_eq!(block_on(text(&storage, DOC)), original);
+        assert!(has_bom(&storage, DOC));
+    }
+
+    #[test]
+    fn restores_text_changes_with_a_bom_and_no_frontmatter() {
+        let original = "\u{feff}Hello big world\n";
+        let changed = "\u{feff}Hello world\n";
+        let storage = memory(&[(DOC, changed)]);
+        let entry = record(
+            &storage,
+            original,
+            Kind::Created,
+            at("2026-12-21T09:00:00.000Z"),
+        )
+        .unwrap();
+        let diff = block_on(compare_entries(
+            &storage,
+            DOC,
+            &entry.id,
+            Target::Current(changed),
+        ))
+        .unwrap();
+        let removed = diff
+            .text
+            .iter()
+            .position(|change| change.kind == TextChangeKind::Removed)
+            .expect("removed text");
+        let restored = block_on(restore_text_changes(
+            &storage,
+            DOC,
+            &entry.id,
+            &[removed],
+            None,
+            at(NOW),
+        ))
+        .unwrap();
+        assert_eq!(restored.source, original);
+        assert_eq!(block_on(text(&storage, DOC)), original);
+        assert!(has_bom(&storage, DOC));
     }
 }

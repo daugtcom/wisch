@@ -149,7 +149,9 @@ async function measureFirstVisit(page: Page, throttled: ThrottledServer | undefi
   const editorUsable = await page.evaluate(() => performance.now())
 
   await create.click()
-  await expect(page).toHaveURL(/\/edit\?/)
+  // Creating a document waits for the light core module (~1.1 MiB gzip), which
+  // at 1.6 Mbps now takes longer than the default 5 s expect timeout.
+  await expect(page).toHaveURL(/\/edit\?/, { timeout: 30_000 })
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 280000 })
   const firstPreview = await page.evaluate(() => performance.now())
 

@@ -1,5 +1,5 @@
 //! Shared problem shape, sorting and the export gate. Mirrors
-//! src/core/diagnostics.
+//! the retired TypeScript core
 use super::*;
 
 /// Turn module problems into shared problems from `source`. Lines are

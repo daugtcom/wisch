@@ -1,4 +1,4 @@
-//! A theme as a Typst preamble. Mirrors src/core/theme/typst.ts.
+//! A theme as a Typst preamble. Mirrors the retired TypeScript core
 use crate::js::number_text;
 use serde_json::Value;
 

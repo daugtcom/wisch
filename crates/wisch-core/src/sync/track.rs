@@ -1,5 +1,5 @@
 //! Outside changes and conflicts for one open document. Mirrors
-//! src/core/sync/track.ts.
+//! the retired TypeScript core
 //!
 //! The tracker remembers the version tag Wisch last saved against (the
 //! base) and the source that tag belongs to. An outside change never
@@ -68,6 +68,7 @@ struct Outside {
     tag: Option<Tag>,
 }
 
+#[derive(Clone, Debug)]
 pub struct DocumentTracker {
     path: String,
     base: Option<Tag>,
@@ -87,7 +88,7 @@ impl DocumentTracker {
             local: None,
             pending: None,
         };
-        if let Ok(file) = storage::read_text(storage, &tracker.path).await {
+        if let Ok(file) = storage::read_text_keeping_bom(storage, &tracker.path).await {
             tracker.adopt(Some(file.text), Some(file.tag));
         }
         Ok(tracker)
@@ -105,6 +106,15 @@ impl DocumentTracker {
     /// The source that belongs to the base tag.
     pub fn saved_source(&self) -> Option<&str> {
         self.saved.as_deref()
+    }
+
+    /// Replace the base version tag after the caller ran a planned write.
+    ///
+    /// Planned storage returns placeholder tags for writes; the caller
+    /// passes the tag the real storage returned so later saves check the
+    /// right version.
+    pub fn confirm_version_tag(&mut self, tag: Tag) {
+        self.base = Some(tag);
     }
 
     /// Whether the editor has unsaved edits.
@@ -147,7 +157,7 @@ impl DocumentTracker {
     }
 
     async fn changed(&mut self, storage: &impl Storage) -> Option<TrackEvent> {
-        let Ok(file) = storage::read_text(storage, &self.path).await else {
+        let Ok(file) = storage::read_text_keeping_bom(storage, &self.path).await else {
             return Some(self.deleted());
         };
         if Some(&file.text) == self.saved.as_ref() {
@@ -204,7 +214,9 @@ impl DocumentTracker {
                 Ok(tag)
             }
             Err(StorageError::Conflict { .. }) => {
-                let outside = storage::read_text(storage, &self.path).await.ok();
+                let outside = storage::read_text_keeping_bom(storage, &self.path)
+                    .await
+                    .ok();
                 let (external_source, external_tag) = match outside {
                     Some(file) => (Some(file.text), Some(file.tag)),
                     None => (None, None),

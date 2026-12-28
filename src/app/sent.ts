@@ -1,6 +1,6 @@
 import { currentCore, isCalendarDate as isSentDate, localDateString } from '../core-wasm'
-import { recordEntry, type HistoryEntry } from '../core/history'
-import type { StorageError, StorageProvider, StorageResult } from '../core/storage'
+import { recordEntry, type HistoryEntry } from '../core-wasm/history'
+import type { StorageError, StorageProvider, StorageResult } from '../storage'
 import { sameInputs, type Analysis, type EngineWorkspace, type Request } from '../render/engine/workspace'
 
 export { isSentDate, localDateString }

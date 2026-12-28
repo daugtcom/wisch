@@ -6,12 +6,12 @@
 import init, { StorageBridge as Bridge } from 'virtual:wisch-storage-contract-glue'
 import wasmUrl from 'virtual:wisch-storage-contract-wasm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { describeStorageProvider, type StorageFixture } from '../core/storage/contract'
-import { MemoryWorkspace } from '../core/storage/memory'
-import { normalizePath } from '../core/storage/provider'
+import { describeStorageProvider, type StorageFixture } from '../storage/contract'
+import { MemoryWorkspace } from '../storage/memory'
+import { normalizePath } from '../storage/provider'
 import type {
   StorageEntry, StorageEvent, StorageListener, StorageProvider, StorageResult, VersionTag,
-} from '../core/storage/provider'
+} from '../storage/provider'
 import { openOpfsWorkspace } from '../storage/opfs'
 
 /** The exports of `crates/wisch-core/src/wasm/storage_contract.rs`. */

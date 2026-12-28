@@ -4,7 +4,7 @@
  */
 import { localDateString, withDocumentDates } from '../core-wasm'
 import { computeFormulas } from '../core-wasm'
-import type { Diagnostic } from '../core/diagnostics'
+import type { Diagnostic } from '../diagnostics'
 import type { LayoutField, LayoutFieldType } from '../core-wasm'
 import { validateAgainstLayout } from '../core-wasm'
 import { builtinLayoutIds, builtinThemeIds } from '../core-wasm'

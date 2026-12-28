@@ -1,7 +1,6 @@
 //! History and workspace ZIPs across both cores, with real files in folders
-//! (filekit's `Folder`). scripts/interop.test.mjs writes the TypeScript
-//! side into fixtures/core/interop and checks what this test writes into
-//! target/interop.
+//! (filekit's `Folder`). The TypeScript side was recorded into the frozen
+//! fixtures/core/interop files before that core was retired.
 mod common;
 
 use common::{base64_decode, base64_encode, block_on};
@@ -175,10 +174,10 @@ fn record(
     block_on(record_entry(storage, path, source, &options)).expect("record");
 }
 
-/// The same kind of workspace as the TypeScript side, written by Rust, for
-/// scripts/interop.test.mjs.
+/// The same kind of workspace as the frozen TypeScript fixtures, written by
+/// Rust into target/interop/ with real folder storage.
 #[test]
-fn writes_history_for_typescript() {
+fn writes_history_and_a_zip_to_a_folder() {
     let target = root().join("target/interop");
     let folder = target.join("rust");
     let _ = fs::remove_dir_all(&folder);

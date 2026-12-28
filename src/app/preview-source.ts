@@ -1,6 +1,8 @@
-import type { Diagnostic } from '../core/diagnostics'
+import type { Diagnostic } from '../diagnostics'
 import { currentCore, INVALID_LAYOUT_FIELDS_CODE } from '../core-wasm'
+import { analyzeSource } from '../core-wasm/agent-commands'
 import { classifyFile } from '../core-wasm/workspace'
+import type { StorageProvider } from '../storage'
 import type { Analysis } from '../render/engine/workspace'
 import { placeholderMarks, type PlaceholderMark } from './editor/liquid'
 import type { Problem } from './problems'
@@ -134,6 +136,21 @@ export function describeAnalysis<Check extends CheckedSource>(path: string, anal
     // Placeholder diagnostics already carry full-source lines.
     placeholders: placeholderMarks(source, 1, diagnostics.filter(d => d.source === 'placeholder')),
   }
+}
+
+/** Checks unsaved editor source through the Rust pipeline, as the editor does. */
+export async function analyzeEditorSource(
+  provider: StorageProvider,
+  _index: unknown,
+  path: string,
+  source: string,
+  locale = 'en',
+) {
+  const result = await analyzeSource(provider, previewPathOf(path), source, { browserLocale: locale })
+  if (!result.ok) {
+    throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
+  }
+  return describeAnalysis(path, result.value)
 }
 
 /** A file name for new text: its label, made safe, with `.md`. */

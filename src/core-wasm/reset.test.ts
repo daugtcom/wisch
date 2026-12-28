@@ -1,6 +1,6 @@
 import { __wbg_reset_state as reset } from 'virtual:wisch-light-engine-glue'
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace } from '../core/storage/memory'
+import { MemoryWorkspace } from '../storage/memory'
 import { createWorkspaceIndex } from './workspace'
 
 describe('workspace index after the module was replaced', () => {

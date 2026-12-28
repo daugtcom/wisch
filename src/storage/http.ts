@@ -3,10 +3,10 @@
  * of the `wisch` program. Only the `ui` build of the web app imports this; the
  * hosted website never talks to a local server.
  */
-import { normalizePath } from '../core/storage/provider'
+import { normalizePath } from './provider'
 import type {
   StorageEntry, StorageError, StorageEvent, StorageListener, StorageProvider, StorageResult, VersionTag,
-} from '../core/storage/provider'
+} from './provider'
 
 export interface HttpWorkspaceOptions {
   /** The token from the address `wisch ui` printed. */

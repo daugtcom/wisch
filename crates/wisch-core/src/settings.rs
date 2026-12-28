@@ -1,5 +1,5 @@
 //! Which profile, theme, layout and locale a document uses. Mirrors
-//! src/core/settings/resolve.ts.
+//! the retired TypeScript core
 //!
 //! Each setting comes from the first of: the document's frontmatter, the
 //! selected profile's suggested theme (theme only), `wisch.json`, and the

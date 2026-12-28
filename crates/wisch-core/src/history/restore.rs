@@ -1,5 +1,5 @@
-//! Restore a whole entry, one field or selected text changes. Mirrors
-//! src/core/history/restore.ts.
+//! Restore a whole entry, one field or selected text changes. Used by the
+//! web app through src/core-wasm/history.ts.
 //!
 //! Restoring never deletes history: it writes the document and records a
 //! named entry "Restored from …". Two deliberate differences protect text
@@ -71,7 +71,7 @@ async fn read_current(
     document_path: &str,
 ) -> Result<Current, RestoreError> {
     let path = storage::normalize(document_path)?;
-    let text = storage::read_text(storage, &path).await?;
+    let text = storage::read_text_keeping_bom(storage, &path).await?;
     Ok(Current {
         path,
         source: text.text,
@@ -106,7 +106,13 @@ pub async fn restore_field(
         .map_err(|_| RestoreError::InvalidInput("Invalid field path.".into()))?;
     let entry_source = read_entry(storage, document_path, entry_id).await?;
     let current = read_current(storage, document_path).await?;
-    let entry_data = document::parse(&entry_source, document_path)["data"].clone();
+    let entry_parsed = document::parse(&entry_source, document_path);
+    if first_error(&entry_parsed).is_some() {
+        return Err(RestoreError::InvalidSource(
+            "The history entry has invalid frontmatter.".into(),
+        ));
+    }
+    let entry_data = entry_parsed["data"].clone();
     let old_value = find_at_path(&entry_data, &segments);
     let structural = old_value.is_none() || segments.iter().any(|s| is_index(s));
     let source = if structural {

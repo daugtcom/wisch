@@ -1,5 +1,5 @@
 //! Write the active settings into a new document's frontmatter. Mirrors
-//! src/core/frontmatter/record.ts.
+//! the retired TypeScript core
 use super::{has_problems, parse};
 use crate::{string, text};
 use serde_json::Value;

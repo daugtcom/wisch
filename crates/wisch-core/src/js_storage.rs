@@ -1,5 +1,5 @@
 //! [`Storage`] over the browser's `StorageProvider`
-//! (src/core/storage/provider.ts), so that the core can work on the same
+//! (the retired TypeScript core), so that the core can work on the same
 //! workspaces as the web app.
 //!
 //! No method takes `&mut self` and nothing is borrowed across an `.await`:

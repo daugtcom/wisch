@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useState, type FormEvent } from 'react'
 import { builtinLayoutIds, builtinLayoutSource, builtinTheme, isBuiltinTheme, type BuiltinLayoutId } from '../../core-wasm'
-import { writeText, type StorageProvider } from '../../core/storage'
+import { writeText, type StorageProvider } from '../../storage'
 import { PlusIcon } from '../icons'
 import { PickerSelect } from '../PickerSelect'
 import { layoutPath, profilePath, sanitizeId, themePath } from './paths'

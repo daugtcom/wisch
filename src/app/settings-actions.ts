@@ -4,8 +4,8 @@
  * (`themes/<id>/theme.json` plus logo and fonts).
  */
 import { builtinLayoutIds, builtinLayoutSource, type BuiltinLayoutId } from '../core-wasm'
-import { renameEntity } from '../core/move'
-import type { StorageEntry, StorageProvider, VersionTag } from '../core/storage'
+import { renameEntity } from '../core-wasm/move'
+import type { StorageEntry, StorageProvider, VersionTag } from '../storage'
 import { isBuiltinTheme } from '../core-wasm'
 import { isRecord, serializeJson } from './brand/json'
 import { isValidId, layoutPath, profilePath, sanitizeId, themePath } from './brand/paths'

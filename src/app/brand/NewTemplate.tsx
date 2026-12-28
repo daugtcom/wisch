@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useState, type FormEvent } from 'react'
-import { writeText, type StorageProvider } from '../../core/storage'
+import { writeText, type StorageProvider } from '../../storage'
 import { PlusIcon } from '../icons'
 import { useT } from '../preferences'
 import { sanitizeId } from './paths'

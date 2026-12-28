@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { readText, writeText, type StorageProvider, type VersionTag } from '../../core/storage'
+import { readText, writeText, type StorageProvider, type VersionTag } from '../../storage'
 import type { SaveState } from '../useDocument'
 
 export interface BrandFileState {

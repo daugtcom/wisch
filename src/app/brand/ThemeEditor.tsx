@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import type { StorageProvider } from '../../core/storage'
+import type { StorageProvider } from '../../storage'
 import type { WorkspaceFile } from '../../core-wasm/workspace'
 import { json } from '@codemirror/lang-json'
 import { CodeEditor } from '../editor/CodeEditor'

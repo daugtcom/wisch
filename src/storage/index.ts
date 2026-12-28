@@ -1,3 +1,5 @@
+export * from './provider'
+export { MemoryWorkspace } from './memory'
 export { openHandleWorkspace } from './handles'
 export type { ChangeNotice, HandleWorkspaceOptions, OutsideChangeOptions } from './handles'
 export { openOpfsWorkspace } from './opfs'

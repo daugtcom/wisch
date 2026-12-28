@@ -1,5 +1,5 @@
 //! Markdown to an HTML fragment for rich clipboard text. Mirrors
-//! src/core/markdown/html.ts: raw HTML is shown as text, unsafe links lose
+//! the retired TypeScript core: raw HTML is shown as text, unsafe links lose
 //! their target, page breaks become rules and signatures simple blocks.
 use super::tree::{Block, TextDirective, Tree};
 use markdown::mdast::{self, AlignKind, Node};

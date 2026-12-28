@@ -1,4 +1,4 @@
-//! Counterparts of src/core/sync/track.test.ts, recovery.test.ts and
+//! Counterparts of the retired TypeScript core, recovery.test.ts and
 //! recovery.storage.test.ts. The TypeScript tracker gets watch events
 //! pushed; here each outside change is followed by the poll the app does.
 mod common;
@@ -170,6 +170,23 @@ mod track {
             .expect("resolve");
         assert_eq!(block_on(text(&storage, "x (Wisch 2).md")), "mine edited");
         assert_eq!(block_on(text(&storage, "x (Wisch).md")), "existing");
+    }
+
+    #[test]
+    fn keeps_a_markdown_byte_order_mark() {
+        let storage = Memory::default();
+        let bom = b"\xEF\xBB\xBF# Title\n";
+        block_on(storage.write("x.md", bom, Expected::Any)).expect("write");
+        let mut tracker = block_on(DocumentTracker::open(&storage, "x.md")).expect("open");
+        assert_eq!(tracker.saved_source(), Some("\u{feff}# Title\n"));
+        tracker.edit("\u{feff}# Title\nMine\n");
+        block_on(tracker.save(&storage, "\u{feff}# Title\nMine\n")).expect("save");
+        assert!(
+            block_on(storage.read("x.md"))
+                .expect("read")
+                .bytes
+                .starts_with(b"\xEF\xBB\xBF")
+        );
     }
 
     // Rust-only: a new document never overwrites a file created meanwhile.

@@ -1,4 +1,4 @@
-import type { StorageProvider } from '../core/storage'
+import type { StorageProvider } from './index'
 import { openHandleWorkspace } from './handles'
 
 const metadataDirectory = '.wisch'

@@ -1,6 +1,6 @@
 //! Recovery drafts: unsaved edits kept outside the workspace, such as in
 //! browser storage, so they survive a restart and are saved under the same
-//! conflict rule when access returns. Mirrors src/core/sync/recovery.ts.
+//! conflict rule when access returns. Mirrors the retired TypeScript core
 use crate::history::Timestamp;
 use crate::storage::{self, Storage, Tag};
 use serde_json::{Value, json};

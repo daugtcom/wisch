@@ -34,7 +34,7 @@ When you update the `wasm-bindgen` crate in `Cargo.lock`, set the same version f
 | `mise run build` | Build the WASM modules and static app into `dist/client/` (every file under 25 MiB) |
 | `mise run build:ui` | Build the local web UI into `dist-ui/client/` |
 | `mise run build:wisch` | Build `target/release/wisch` with the local web UI embedded |
-| `mise run lint` | Oxlint, including the `src/core` boundary rule |
+| `mise run lint` | Oxlint |
 | `mise run typecheck` | Type-check without emitting |
 | `mise run test` | Run unit tests and Chromium storage tests |
 | `mise run test:browsers` | Browser tests (storage, main-thread core) in Chromium, Firefox and WebKit |
@@ -53,9 +53,9 @@ Packaging sources for the native CLI and MCP server are in [`packaging/`](packag
 
 - `crates/wisch-core/` — the Rust engine that checks and typesets documents, in the app as WebAssembly. Without its `typst` feature it is the small module of the main thread.
 - `src/core-wasm/` — loads that main-thread module and replaces it after a panic.
-- `src/core/` — the framework-free TypeScript workspace logic: frontmatter editing, history, sync/recovery, templates, move/rename, ZIP and agent commands. Its older check and render pipeline is only a reference for the Rust tests. Must not import React, browser UI or `src/render`.
 - `src/render/` — the engine in a Web Worker and the PDF.js preview; bundled fonts, works offline.
-- `src/storage/` — storage providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
+- `src/storage/` — the storage provider contract, `MemoryWorkspace` and providers on one handle-based implementation: browser (OPFS) and local folder (File System Access, Chrome/Edge).
+- `src/sync/` — recovery drafts kept in browser storage while the core does the rest in Rust.
 - `src/app/` — the editor UI (React, TanStack Start SPA, CodeMirror 6, Base UI). Design system in [DESIGN.md](DESIGN.md).
 - `src/render/engine/` is the one path from a document to its problems and PDF, shared by the editor preview, export, settings previews and agents.
 

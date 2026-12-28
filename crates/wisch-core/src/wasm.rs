@@ -2,11 +2,18 @@
 //! a worker, and without it as the small module of the main thread.
 use wasm_bindgen::prelude::*;
 
+mod agent_commands;
+mod agents;
 #[cfg(feature = "typst")]
 mod engine;
 mod frontmatter;
+mod history;
+mod move_files;
+mod plan;
 #[cfg(feature = "storage-contract")]
 mod storage_contract;
+mod templates;
+mod track;
 mod workspace;
 
 /// A workspace ID from path parts [Uint8Array].
@@ -151,7 +158,7 @@ pub fn is_blank_date(value: String) -> bool {
 ///
 /// `data` is JSON; `now` is a `YYYY-MM-DD` string. Mirrors
 /// `crates/wisch-core/src/pipeline.rs::with_document_dates` and
-/// `src/core/date.ts::withDocumentDates`.
+/// `the retired TypeScript core::withDocumentDates`.
 #[wasm_bindgen]
 pub fn with_document_dates(data: String, now: String) -> String {
     let data: serde_json::Value = serde_json::from_str(&data).expect("data is not valid JSON");

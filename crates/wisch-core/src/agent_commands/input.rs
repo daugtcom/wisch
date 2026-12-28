@@ -49,7 +49,15 @@ pub fn base_version_tag(input: &Input) -> Result<Option<&str>, AgentError> {
 /// A document path: normalized, ending in `.md`, outside ignored and
 /// reserved folders.
 pub fn document_path(input: &Input) -> Result<String, AgentError> {
-    let raw = string(input, "path")?;
+    document_path_value(input.get("path").unwrap_or(&Value::Null))
+}
+
+/// A document path given as a JSON value, for callers that normalize a bare
+/// path rather than a tool input object.
+pub fn document_path_value(value: &Value) -> Result<String, AgentError> {
+    let raw = value
+        .as_str()
+        .ok_or_else(|| AgentError::invalid_input("path must be a string."))?;
     pipeline::document_path(raw).map_err(|error| match error {
         pipeline::Error::InvalidPath(_) => invalid_path(raw),
         pipeline::Error::NotMarkdown => not_allowed(

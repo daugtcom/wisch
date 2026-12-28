@@ -1,5 +1,5 @@
 import { currentCore, type ActiveSettings } from '../core-wasm'
-import { readText, type StorageProvider } from '../core/storage'
+import { readText, type StorageProvider } from '../storage'
 import { classifyFile, type WorkspaceIndex } from '../core-wasm/workspace'
 
 /**

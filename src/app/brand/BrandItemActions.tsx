@@ -2,7 +2,7 @@ import { ContextMenu } from '@base-ui/react/context-menu'
 import { Dialog } from '@base-ui/react/dialog'
 import { Menu } from '@base-ui/react/menu'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import type { StorageProvider } from '../../core/storage'
+import type { StorageProvider } from '../../storage'
 import { useT } from '../preferences'
 import {
   brandPath,

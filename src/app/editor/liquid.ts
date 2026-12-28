@@ -3,7 +3,7 @@
  * directives and the placeholder marks derived from the export gate's
  * placeholder diagnostics. No DOM access.
  */
-import type { Diagnostic } from '../../core/diagnostics'
+import type { Diagnostic } from '../../diagnostics'
 import { currentCore } from '../../core-wasm'
 
 export interface LiquidToken {

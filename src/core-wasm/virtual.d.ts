@@ -20,9 +20,35 @@ declare module 'virtual:wisch-light-engine-glue' {
     snapshot(): string
     resolve(kind: string, name: string): string
   }
+  export class DocumentTracker {
+    constructor(path: string, files: string)
+    free(): void
+    path(): string
+    baseVersionTag(): string | undefined
+    savedSource(): string | undefined
+    isDirty(): boolean
+    edit(source: string): void
+    confirmTag(tag: string): void
+    duplicate(): DocumentTracker
+    apply(events: string, files: string): string
+    save(source: string, files: string): string
+    resolveConflict(choice: string, mine: string | null | undefined, files: string): string
+  }
   export function history_entries(document: string, files: string): string
   export function history_entry_path(document: string, id: string, files: string): string
   export function compare_sources(before: string, after: string, file: string): string
+  export function recordEntry(document: string, source: string, options: string, files: string): string
+  export function renameDocumentHistory(from: string, to: string, files: string): string
+  export function pruneEntries(document: string, options: string, files: string): string
+  export function restoreEntry(document: string, id: string, options: string, files: string): string
+  export function restoreField(document: string, id: string, options: string, files: string): string
+  export function restoreTextChanges(document: string, id: string, options: string, files: string): string
+  export function createFromTemplate(templateId: string, target: string, files: string): string
+  export function duplicateDocument(source: string, target: string, files: string): string
+  export function saveAsTemplate(document: string, templateId: string, files: string): string
+  export function moveDocument(from: string, to: string, options: string, entries: string, files: string): string
+  export function renameEntity(kind: string, oldName: string, newName: string, updateReferences: boolean, entries: string, files: string): string
+  export function remove_template_field(source: string): string
   export function parse_document(source: string, file: string): string
   export function frontmatter_region(source: string): string
   export function frontmatter_field_line(source: string, field: string): number | undefined
@@ -54,4 +80,17 @@ declare module 'virtual:wisch-light-engine-glue' {
   export function paper_formats(): string
   export function default_paper_format(): string
   export function is_paper_format(value: string): boolean
+  export function agentToolSchemas(): string
+  export function agentCommand(name: string, input: string, options: string, entries: string, files: string): string
+  export function agentAnalyze(options: string, entries: string, files: string): string
+  export function agentDocumentPath(input: string): string
+  export function agentsMdPath(): string
+  export function agentsMdMarker(): string
+  export function agentsFormatGuide(): string
+  export function agentsMdContent(guide?: string): string
+  export function agentFenceFor(content: string, language: string): string
+  export function buildCopyForAiText(input: string): string
+  export function extractMarkdownFromAiAnswer(answer: string): string
+  export function writeAgentsMd(content: string, files: string): string
+  export function collectCopyForAiText(files: string, documentPath: string, source: string, supplied: string): string
 }

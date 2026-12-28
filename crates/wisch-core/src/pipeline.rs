@@ -4,8 +4,8 @@
 //! placeholders → Markdown to Typst → theme preamble and layout → Typst
 //! project with media and fonts.
 //!
-//! Mirrors `analyzeSource` in src/core/agent-commands/analyze.ts and
-//! `composeTypst` in src/core/pipeline/index.ts. Workspace files come from
+//! Mirrors `analyzeSource` in the retired TypeScript core and
+//! `composeTypst` in the retired TypeScript core Workspace files come from
 //! the caller, and so does today's date: the core has no clock.
 use crate::assets::{self, Assets, ReadError, Workspace};
 use crate::render::Project;
@@ -447,7 +447,7 @@ fn is_blank(value: &Value) -> bool {
 }
 
 /// Frontmatter data as a Typst value, following the layout convention in
-/// src/core/layouts/builtin/README.md: quoted keys, trailing commas, `(:)`
+/// crates/wisch-core/src/layouts/builtin/README.md: quoted keys, trailing commas, `(:)`
 /// for empty objects, and blank object values left out so layout defaults
 /// apply.
 pub fn typst_value(value: &Value) -> String {

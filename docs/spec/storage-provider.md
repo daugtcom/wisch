@@ -2,7 +2,7 @@
 
 Status: settled ([issue](https://github.com/daugtcom/wisch/issues/32)). Builds on [Workspace](workspace.md).
 
-A storage provider gives Wisch file access to one workspace. The contract lives in `src/core/storage/provider.ts` and is plain TypeScript: no browser APIs, no React. Everything else (indexing, references, conflict handling, recovery drafts) is built on top.
+A storage provider gives Wisch file access to one workspace. The contract lives in `src/storage/provider.ts` and is plain TypeScript: no browser APIs, no React. Everything else (indexing, references, conflict handling, recovery drafts) is built on top.
 
 ## Operations
 
@@ -59,7 +59,7 @@ On mismatch nothing changes and the result is `conflict` with `actualVersionTag`
 
 ## Testing a provider
 
-Run the shared suite from `src/core/storage/contract.ts` in the provider's test file:
+Run the shared suite from `src/storage/contract.ts` in the provider's test file:
 
 ```ts
 describeStorageProvider('Folder', async () => ({
@@ -70,4 +70,4 @@ describeStorageProvider('Folder', async () => ({
 }), { watchTimeout: 3000 })
 ```
 
-`MemoryWorkspace` in `src/core/storage/memory.ts` is the reference implementation and backs all core tests. Each `open()` is an independent connection to the same files; `outside` and `revokeAccess()` simulate other writers and lost access.
+`MemoryWorkspace` in `src/storage/memory.ts` is the reference implementation and backs all core tests. Each `open()` is an independent connection to the same files; `outside` and `revokeAccess()` simulate other writers and lost access.

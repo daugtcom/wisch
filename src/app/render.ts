@@ -1,4 +1,4 @@
-import type { StorageProvider } from '../core/storage'
+import type { StorageProvider } from '../storage'
 import type { WorkspaceIndex } from '../core-wasm/workspace'
 import { createEngine } from '../render/engine/client'
 import { createEngineWorkspace, type Engine } from '../render/engine/workspace'

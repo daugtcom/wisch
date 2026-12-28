@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
+import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from './examples'
 import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test as base, type Page } from './test'
 

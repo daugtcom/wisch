@@ -1,4 +1,4 @@
-//! The template filters. Mirrors src/core/placeholders/filters.ts: Wisch
+//! The template filters. Mirrors the retired TypeScript core: Wisch
 //! filters format with the document locale, never the machine's.
 //!
 //! A failing filter does not stop the template. It returns a `Failed` value

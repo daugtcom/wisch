@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import { useState } from 'react'
-import type { HistoryEntry } from '../core/history'
+import type { HistoryEntry } from '../core-wasm/history'
 import { AgentActivityList } from './agent/AgentControls'
 import type { AgentActivityEntry } from './agent/bridge'
 import { Credit } from './Credit'

@@ -1,4 +1,4 @@
-//! Path math for moving documents and media. Mirrors src/core/move/paths.ts.
+//! Path math for moving documents and media. Mirrors the retired TypeScript core
 use crate::paths::normalize;
 
 /// The folder part of a workspace path, `""` at the root.

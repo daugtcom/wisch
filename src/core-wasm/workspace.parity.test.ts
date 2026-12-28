@@ -5,7 +5,7 @@
  * while this test still ran both side by side (commit a48b55c).
  */
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace } from '../core/storage/memory'
+import { MemoryWorkspace } from '../storage/memory'
 import { createWorkspaceIndex, type WorkspaceIndex } from './workspace'
 import expected from './workspace.parity.json'
 

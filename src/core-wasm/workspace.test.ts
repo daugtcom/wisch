@@ -4,8 +4,8 @@ import {
   expect,
   it,
 } from 'vitest'
-import { MemoryWorkspace } from '../core/storage/memory'
-import type { Unsubscribe } from '../core/storage/provider'
+import { MemoryWorkspace } from '../storage/memory'
+import type { Unsubscribe } from '../storage/provider'
 import {
   createWorkspaceIndex,
   classifyFile,

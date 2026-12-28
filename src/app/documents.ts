@@ -1,4 +1,4 @@
-import { readText, writeText, type StorageProvider } from '../core/storage'
+import { readText, writeText, type StorageProvider } from '../storage'
 import { loadCore } from '../core-wasm'
 import exampleLetter from './starters/example-letter.md?raw'
 import letter from './starters/letter.md?raw'

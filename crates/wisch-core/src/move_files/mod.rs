@@ -1,12 +1,13 @@
 //! Renaming profiles, themes, layouts and templates, and moving documents
 //! (docs/spec/workspace.md, "Identity and references"). Mirrors
-//! src/core/move (`move` is a Rust keyword).
+//! the retired TypeScript core (`move` is a Rust keyword).
 //!
 //! Everything is read before anything is written. New files are created
-//! only where nothing exists, and old files are deleted and references
-//! rewritten only if they still have the version tag read at the start.
-//! If a step fails, the earlier steps stay done: at worst a file exists
-//! twice, it is never lost.
+//! only where nothing exists; references and history are updated while the
+//! old files still exist; the old files are deleted last, only if they still
+//! have the version tag read at the start. Writes are not transactional: if
+//! a step fails, earlier steps stay done, so a file can exist twice and some
+//! references or history can already be updated, but it is never lost.
 mod json_fields;
 mod markdown;
 mod paths;
@@ -163,7 +164,7 @@ pub async fn rename_entity(
     })
     .await?;
     let mut changed = Changed::default();
-    copy_then_delete(storage, &moves, &mut changed).await?;
+    copy_new(storage, &moves, &mut changed).await?;
     if update_references {
         let moved: Vec<&str> = moves.iter().map(|m| m.from.as_str()).collect();
         update_frontmatter(
@@ -180,6 +181,8 @@ pub async fn rename_entity(
             update_workspace_settings(storage, entity, old_name, new_name, &mut changed).await?;
         }
     }
+    // Old files are deleted last, once every reference points at the copies.
+    delete_old(storage, &moves).await?;
     Ok(Renamed { changed: changed.0 })
 }
 
@@ -269,17 +272,19 @@ async fn read_moves(
     Ok(moves)
 }
 
-/// Create every target first, then delete the old files if unchanged.
-async fn copy_then_delete(
-    storage: &impl Storage,
-    moves: &[Move],
-    changed: &mut Changed,
-) -> Result<()> {
+/// Create every target first; callers update references, then delete the old
+/// files last if they are unchanged.
+async fn copy_new(storage: &impl Storage, moves: &[Move], changed: &mut Changed) -> Result<()> {
     for item in moves {
         create(storage, &item.to, &item.bytes).await?;
         changed.add(&item.from);
         changed.add(&item.to);
     }
+    Ok(())
+}
+
+/// Delete the old files of a completed move, last, if still unchanged.
+async fn delete_old(storage: &impl Storage, moves: &[Move]) -> Result<()> {
     for item in moves {
         storage.delete(&item.from, Some(&item.tag)).await?;
     }
@@ -309,7 +314,7 @@ async fn update_frontmatter(
         if moved.contains(&path.as_str()) || !matches!(kind, Kind::Document | Kind::Template) {
             continue;
         }
-        let file = match storage::read_text(storage, &path).await {
+        let file = match storage::read_text_keeping_bom(storage, &path).await {
             Ok(file) => file,
             Err(StorageError::NotFound(_)) => continue,
             Err(error) => return Err(error.into()),
@@ -468,11 +473,13 @@ pub async fn move_document(
     } else {
         new_source.into_bytes()
     };
+    // Create every new file first, then update links and history while the
+    // old files still exist, and delete the old files last. A failure partway
+    // leaves duplicates and some references already updated, never a link or
+    // history path whose file is already gone.
     create(storage, &to, &bytes).await?;
-    storage.delete(&from, Some(&original.tag)).await?;
     for item in &prepared {
         create(storage, &item.to, &item.bytes).await?;
-        storage.delete(&item.from, Some(&item.tag)).await?;
         changed.add(&item.from);
         changed.add(&item.to);
     }
@@ -480,6 +487,10 @@ pub async fn move_document(
         update_links(storage, &others, &from, &to, &mut changed).await?;
     }
     rename_document_history(storage, &from, &to).await?;
+    storage.delete(&from, Some(&original.tag)).await?;
+    for item in &prepared {
+        storage.delete(&item.from, Some(&item.tag)).await?;
+    }
     Ok(Moved {
         changed: changed.0,
         diagnostics,

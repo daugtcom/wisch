@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace, readText, writeText } from '../../core/storage'
-import { BUILTIN_THEME_DEFINITIONS, CLASSIC_THEME, parseTheme } from '../../core/theme'
+import { MemoryWorkspace, readText, writeText } from '../../storage'
+import { builtinTheme, builtinThemeIds, parseTheme } from '../../core-wasm'
 import {
   addProfileField,
   addProfileSuggestion,
@@ -122,10 +122,10 @@ describe('profile form model ↔ JSON', () => {
 })
 
 describe('theme form model ↔ theme JSON', () => {
-  it.each(Object.keys(BUILTIN_THEME_DEFINITIONS) as Array<keyof typeof BUILTIN_THEME_DEFINITIONS>)(
+  it.each(builtinThemeIds())(
     'round-trips the %s built-in theme without diagnostics',
     id => {
-      const theme = BUILTIN_THEME_DEFINITIONS[id]
+      const theme = builtinTheme(id)!
       const json = themeFormToJson(themeToForm(theme))
       expect(parseTheme(json)).toEqual({ theme, diagnostics: [] })
       expect(themeJsonToForm(json)).toEqual(themeToForm(theme))
@@ -134,7 +134,7 @@ describe('theme form model ↔ theme JSON', () => {
   )
 
   it('keeps invalid values as text so parseTheme reports their paths', () => {
-    const form = themeToForm(CLASSIC_THEME)
+    const form = themeToForm(builtinTheme('classic')!)
     form.colors.accent = '#12'
     form.sizes.body = '0'
     form.sizes.h1 = 'big'
@@ -167,7 +167,7 @@ describe('theme form model ↔ theme JSON', () => {
   })
 
   it('omits an empty logo and empty font files list', () => {
-    const form = themeToForm(CLASSIC_THEME)
+    const form = themeToForm(builtinTheme('classic')!)
     expect(themeFormToJson(form)).not.toHaveProperty('logo')
     expect(themeFormToJson(form).fonts).not.toHaveProperty('files')
     form.logo = 'logo.svg'
@@ -200,7 +200,7 @@ describe('duplicate built-in theme', () => {
     expect(copy.path).toBe('themes/modern-custom/theme.json')
     const parsed = parseTheme(JSON.parse(copy.content))
     expect(parsed.diagnostics).toEqual([])
-    expect(parsed.theme).toEqual({ ...BUILTIN_THEME_DEFINITIONS.modern, name: 'Modern custom' })
+    expect(parsed.theme).toEqual({ ...builtinTheme('modern'), name: 'Modern custom' })
   })
 
   it('picks a free id when the copy already exists and never collides with built-ins', () => {

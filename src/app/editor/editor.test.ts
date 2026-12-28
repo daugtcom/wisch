@@ -1,8 +1,8 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { currentCore } from '../../core-wasm'
-import { MemoryWorkspace } from '../../core/storage'
-import { analyzeEditorSource } from '../analyze-typescript'
+import { MemoryWorkspace } from '../../storage'
+import { analyzeEditorSource } from '../preview-source'
 import { changedRange, lintProblems, problemSpan } from './diagnostics'
 import { placeholderMarks, scanDirectives, scanLiquid } from './liquid'
 

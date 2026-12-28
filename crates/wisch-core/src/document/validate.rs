@@ -1,5 +1,5 @@
 //! Checks of the reserved frontmatter fields. Mirrors
-//! src/core/frontmatter/validate.ts.
+//! the retired TypeScript core
 use crate::{blank, error, string, text};
 use serde_json::{Value, json};
 

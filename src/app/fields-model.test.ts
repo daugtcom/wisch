@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LayoutField } from '../core/layouts/fields'
+import type { LayoutField } from '../core-wasm'
 import {
   deriveFormFields,
   newListItem,

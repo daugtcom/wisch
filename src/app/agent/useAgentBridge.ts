@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { StorageProvider } from '../../core/storage'
+import type { StorageProvider } from '../../storage'
 import type { WorkspaceIndex } from '../../core-wasm/workspace'
 import {
   createWebMcpBridge,

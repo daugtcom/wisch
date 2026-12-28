@@ -1,4 +1,4 @@
-//! The twelve tools. Mirrors src/core/agent-commands/commands.ts.
+//! The twelve tools. Mirrors the retired TypeScript core
 use super::analyze::{Analyzed, analyze_document};
 use super::edits::{add_template_field, replace_exact_text, set_frontmatter_field};
 use super::error::{AgentError, Code};

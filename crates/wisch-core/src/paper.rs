@@ -1,5 +1,5 @@
 //! Paper formats used by Wisch.
-//! Mirrors `src/core/paper.ts`.
+//! Mirrors `the retired TypeScript core`.
 
 /// Page formats a workspace can choose. Typst names differ for US Letter.
 pub const PAPER_FORMATS: [&str; 2] = ["a4", "letter"];

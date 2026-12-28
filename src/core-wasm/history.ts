@@ -1,11 +1,120 @@
 /**
- * History reads: list and compare. wisch-core finds the folder, validates
- * the index and manifest and compares; this file reads what it asks for.
- * Writing history is in `src/core/history`.
+ * History reads, writes, restore and pruning. wisch-core finds the folder,
+ * validates the index and manifest and plans every write; this file reads
+ * the files it asks for and runs the planned writes through the provider.
  */
-import { readText, type StorageProvider, type StorageResult } from '../core/storage/provider'
-import type { HistoryEntry } from '../core/history/types'
-import { currentCore, loadCore, type Core, type HistoryFiles, type HistoryStep } from './index'
+import {
+  normalizePath,
+  readText,
+  type StorageError,
+  type StorageProvider,
+  type StorageResult,
+} from '../storage/provider'
+import {
+  currentCore,
+  loadCore,
+  type Core,
+  type CoreAction,
+  type HistoryFiles,
+  type HistoryStep,
+  type HistoryWriteFiles,
+  type VersionRef,
+  type WriteStep,
+} from './index'
+import { clean, execute, plan } from './write'
+
+export type {
+  CoreAction,
+  HistoryFile,
+  HistoryFiles,
+  HistoryStep,
+  HistoryWriteFiles,
+  VersionRef,
+  WriteStep,
+} from './index'
+
+/** Every history folder and metadata file lives below this workspace-relative path. */
+export const HISTORY_ROOT = '.wisch/history'
+
+/** Maps current document paths to their history folder ids. */
+export const HISTORY_INDEX_PATH = `${HISTORY_ROOT}/index.json`
+
+export type HistoryEntryKind =
+  | 'created'
+  | 'agent-edit'
+  | 'export'
+  | 'idle'
+  | 'named'
+  | 'sent'
+
+export const AUTOMATIC_HISTORY_KINDS: readonly HistoryEntryKind[] = [
+  'created',
+  'agent-edit',
+  'export',
+  'idle',
+]
+
+/** Kinds that are always recorded and never removed by retention. */
+export const KEPT_HISTORY_KINDS: readonly HistoryEntryKind[] = ['named', 'sent']
+
+/** One snapshot of a document's exact source. */
+export interface HistoryEntry {
+  id: string
+  /** ISO 8601 timestamp in UTC. */
+  createdAt: string
+  kind: HistoryEntryKind
+  /** User-chosen name for a `named` entry, or note metadata. */
+  name?: string
+  /** Note for a `sent` entry, for example "Sent to Stadt Wien". */
+  note?: string
+  /** File name inside the document's history folder. */
+  file: string
+}
+
+export interface RecordEntryOptions {
+  kind: HistoryEntryKind
+  name?: string
+  note?: string
+  now?: Date
+}
+
+/** The options passed to wisch-core: the timestamp as an ISO string. */
+export interface RecordJson {
+  kind: HistoryEntryKind
+  name?: string
+  note?: string
+  now: string
+}
+
+export interface PruneResult {
+  kept: HistoryEntry[]
+  removed: HistoryEntry[]
+}
+
+export interface Restored {
+  source: string
+  entry: HistoryEntry
+}
+
+export type RestoreError =
+  | StorageError
+  | { code: 'stale'; path: string; currentVersionTag: string | null }
+  | { code: 'invalid-input'; message: string }
+  | { code: 'invalid-source'; message: string }
+  | { code: 'not-found'; message: string }
+
+export type RestoreResult =
+  | { ok: true; value: Restored }
+  | { ok: false; error: RestoreError }
+
+export type StorageOutcome<T> = StorageResult<T> | { corrupt: string }
+
+export type RestoreOutcome = RestoreResult | { corrupt: string }
+
+export type TemplateOutcome =
+  | { ok: true; value: { tag: VersionRef } }
+  | { ok: false; error: StorageError }
+  | { corrupt: string }
 
 export interface FieldChange {
   path: string
@@ -97,4 +206,132 @@ export async function compareEntries(
 export async function latestSentEntry(provider: StorageProvider, documentPath: string): Promise<HistoryEntry | null> {
   const result = await listEntries(provider, documentPath)
   return result.ok ? result.value.find(entry => entry.kind === 'sent') ?? null : null
+}
+
+/** Records one snapshot of a document's exact source. */
+export async function recordEntry(
+  provider: StorageProvider,
+  documentPath: string,
+  source: string,
+  options: RecordEntryOptions,
+): Promise<StorageResult<HistoryEntry | null>> {
+  const record: RecordJson = {
+    kind: options.kind,
+    ...(options.name !== undefined ? { name: options.name } : {}),
+    ...(options.note !== undefined ? { note: options.note } : {}),
+    now: (options.now ?? new Date()).toISOString(),
+  }
+  const planned = await plan<StorageOutcome<HistoryEntry | null>>(provider, (core, files) =>
+    core.recordEntry(documentPath, source, record, files))
+  if (!planned.ok) return planned
+  const result = clean<StorageResult<HistoryEntry | null>>(planned.result)
+  if (!result.ok) return result
+  const executed = await execute(provider, planned.actions, (_action, error) => error)
+  if (!executed.ok) return executed
+  return result
+}
+
+/** Moves a document's history mapping to its new path. */
+export async function renameDocumentHistory(
+  provider: StorageProvider,
+  from: string,
+  to: string,
+): Promise<StorageResult<boolean>> {
+  const planned = await plan<StorageOutcome<boolean>>(provider, (core, files) =>
+    core.renameDocumentHistory(from, to, files))
+  if (!planned.ok) return planned
+  const result = clean<StorageResult<boolean>>(planned.result)
+  if (!result.ok) return result
+  const executed = await execute(provider, planned.actions, (_action, error) => error)
+  if (!executed.ok) return executed
+  return result
+}
+
+/** Removes automatic entries that retention drops at `now`. */
+export async function pruneEntries(
+  provider: StorageProvider,
+  documentPath: string,
+  now: Date | number = new Date(),
+): Promise<StorageResult<PruneResult>> {
+  const iso = new Date(now).toISOString()
+  const planned = await plan<StorageOutcome<PruneResult>>(provider, (core, files) =>
+    core.pruneEntries(documentPath, iso, files))
+  if (!planned.ok) return planned
+  const result = clean<StorageResult<PruneResult>>(planned.result)
+  if (!result.ok) return result
+  const executed = await execute(provider, planned.actions, (_action, error) => error)
+  if (!executed.ok) return executed
+  return result
+}
+
+export interface RestoreOptions {
+  currentVersionTag?: string
+  now?: Date
+}
+
+function restoreFailure(documentPath: string) {
+  const normalized = normalizePath(documentPath)
+  const document = normalized.ok ? normalized.value : documentPath
+  return (action: CoreAction, error: StorageError): RestoreError => {
+    // A conflict writing the document itself means it changed after it was read.
+    if (action.kind === 'write' && action.path === document && error.code === 'conflict') {
+      return { code: 'stale', path: document, currentVersionTag: error.actualVersionTag }
+    }
+    return error
+  }
+}
+
+async function runRestore(
+  provider: StorageProvider,
+  documentPath: string,
+  step: (core: Core, files: HistoryWriteFiles) => WriteStep<RestoreOutcome>,
+): Promise<RestoreResult> {
+  const planned = await plan<RestoreOutcome>(provider, step)
+  if (!planned.ok) return planned
+  const result = clean<RestoreResult>(planned.result)
+  if (!result.ok) return result
+  const executed = await execute(provider, planned.actions, restoreFailure(documentPath))
+  if (!executed.ok) return executed
+  return result
+}
+
+/** Restore the whole document from a history entry, recording a new named entry. */
+export function restoreEntry(
+  provider: StorageProvider,
+  documentPath: string,
+  entryId: string,
+  options: RestoreOptions = {},
+): Promise<RestoreResult> {
+  const expected = options.currentVersionTag ?? null
+  const now = (options.now ?? new Date()).toISOString()
+  return runRestore(provider, documentPath, (core, files) =>
+    core.restoreEntry(documentPath, entryId, expected, now, files))
+}
+
+/** Restore one field (a dotted path) from an entry's frontmatter. */
+export function restoreField(
+  provider: StorageProvider,
+  documentPath: string,
+  entryId: string,
+  fieldPath: string,
+  options: RestoreOptions = {},
+): Promise<RestoreResult> {
+  const expected = options.currentVersionTag ?? null
+  const now = (options.now ?? new Date()).toISOString()
+  return runRestore(provider, documentPath, (core, files) =>
+    core.restoreField(documentPath, entryId, fieldPath, expected, now, files))
+}
+
+/** Restore selected word-level text changes from the compare view. */
+export function restoreTextChanges(
+  provider: StorageProvider,
+  documentPath: string,
+  entryId: string,
+  selectedChangeIndexes: number[],
+  options: RestoreOptions = {},
+): Promise<RestoreResult> {
+  const expected = options.currentVersionTag ?? null
+  const now = (options.now ?? new Date()).toISOString()
+  return runRestore(provider, documentPath, (core, files) =>
+    core.restoreTextChanges(documentPath, entryId, selectedChangeIndexes, expected, now, files))
 }

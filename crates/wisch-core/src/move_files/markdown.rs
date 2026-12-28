@@ -1,6 +1,6 @@
 //! Where links and images point in a Markdown body, as byte spans that can
 //! be replaced without touching anything else. Mirrors
-//! src/core/move/markdown.ts.
+//! the retired TypeScript core
 use markdown::mdast::Node;
 use std::collections::{HashMap, HashSet};
 

@@ -1,6 +1,6 @@
-import type { StorageProvider } from '../core/storage'
+import type { StorageProvider } from '../storage'
 import { openOpfsWorkspace, reopenFolderWorkspace } from '../storage'
-import { MemoryWorkspace } from '../core/storage/memory'
+import { MemoryWorkspace } from '../storage/memory'
 import { LOCAL_UI, localFolderScope, localToken } from '../storage/local-ui'
 import { opfsWorkspaceIdentity } from '../storage/opfs'
 

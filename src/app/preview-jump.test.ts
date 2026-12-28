@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDocument } from '../core/frontmatter'
-import { markdownToTypst } from '../core/markdown'
+import { currentCore, markdownToTypst } from '../core-wasm'
 import type { PageTextItem, PageTextLayout } from '../render/preview'
 import {
   alignMarkdownLines,
@@ -18,13 +17,13 @@ import {
 } from './preview-jump'
 
 function jumpSource(source: string): JumpSource {
-  const parsed = parseDocument(source, 'doc.md')
+  const parsed = currentCore().parseDocument(source, 'doc.md')
   const converted = markdownToTypst(parsed.body)
   return {
     markdown: parsed.body,
     body: parsed.body,
     bodyStartLine: parsed.bodyStartLine,
-    lineMap: Object.fromEntries(converted.lineMap),
+    lineMap: converted.lineMap,
   }
 }
 
