@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { trackDocument } from './track'
 import type { TrackEvent } from './track'
-import { currentCore } from './index'
+import { currentCore, type DocumentTrackerState } from './index'
 import { MemoryWorkspace } from '../storage/memory'
 import { readText, type StorageProvider, type StorageResult, type VersionTag } from '../storage/provider'
 
@@ -223,6 +223,30 @@ describe('trackDocument', () => {
   })
 })
 
+/**
+ * Wraps a tracker state so every call is async like the HTTP backend. `hooks`
+ * can replace methods per underlying state, including duplicated snapshots.
+ */
+function asyncTrackerState(
+  state: DocumentTrackerState,
+  hooks: (inner: DocumentTrackerState) => Partial<DocumentTrackerState> = () => ({}),
+): DocumentTrackerState {
+  return {
+    path: async () => state.path(),
+    baseVersionTag: async () => state.baseVersionTag(),
+    savedSource: async () => state.savedSource(),
+    isDirty: async () => state.isDirty(),
+    edit: async source => state.edit(source),
+    confirmTag: async tag => state.confirmTag(tag),
+    duplicate: async () => asyncTrackerState(await state.duplicate(), hooks),
+    free: async () => state.free(),
+    apply: async (events, files) => state.apply(events, files),
+    save: async (source, files) => state.save(source, files),
+    resolveConflict: async (choice, mine, files) => state.resolveConflict(choice, mine, files),
+    ...hooks(state),
+  }
+}
+
 /** Wraps a provider's writes, running `before` ahead of each real write. */
 function raceWrites(
   provider: StorageProvider,
@@ -390,6 +414,107 @@ describe('trackDocument write races', () => {
       expect(tracker.dirty).toBe(false)
     } finally {
       tracker.dispose()
+    }
+  })
+})
+
+describe('trackDocument async backend races', () => {
+  it('keeps typing that arrives while a reload is syncing the mirror', async () => {
+    const workspace = new MemoryWorkspace({ 'x.md': 'mine' })
+    const base = workspace.open()
+    const core = currentCore()
+    const create = core.createDocumentTracker.bind(core)
+    let armed = false
+    let entered!: () => void
+    let release!: () => void
+    const reachedMirror = new Promise<void>(resolve => { entered = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const spy = vi.spyOn(core, 'createDocumentTracker').mockImplementation(async (path, file) => {
+      const state = await create(path, file)
+      return asyncTrackerState(state, inner => ({
+        async apply(events, files) {
+          const step = await inner.apply(events, files)
+          if ('result' in step && step.result.some(event => event.type === 'reloaded')) armed = true
+          return step
+        },
+        async path() {
+          if (armed) {
+            armed = false
+            entered()
+            await gate
+          }
+          return inner.path()
+        },
+      }))
+    })
+    const tracker = await trackDocument(base, 'x.md')
+    const events: TrackEvent[] = []
+    tracker.onExternalChange(event => events.push(event))
+    try {
+      await workspace.outside.write('x.md', new TextEncoder().encode('theirs'))
+      await reachedMirror
+      tracker.edit('typed during mirror sync')
+      release()
+      const event = await eventOf(events)
+      expect(event).toMatchObject({ type: 'conflict', externalSource: 'theirs' })
+      expect(tracker.savedSource).toBe('theirs')
+      expect(tracker.dirty).toBe(true)
+      const resolved = await tracker.resolveConflict('keep-mine', 'typed during mirror sync')
+      expect(resolved).toMatchObject({ ok: true, source: 'typed during mirror sync' })
+      const current = await readText(base, 'x.md')
+      expect(current.ok ? current.value.text : '').toBe('typed during mirror sync')
+    } finally {
+      tracker.dispose()
+      spy.mockRestore()
+    }
+  })
+
+  it('replays an edit that arrives while a previous edit is still in flight', async () => {
+    const workspace = new MemoryWorkspace({ 'x.md': 'mine' })
+    const base = workspace.open()
+    const core = currentCore()
+    const create = core.createDocumentTracker.bind(core)
+    let gated = false
+    let entered!: () => void
+    let release!: () => void
+    const reachedEdit = new Promise<void>(resolve => { entered = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const edits: string[] = []
+    const spy = vi.spyOn(core, 'createDocumentTracker').mockImplementation(async (path, file) => {
+      const state = await create(path, file)
+      return asyncTrackerState(state, inner => ({
+        async edit(source) {
+          if (source === 'first' && !gated) {
+            gated = true
+            entered()
+            await gate
+          }
+          edits.push(source)
+          await inner.edit(source)
+        },
+      }))
+    })
+    const tracker = await trackDocument(base, 'x.md')
+    const events: TrackEvent[] = []
+    tracker.onExternalChange(event => events.push(event))
+    try {
+      tracker.edit('first')
+      const pending = tracker.save('first')
+      await reachedEdit
+      tracker.edit('second')
+      release()
+      expect(await pending).toMatchObject({ ok: true })
+      expect(tracker.savedSource).toBe('first')
+      expect(tracker.dirty).toBe(true)
+      expect(edits.at(-1)).toBe('second')
+
+      await workspace.outside.write('x.md', new TextEncoder().encode('theirs'))
+      const event = await eventOf(events)
+      expect(event).toMatchObject({ type: 'conflict', externalSource: 'theirs' })
+      expect(tracker.dirty).toBe(true)
+    } finally {
+      tracker.dispose()
+      spy.mockRestore()
     }
   })
 })

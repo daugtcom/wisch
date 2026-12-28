@@ -102,10 +102,19 @@ export async function trackDocument(
   let mirrorDirty = false
 
   async function syncMirror() {
-    mirrorPath = await state.path()
-    mirrorBase = await state.baseVersionTag()
-    mirrorSaved = await state.savedSource()
-    mirrorDirty = await state.isDirty()
+    const nextPath = await state.path()
+    const nextBase = await state.baseVersionTag()
+    const nextSaved = await state.savedSource()
+    const nextDirty = await state.isDirty()
+    mirrorPath = nextPath
+    mirrorBase = nextBase
+    mirrorSaved = nextSaved
+    // An edit may arrive while the async backend reads the mirror. It has not
+    // reached the backend yet, so keep the optimistic dirty value from the
+    // newest editor text instead of the backend's older flag.
+    mirrorDirty = latestEdit !== undefined && syncedRevision !== editRevision
+      ? latestEdit !== nextSaved
+      : nextDirty
   }
   await syncMirror()
 
@@ -118,11 +127,19 @@ export async function trackDocument(
     return run
   }
 
-  /** Sends the newest editor text when an edit has not reached the backend yet. */
+  /**
+   * Sends the newest editor text when an edit has not reached the backend yet.
+   * Marks only the revision that was actually sent, and repeats when a newer
+   * edit arrived while the backend call was in flight.
+   */
   async function flushEdit() {
-    if (syncedRevision === editRevision || latestEdit === undefined) return
-    await state.edit(latestEdit)
-    syncedRevision = editRevision
+    while (syncedRevision !== editRevision) {
+      if (latestEdit === undefined) return
+      const revision = editRevision
+      const source = latestEdit
+      await state.edit(source)
+      if (revision > syncedRevision) syncedRevision = revision
+    }
   }
 
   function emit(event: TrackEvent) {
@@ -131,14 +148,13 @@ export async function trackDocument(
   }
 
   async function restore(snapshot: DocumentTrackerState, snapshotRevision: number) {
-    const edited = editRevision !== snapshotRevision
     const previous = state
     state = snapshot
+    // The snapshot holds the editor text as of `snapshotRevision`; newer
+    // edits are replayed on top after the swap.
+    syncedRevision = snapshotRevision
     await previous.free()
-    if (edited && latestEdit !== undefined) {
-      await state.edit(latestEdit)
-    }
-    syncedRevision = editRevision
+    await flushEdit()
     await syncMirror()
   }
 
@@ -146,10 +162,11 @@ export async function trackDocument(
   async function transaction() {
     // The snapshot must include the newest editor text before it is copied.
     await flushEdit()
-    const snapshot = await state.duplicate()
     const revision = editRevision
+    const snapshot = await state.duplicate()
     let owned = true
     return {
+      revision,
       snapshot,
       async restore() {
         if (!owned) return
@@ -179,19 +196,26 @@ export async function trackDocument(
         step = await state.apply(events, files)
       }
       let result = step.result
-      if (editRevision !== revisionBefore) {
-        // Typing raced the apply call: the backend reported a reload without
-        // seeing the newest text. Keep the text and report a conflict instead.
-        await flushEdit()
-        result = result.map(event => event.type === 'reloaded'
-          ? {
-              type: 'conflict' as const,
-              externalSource: event.versionTag === null ? null : event.source,
-              externalVersionTag: event.versionTag,
-            }
-          : event)
+      let revision = revisionBefore
+      for (;;) {
+        if (editRevision !== revision) {
+          // Typing raced the apply call: the backend reported a reload without
+          // seeing the newest text. Keep the text and report a conflict instead.
+          await flushEdit()
+          result = result.map(event => event.type === 'reloaded'
+            ? {
+                type: 'conflict' as const,
+                externalSource: event.versionTag === null ? null : event.source,
+                externalVersionTag: event.versionTag,
+              }
+            : event)
+          revision = editRevision
+        }
+        await syncMirror()
+        // Do not emit a reload if an edit arrived while syncing the mirror:
+        // the editor would replace the text the user just typed.
+        if (editRevision === revision) break
       }
-      await syncMirror()
       for (const event of result) emit(event)
       return
     }
@@ -217,6 +241,9 @@ export async function trackDocument(
 
   async function save(newSource: string): Promise<SaveResult> {
     if (disposed) return { ok: false, conflict: { externalSource: null, externalVersionTag: null } }
+    // Edits that arrive after this call (while queued, planning, syncing or
+    // writing) are not part of `newSource` and must be replayed after success.
+    const revisionAtCall = editRevision
     return exclusive(async () => {
       const currentPath = mirrorPath
       let files: TrackerFiles = seedFiles(currentPath, mirrorBase)
@@ -230,8 +257,6 @@ export async function trackDocument(
             await flushEdit()
             step = await state.save(newSource, files)
           }
-          // Edits that arrive while the provider writes are not part of this plan.
-          const revisionAtPlan = editRevision
           const result = step.result
           // A failed plan has no actions to run; only a planned save writes.
           if (result.kind === 'conflict') {
@@ -257,13 +282,10 @@ export async function trackDocument(
             const versionTag = tagFromRef(result.versionTag, executed.tags)
             await state.confirmTag(versionTag)
             await tx.discard()
-            if (editRevision !== revisionAtPlan && latestEdit !== undefined) {
-              // The backend adopted `newSource`; replay newer typing on top.
-              await state.edit(latestEdit)
-              syncedRevision = editRevision
-            } else {
-              syncedRevision = editRevision
-            }
+            // The backend adopted `newSource` at the call's revision; replay
+            // any newer typing on top before reporting the save as done.
+            syncedRevision = revisionAtCall
+            await flushEdit()
             await syncMirror()
             return { ok: true, versionTag }
           }
@@ -290,6 +312,7 @@ export async function trackDocument(
     mineSource?: string,
   ): Promise<ResolveResult> {
     if (disposed) return { ok: false, error: 'The document is no longer open.' }
+    const revisionAtCall = editRevision
     return exclusive(async () => {
       const mine = mineSource ?? null
       const currentPath = mirrorPath
@@ -313,7 +336,7 @@ export async function trackDocument(
           // A failed plan has no actions to run; only a resolved plan writes.
           if (result.kind === 'error') {
             await tx.discard()
-            syncedRevision = editRevision
+            await flushEdit()
             await syncMirror()
             return { ok: false, error: result.message }
           }
@@ -327,7 +350,10 @@ export async function trackDocument(
               ? tagFromRef(result.versionTag, executed.tags)
               : ''
             if (choice === 'keep-mine' && result.versionTag) await state.confirmTag(versionTag)
-            syncedRevision = editRevision
+            // The resolved state replaces the backend's local text; replay
+            // edits that arrived after this call started.
+            syncedRevision = revisionAtCall
+            await flushEdit()
             await syncMirror()
             return { ok: true, source: result.source, versionTag }
           }
