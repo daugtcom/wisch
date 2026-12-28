@@ -20,7 +20,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
-          tools: node
+          tools: node rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ci-check
+      - run: mise run setup:wasm
       - run: npm run lint
       - run: npm run typecheck
       - run: npx vitest run --project unit
