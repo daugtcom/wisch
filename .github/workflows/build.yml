@@ -69,7 +69,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: build-${{ matrix.triplet }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: web-ui
           path: dist-ui/client
@@ -137,7 +137,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: wisch-*
           path: ${{ runner.temp }}/wisch-artifacts
@@ -178,7 +178,7 @@ jobs:
         with:
           install_args: node
       - name: Download assembled release folder
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: wisch-release
           path: ${{ runner.temp }}/wisch-release
