@@ -28,6 +28,48 @@ const SIGNATURES: &str = r#"#let wisch-signatures(signers) = block(breakable: fa
 ))
 "#;
 
+/// Vector QR code for `::qr`: dark modules as rectangles on a white square
+/// with a four-module quiet zone, always black on white regardless of the
+/// theme colours. The optional label and link address sit under the code.
+const QR: &str = r##"#let wisch-qr(rows, width: 35mm, label: none, address: none) = block(
+  breakable: false,
+  width: 100%,
+  align(center, {
+    let modules = rows.len()
+    let cell = width / (modules + 8)
+    box(width: width, height: width, {
+      place(top + left, rect(width: width, height: width, fill: rgb("#ffffff"), stroke: none))
+      for (y, row) in rows.enumerate() {
+        let cells = row.clusters()
+        let x = 0
+        while x < cells.len() {
+          if cells.at(x) == "1" {
+            let start = x
+            while x < cells.len() and cells.at(x) == "1" { x += 1 }
+            place(
+              top + left,
+              dx: (start + 4) * cell,
+              dy: (y + 4) * cell,
+              rect(width: (x - start) * cell, height: cell, fill: rgb("#000000"), stroke: none),
+            )
+          } else {
+            x += 1
+          }
+        }
+      }
+    })
+    if label != none or address != none {
+      v(2mm)
+      if label != none { text(label) }
+      if label != none and address != none { linebreak() }
+      if address != none {
+        text(size: 0.85em, link(address)[#address])
+      }
+    }
+  })
+)
+"##;
+
 pub struct Input<'a> {
     pub workspace: &'a dyn Workspace,
     /// All file paths in the workspace.
@@ -534,9 +576,14 @@ pub fn compose(analysis: &Analysis) -> Project {
     ]
     .concat();
     let body = crate::assets::rewrite_image_paths(&analysis.typst, &analysis.assets.path_map);
+    let qr = if analysis.typst.contains("#wisch-qr(") {
+        QR
+    } else {
+        ""
+    };
     Project {
         main,
-        body: format!("{SIGNATURES}{body}\n"),
+        body: format!("{SIGNATURES}{qr}{body}\n"),
         files,
         fonts: analysis.assets.fonts.clone(),
     }

@@ -2,11 +2,11 @@
 
 This guide teaches an agent to write Wisch documents, templates, profiles, themes and layouts. Write only the file contents; Wisch handles saving, history and rendering.
 
-With tools, finish by validating the document and opening it for review when available.
+Finish by validating the document and opening it for review when available.
 
 ## What Wisch is
 
-Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace. A workspace is a folder of plain files that holds documents, templates, profiles, themes, layouts and their assets, whether it lives in the browser or on disk.
+Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace: a folder of plain files holding documents, templates, profiles, themes, layouts and assets, in the browser or on disk.
 
 ## Workspace folder layout
 
@@ -24,7 +24,7 @@ my-workspace/
 
 - Reserved names: `wisch.json`, `profiles/`, `themes/<id>/`, `layouts/`, `templates/` and `.wisch/`, which holds Wisch's own data such as history.
 - Every other `.md` file is a document, organized however the user likes. Dot-folders and `node_modules` are ignored.
-- A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path. Files carry no hidden IDs.
+- A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path.
 - Images and other media use paths relative to the document. Nothing is fetched from the internet.
 - `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`; it sets the page size for every document in preview and export); a fresh workspace has no profile, a built-in theme, the `plain` layout, A4 paper and the browser locale.
 - A document without its own selection uses the workspace defaults. On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter; only missing settings are filled and explicit choices win. Changing workspace defaults affects new documents only.
@@ -33,7 +33,7 @@ my-workspace/
 
 ## Read the current workspace first
 
-This guide does not list workspace files; a list would soon be stale. Before writing, inspect the workspace root and use the files that are actually there:
+This guide does not list workspace files; before writing, inspect the workspace root and use the files actually there:
 
 - `wisch.json` for the live workspace defaults (`profile`, `theme`, `layout`, `locale`, `paper`).
 - `profiles/*.json` for profile IDs and sender facts.
@@ -42,11 +42,11 @@ This guide does not list workspace files; a list would soon be stale. Before wri
 - `layouts/*.typ` for custom workspace layout IDs.
 - Every other `.md` file outside reserved folders is a document.
 
-Built-in themes (`classic`, `modern`, `compact`) and built-in layouts (`plain`, `letter`, `proposal`, `agreement`, `invoice`) need no files. Create a profile, theme, layout or template only when the task needs one, using the folder and naming rules below. There is no registry file to update after adding or renaming one.
+Built-in themes (`classic`, `modern`, `compact`) and built-in layouts (`plain`, `letter`, `proposal`, `agreement`, `invoice`) need no files. Create one only when the task needs it, following the naming rules below.
 
 ## Document frontmatter
 
-A document is an ordinary `.md` file with optional YAML frontmatter: a flat YAML mapping. Plain Markdown with no frontmatter is valid and renders immediately.
+A document is an ordinary `.md` file with optional YAML frontmatter: a flat mapping. Plain Markdown without frontmatter is valid and renders immediately.
 
 Wisch reserves these fields:
 
@@ -62,7 +62,7 @@ Wisch reserves these fields:
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
 
-Malformed YAML, invalid settings and missing references are saved as drafts without rewriting the broken source. Opening or previewing a document never modifies it.
+Malformed YAML, invalid settings and missing references stay saved as drafts without rewriting the source; opening or previewing never modifies it.
 
 ## Markdown, placeholders and filters
 
@@ -120,6 +120,7 @@ Directives use the generic Markdown directive syntax. Unknown directives produce
 | `::pagebreak` | Start a new page. |
 | `:::signatures` … `:::` | A signature block that is never split across pages. |
 | `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
+| `::qr{value label size}` | Locally generated vector QR code, black on white with a quiet zone. `value` is required and may hold placeholders; `label` prints beneath it; `size` is width in mm (default 35, 20–100). Links print their address. Missing, blank, unresolved, invalid-size or too-long values block export. |
 
 ```md
 :::signatures
@@ -160,7 +161,7 @@ A template is reusable wording: an ordinary `.md` file in `templates/` that rend
 - **Profile:** free-form facts about a person or organization: name, address, legal numbers, contact, signatories, anything else. There are no standard fields. Each profile suggests a theme; choosing the profile also picks that theme unless the document sets its own. One profile can be used with several themes.
 - **Theme:** settings only, no code, editable through a form or by an agent. It holds the brand: logo, colors and fonts. For its shape, see the theme file.
 - **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in the workspace and can be written and previewed by agents. Each layout declares the document fields and profile fields it reads, with types and whether each is required; see the layout's field declarations. Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The invoice layout ships to prove the format; there are no invoicing features beyond it. Calculations such as invoice totals and tax come from frontmatter formulas.
-- A missing profile, theme or layout blocks export. A rename outside Wisch shows the reference as missing, with a "did you mean" hint, and blocks export.
+- A missing profile, theme or layout blocks export; a rename outside Wisch shows the reference as missing, with a "did you mean" hint.
 
 ### Layout fields
 

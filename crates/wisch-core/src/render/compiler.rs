@@ -156,6 +156,83 @@ impl Compiler {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pipeline::{self, Input};
+    use serde_json::json;
+    use std::path::Path;
+
+    /// Compile each built-in layout with `::qr`, rasterise its page and
+    /// decode the printed code. This proves the vector drawing really scans,
+    /// including umlauts in the encoded text.
+    #[test]
+    fn qr_codes_decode_from_rendered_pdf_pages() -> Result<(), Box<dyn std::error::Error>> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut fonts = BTreeMap::new();
+        for name in BUNDLED {
+            fonts.insert(
+                name.to_owned(),
+                std::fs::read(root.join("src/render/fonts").join(name))?,
+            );
+        }
+        let compiler = Compiler::new(&fonts)?;
+        let value = "https://example.com/größe?name=Müller";
+        let cases: [(&str, &str); 5] = [
+            ("plain", ""),
+            (
+                "letter",
+                "date: 2026-12-21\nrecipient:\n  name: Alex Carter\n",
+            ),
+            ("proposal", "title: Website redesign\n"),
+            (
+                "agreement",
+                "title: Mutual NDA\ncounterparty:\n  name: Alex Carter\n",
+            ),
+            (
+                "invoice",
+                "title: Invoice 2026-041\nrecipient:\n  name: City of Vienna\nitems:\n  - { description: Work, quantity: 1, unit_price: 10 }\nsubtotal: 10\ntax: 0\ntotal: 10\n",
+            ),
+        ];
+        for (layout, extra) in cases {
+            let source = format!(
+                "---\nprofile: daugt\ntheme: classic\nlayout: {layout}\nlocale: en-GB\n{extra}---\n# Scanning\n\n::qr{{value=\"{value}\" label=\"Scan me\"}}\n"
+            );
+            let mut workspace = BTreeMap::new();
+            workspace.insert(
+                "profiles/daugt.json".to_owned(),
+                br#"{"name":"Daugt GmbH"}"#.to_vec(),
+            );
+            let files: Vec<String> = workspace.keys().cloned().collect();
+            let analysis = pipeline::analyze(&Input {
+                workspace: &workspace,
+                files: &files,
+                path: "doc.md",
+                source: &source,
+                browser_locale: "en-GB",
+                today: "2026-12-21",
+            })?;
+            assert_eq!(analysis.diagnostics, json!([]), "{layout}");
+            let project = pipeline::compose(&analysis);
+            let document = compiler.layout(&project, "2026-12-21")?;
+            let pixmap = typst_render::render(&document.pages[0], 3.0);
+            let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
+            let pixels = pixmap.data();
+            let mut prepared =
+                rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| {
+                    pixels[(y * width + x) * 4]
+                });
+            let grids = prepared.detect_grids();
+            assert_eq!(grids.len(), 1, "{layout}: one QR code");
+            let (_, decoded) = grids[0]
+                .decode()
+                .map_err(|error| format!("{layout}: {error}"))?;
+            assert_eq!(decoded, value, "{layout}");
+        }
+        Ok(())
+    }
+}
+
 /// Page images for previews.
 #[cfg(feature = "pages")]
 mod pages {

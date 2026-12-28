@@ -59,6 +59,35 @@ impl<'a> Html<'a> {
             Block::Paragraph(children, _) => format!("<p>{}</p>\n", self.render_inline(children)),
             Block::Leaf(directive) => match directive.name.as_str() {
                 "pagebreak" => "<hr>\n".into(),
+                "qr" => {
+                    let attribute = |name: &str| {
+                        directive
+                            .attributes
+                            .get(name)
+                            .map(|value| super::directives::unescape_attribute(value))
+                            .unwrap_or_default()
+                    };
+                    let label = attribute("label");
+                    let label = label.trim();
+                    let value = attribute("value");
+                    let value = value.trim();
+                    if label.is_empty() && value.is_empty() {
+                        String::new()
+                    } else {
+                        let mut out = String::from("<p>");
+                        if !label.is_empty() {
+                            out.push_str("<strong>");
+                            out.push_str(&escape(label));
+                            out.push_str("</strong>");
+                            if !value.is_empty() {
+                                out.push_str("<br>\n");
+                            }
+                        }
+                        out.push_str(&escape(value));
+                        out.push_str("</p>\n");
+                        out
+                    }
+                }
                 "signature" => {
                     let lines: String = ["name", "role", "party"]
                         .iter()

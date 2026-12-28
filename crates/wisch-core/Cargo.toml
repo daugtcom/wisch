@@ -18,6 +18,7 @@ flate2 = "1.1"
 numbers = { path = "../numbers" }
 frontmatter = { path = "../frontmatter" }
 markdown = "1"
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
 minijinja = { version = "=3.1.0", default-features = false, features = ["builtins", "debug", "fuel", "loop_controls", "std_collections"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
@@ -46,4 +47,6 @@ wasm-bindgen-futures = "0.4"
 [dev-dependencies]
 filekit = { path = "../filekit", features = ["folder"] }
 futures-lite = "2"
+rqrr = { version = "0.11", default-features = false }
 tempfile = "3"
+typst-render = "=0.14.2"
