@@ -272,9 +272,15 @@ test('edits a theme in Settings and updates the preview and file', async ({ page
   })
   try {
     await page.goto(ui.url)
+    // Wait until the tab has traded its one-time token for a session before navigating on.
+    await expect(page.locator('.cm-content').first()).toContainText('Hello there.')
     await page.goto(`${ui.origin}/settings?ws=browser&tab=themes&id=tint`)
     await expect(page.locator('.pages canvas').first()).toBeVisible({ timeout: 15000 })
-    const before = await page.locator('.pages canvas').first().screenshot()
+    // Read the canvas pixels directly: the preview canvas is taller than the
+    // viewport, so element screenshots scroll and clip it differently per browser.
+    const pixels = () => page.locator('.pages canvas').first()
+      .evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL())
+    const before = await pixels()
     const accent = page.getByLabel('Accent color', { exact: true })
     await expect(accent).toHaveValue('#165949')
     await accent.fill('#b91c1c')
@@ -282,10 +288,10 @@ test('edits a theme in Settings and updates the preview and file', async ({ page
       const saved = JSON.parse(await readFile(join(ui.folder, 'themes', 'tint', 'theme.json'), 'utf8')) as { colors: { accent: string } }
       return saved.colors.accent
     }, { timeout: 10000 }).toBe('#b91c1c')
-    await expect.poll(async () => Buffer.compare(await page.locator('.pages canvas').first().screenshot(), before) !== 0, {
+    await expect.poll(pixels, {
       timeout: 10000,
       intervals: [100],
-    }).toBe(true)
+    }).not.toBe(before)
   } finally {
     await ui.stop()
   }
