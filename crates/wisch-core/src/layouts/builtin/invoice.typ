@@ -1,11 +1,21 @@
 // ---
 // fields:
 //   title: { type: string, label: Title }
-//   number: { type: string, label: Number }
-//   date: { type: date, label: Date }
+//   number: { type: string, required: true, label: Number }
+//   date: { type: date, required: true, label: Date }
+//   service_date: { type: date, label: Service date, help: "Date the service was provided. Or give a service period." }
+//   service_period:
+//     type: object
+//     label: Service period
+//     fields:
+//       start: { type: date, label: Start }
+//       end: { type: date, label: End }
+//   due_date: { type: date, required: true, label: Due date }
 //   recipient.name: { type: string, required: true, label: Recipient }
-//   recipient.address: { type: text, label: Recipient address }
+//   recipient.address: { type: text, required: true, label: Recipient address }
+//   recipient.vat_id: { type: string, label: Recipient VAT ID }
 //   currency: { type: string, default: EUR, label: Currency }
+//   reverse_charge: { type: boolean, default: false, label: Reverse charge, help: "Zero VAT, both VAT IDs and a reverse charge note." }
 //   items:
 //     type: list
 //     required: true
@@ -14,25 +24,30 @@
 //       description: { type: string, required: true }
 //       quantity: { type: number, required: true }
 //       unit_price: { type: number, required: true }
-//       amount: { type: number }
-//   tax_rate: { type: number, label: Tax rate }
-//   subtotal: { type: number, required: true }
-//   tax: { type: number }
-//   total: { type: number, required: true }
+//       vat_rate: { type: number, required: true, label: VAT rate }
+//       amount: { type: number, help: "Calculated line amount, or an explicit value that must match quantity times unit price." }
+//   tax_rate: { type: number, label: Tax rate, help: "Kept for older documents; it must match a single item VAT rate." }
+//   subtotal: { type: number, label: Subtotal, help: "Calculated from the items; if set, it must match." }
+//   tax: { type: number, label: VAT, help: "Calculated from the items; if set, it must match." }
+//   total: { type: number, label: Total, help: "Calculated from the items; if set, it must match." }
 //   payment_terms: { type: text, label: Payment terms }
 // profile:
 //   name: { type: string, required: true, label: Name }
-//   address: { type: text, label: Address }
-//   vat_id: { type: string, label: VAT ID }
+//   address: { type: text, required: true, label: Address }
+//   vat_id: { type: string, required: true, label: VAT ID }
 //   iban: { type: string, label: IBAN }
 //   bic: { type: string, label: BIC }
-//   account_holder: { type: string, label: Account holder, help: Defaults to the profile name. }
+//   account_holder: { type: string, label: Account holder, help: "Defaults to the profile name." }
 // ---
-// Invoice layout: sender on the left and title, number and date on the
-// right over a fine accent rule, the billing address, the document body, an
-// items table from the frontmatter `items` with a line amount per item,
-// subtotal, tax and total rows (values come from frontmatter formulas, this
-// layout only formats them), and optional payment terms.
+// Invoice layout for an Austrian sole trader: sender on the left and title,
+// number, invoice date, service date or period and due date on the right over
+// a fine accent rule, the billing address with any recipient VAT ID, the
+// document body, an items table from the frontmatter `items` with a VAT rate
+// and line amount per item, totals per VAT rate (net, VAT, gross) or a net
+// total and reverse charge note, and optional payment terms and bank details.
+// All amounts come from the shared core calculation (crates/wisch-core/src/
+// invoice.rs) or document formulas; this layout only formats them and never
+// calculates tax or totals itself.
 // Input convention: the pipeline defines `doc` and `profile` dictionaries and
 // maps the converted document body to /body.typ. See README.md in this folder.
 
@@ -46,12 +61,20 @@
 #let _title = doc.at("title", default: "")
 #let _number = doc.at("number", default: "")
 #let _date = doc.at("date", default: "")
+#let _service-date = doc.at("service_date", default: "")
+#let _service-period = doc.at("service_period", default: (:))
+#let _service-start = _service-period.at("start", default: "")
+#let _service-end = _service-period.at("end", default: "")
+#let _due-date = doc.at("due_date", default: "")
 #let _recipient = doc.at("recipient", default: (:))
 #let _recipient-name = _recipient.at("name", default: "")
 #let _recipient-address = _recipient.at("address", default: "")
+#let _recipient-vat-id = _recipient.at("vat_id", default: "")
 #let _currency = doc.at("currency", default: "")
+#let _reverse-charge = doc.at("reverse_charge", default: false) == true
 #let _items = doc.at("items", default: ())
 #let _tax-rate = doc.at("tax_rate", default: none)
+#let _breakdown = doc.at("vat_breakdown", default: ())
 #let _subtotal = doc.at("subtotal", default: none)
 #let _tax = doc.at("tax", default: none)
 #let _total = doc.at("total", default: none)
@@ -91,17 +114,18 @@
   if _decimal-comma { shown.replace(".", ",") } else { shown }
 }
 
-// Rounds to whole cents, ties away from zero like the formula `round`. The
-// tiny nudge makes binary near-ties such as 1.5 × 99.99 = 149.98499… count
-// as the tie they are in decimal.
+// Formats to whole cents for display only; the amounts arrive already
+// rounded from the shared core calculation or document formulas. Ties go
+// away from zero, like the formula `round`. The tiny nudge makes binary
+// near-ties such as 1.5 × 99.99 = 149.98499… count as the tie they are in
+// decimal.
 #let _cents(value) = {
   let scaled = float(value) * 100
   int(calc.round(scaled + if scaled < 0 { -1e-6 } else { 1e-6 }))
 }
 
 // Formats a number in a money style using `currency`, with a comma or point
-// thousands separator according to the document locale. Numbers arrive
-// already computed by frontmatter formulas; this helper only displays them.
+// thousands separator according to the document locale.
 #let _money(value) = {
   if value == none { return "" }
   let cents = _cents(value)
@@ -119,6 +143,8 @@
   if _currency != "" { formatted + " " + _currency } else { formatted }
 }
 
+#let _vat-rate-label(rate) = _plain-number(rate) + (if _lang in ("de", "fr", "es") { "\u{00A0}%" } else { "%" })
+
 // Bank details for payment, printed only when an IBAN or BIC is set.
 #let _bank-rows = {
   let rows = ()
@@ -133,6 +159,13 @@
 
 #let _heading-title = if _title != "" { _title } else { _t("Invoice", "Rechnung", "Facture", "Factura", "Fattura") }
 #let _number-label = _t("No.", "Nr.", "N°", "N.º", "N.")
+#let _reverse-charge-note = _t(
+  "Reverse charge: VAT is accounted for by the recipient (Article 196 of Council Directive 2006/112/EC; section 11(1a) Austrian UStG).",
+  "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge): Die Umsatzsteuer schuldet der Leistungsempfänger (Art. 196 der Richtlinie 2006/112/EG; § 11 Abs 1a UStG).",
+  "Autoliquidation : la TVA est due par le preneur (article 196 de la directive 2006/112/CE ; § 11(1a) UStG autrichien).",
+  "Inversión del sujeto pasivo: el IVA lo liquida el destinatario (artículo 196 de la Directiva 2006/112/CE; § 11(1a) UStG austriaco).",
+  "Inversione contabile: l'IVA è assolta dal committente (articolo 196 della direttiva 2006/112/CE; § 11(1a) UStG austriaco).",
+)
 
 #set page(footer: context {
   let total = counter(page).final().first()
@@ -143,7 +176,7 @@
   }
 })
 
-// Header: sender on the left; title, number and date on the right.
+// Header: sender on the left; title, number and dates on the right.
 #grid(
   columns: (1fr, auto),
   column-gutter: 10mm,
@@ -169,6 +202,17 @@
     let meta = ()
     if _number != "" { meta += (text(fill: wisch-theme.muted, _number-label), [#_number]) }
     if _date != "" { meta += (text(fill: wisch-theme.muted, _t("Date", "Datum", "Date", "Fecha", "Data")), [#_date]) }
+    if _service-date != "" {
+      meta += (text(fill: wisch-theme.muted, _t("Service date", "Leistungsdatum", "Date de prestation", "Fecha del servicio", "Data del servizio")), [#_service-date])
+    } else if _service-start != "" and _service-end != "" {
+      meta += (
+        text(fill: wisch-theme.muted, _t("Service period", "Leistungszeitraum", "Période de prestation", "Periodo del servicio", "Periodo di servizio")),
+        [#_service-start – #_service-end],
+      )
+    }
+    if _due-date != "" {
+      meta += (text(fill: wisch-theme.muted, _t("Due date", "Fälligkeitsdatum", "Échéance", "Vencimiento", "Scadenza")), [#_due-date])
+    }
     if meta.len() > 0 {
       v(3mm)
       set text(size: 0.88em)
@@ -190,6 +234,10 @@
         if _recipient-name != "" { linebreak() }
         _multiline(_recipient-address)
       }
+      if _recipient-vat-id != "" {
+        if _recipient-name != "" or _recipient-address != "" { linebreak() }
+        text(size: 0.9em, _t("VAT ID", "USt-IdNr.", "N° TVA", "NIF-IVA", "Partita IVA") + ": " + _recipient-vat-id)
+      }
     },
   )
   v(10mm, weak: true)
@@ -197,15 +245,9 @@
 
 #include "body.typ"
 
-// The item's own `amount`, or quantity × unit price when it has none, so
-// every row shows what it adds to the subtotal.
-#let _line-amount(item) = {
-  let amount = item.at("amount", default: none)
-  if amount != none { return amount }
-  let quantity = item.at("quantity", default: none)
-  let price = item.at("unit_price", default: none)
-  if type(quantity) in (int, float) and type(price) in (int, float) { _cents(quantity * price) / 100 } else { none }
-}
+// The shared core calculation sets each item's `amount`; the layout never
+// calculates one itself.
+#let _line-amount(item) = item.at("amount", default: none)
 
 // Items: description left, numeric columns right-aligned and flush with the
 // text edges; the header repeats when the table breaks across pages.
@@ -213,6 +255,7 @@
   _t("Description", "Beschreibung", "Description", "Descripción", "Descrizione"),
   _t("Quantity", "Menge", "Quantité", "Cantidad", "Quantità"),
   _t("Unit price", "Einzelpreis", "Prix unitaire", "Precio unitario", "Prezzo unitario"),
+  _t("VAT rate", "USt.-Satz", "Taux TVA", "Tipo IVA", "Aliquota IVA"),
   _t("Amount", "Betrag", "Montant", "Importe", "Importo"),
 )
 #let _last = _headers.len() - 1
@@ -221,6 +264,7 @@
   _cells.push([#item.at("description", default: "")])
   _cells.push(_plain-number(item.at("quantity", default: none)))
   _cells.push(_money(item.at("unit_price", default: none)))
+  _cells.push(_vat-rate-label(item.at("vat_rate", default: none)))
   _cells.push(_money(_line-amount(item)))
 }
 
@@ -244,33 +288,85 @@
   )
 }
 
-// Totals: a right-hand block with a rule above the total.
-#let _sums = ()
-#if _subtotal != none {
-  _sums += (_t("Subtotal", "Zwischensumme", "Sous-total", "Subtotal", "Subtotale"), _money(_subtotal))
-}
-#if _tax != none {
-  let name = _t("Tax", "USt.", "TVA", "IVA", "IVA")
-  let rate-gap = if _lang in ("de", "fr", "es") { "\u{00A0}" } else { "" }
-  let label = if _tax-rate != none { name + " (" + _plain-number(_tax-rate) + rate-gap + "%)" } else { name }
-  _sums += (label, _money(_tax))
-}
-#if _total != none {
-  if _sums.len() > 0 { _sums.push(grid.hline(stroke: 0.6pt + wisch-theme.accent)) }
-  _sums += (
-    text(weight: "bold", _t("Total", "Gesamtbetrag", "Total", "Total", "Totale")),
-    text(weight: "bold", _money(_total)),
-  )
-}
-#if _sums.len() > 0 {
+// Totals: per VAT rate net, VAT and gross from the shared calculation, or a
+// net total only for reverse charge. Older documents without per-item rates
+// fall back to their own subtotal/tax/total fields until their rates are set.
+#if _reverse-charge and _total != none {
   v(4mm, weak: true)
   align(right, block(breakable: false, width: 50%, grid(
     columns: (1fr, auto),
     column-gutter: 8mm,
     inset: (y: 5pt),
     align: (left, right),
-    .._sums,
+    text(weight: "bold", _t("Total (net)", "Gesamtbetrag (netto)", "Total (HT)", "Total (neto)", "Totale (netto)")),
+    text(weight: "bold", _money(_total)),
   )))
+} else if _breakdown.len() > 0 {
+  let total-header = (size: 0.8em, weight: "bold", fill: wisch-theme.muted)
+  let rate-header = (
+    text(..total-header, _t("VAT rate", "USt.-Satz", "Taux TVA", "Tipo IVA", "Aliquota IVA")),
+    text(..total-header, _t("Net", "Netto", "HT", "Base imponible", "Imponibile")),
+    text(..total-header, _t("VAT", "USt.", "TVA", "IVA", "IVA")),
+    text(..total-header, _t("Gross", "Brutto", "TTC", "Total con IVA", "Totale IVA incl.")),
+  )
+  let total-cells = rate-header
+  for row in _breakdown {
+    total-cells += (
+      _vat-rate-label(row.at("rate", default: none)),
+      _money(row.at("net", default: none)),
+      _money(row.at("tax", default: none)),
+      _money(row.at("gross", default: none)),
+    )
+  }
+  total-cells += (grid.hline(stroke: 0.6pt + wisch-theme.accent),)
+  total-cells += (
+    text(weight: "bold", _t("Total", "Gesamtbetrag", "Total", "Total", "Totale")),
+    text(weight: "bold", _money(_subtotal)),
+    text(weight: "bold", _money(_tax)),
+    text(weight: "bold", _money(_total)),
+  )
+  v(4mm, weak: true)
+  align(right, block(breakable: false, width: 82%, grid(
+    columns: (1fr, auto, auto, auto),
+    column-gutter: 8mm,
+    inset: (y: 4pt),
+    align: (x, y) => if x == 0 { left } else { right },
+    ..total-cells,
+  )))
+} else {
+  // Fallback while older invoices are being updated: these values come from
+  // the document's own subtotal/tax/total fields, still never calculated here.
+  let sums = ()
+  if _subtotal != none {
+    sums += (_t("Subtotal", "Zwischensumme", "Sous-total", "Subtotal", "Subtotale"), _money(_subtotal))
+  }
+  if _tax != none {
+    let name = _t("Tax", "USt.", "TVA", "IVA", "IVA")
+    let label = if _tax-rate != none { name + " (" + _vat-rate-label(_tax-rate) + ")" } else { name }
+    sums += (label, _money(_tax))
+  }
+  if _total != none {
+    if sums.len() > 0 { sums.push(grid.hline(stroke: 0.6pt + wisch-theme.accent)) }
+    sums += (
+      text(weight: "bold", _t("Total", "Gesamtbetrag", "Total", "Total", "Totale")),
+      text(weight: "bold", _money(_total)),
+    )
+  }
+  if sums.len() > 0 {
+    v(4mm, weak: true)
+    align(right, block(breakable: false, width: 50%, grid(
+      columns: (1fr, auto),
+      column-gutter: 8mm,
+      inset: (y: 5pt),
+      align: (left, right),
+      ..sums,
+    )))
+  }
+}
+
+#if _reverse-charge {
+  v(8mm, weak: true)
+  block(breakable: false, text(size: 0.9em, _reverse-charge-note))
 }
 
 #if _payment-terms != "" {

@@ -6,7 +6,7 @@ With tools, finish by validating the document and opening it for review when ava
 
 ## What Wisch is
 
-Wisch helps people and their assistants prepare personal and business documents as ordinary Markdown files in a workspace. A workspace is a folder of plain files that holds documents, templates, profiles, themes, layouts and their assets, whether it lives in the browser or on disk.
+Wisch helps people and their assistants prepare personal and business documents as Markdown files in a workspace: a folder of documents, templates, profiles, themes, layouts and assets, in the browser or on disk.
 
 ## Workspace folder layout
 
@@ -26,9 +26,9 @@ my-workspace/
 - Every other `.md` file is a document. Dot-folders and `node_modules` are ignored.
 - A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path. Files carry no hidden IDs.
 - Images and other media use paths relative to the document. Nothing is fetched from the internet.
-- `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`; it sets the page size for every document in preview and export); a fresh workspace has no profile, a built-in theme, the `plain` layout, A4 paper and the browser locale.
-- A document without its own selection uses the workspace defaults. On first valid save, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter; only missing settings are filled and explicit choices win. Changing workspace defaults affects new documents only.
-- Selected profiles, themes and layouts are live: editing one updates every draft that uses it. Wisch never substitutes a different profile silently.
+- `wisch.json` stores workspace defaults: `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`). A fresh workspace has no profile, the built-in `classic` theme, `plain` layout, A4 and the browser locale.
+- A document without its own selection uses the workspace defaults; on first valid save the active `profile`, `theme`, `layout` and `locale` are written into frontmatter. Changing workspace defaults affects new documents only.
+- Selected profiles, themes and layouts are live. Wisch never substitutes a different profile silently.
 - Label a document by its `title`, then its first heading, then its filename.
 
 ## Read the current workspace first
@@ -159,7 +159,7 @@ A template is reusable wording: an ordinary `.md` file in `templates/` that rend
 
 - **Profile:** free-form facts about a person or organization: name, address, legal numbers, contact, bank details, signatories, anything else. Suggested fields include `name`, `address`, `email`, `phone`, `website`, `registration`, `vat_id`, `iban`, `bic`, `account_holder` (defaults to `name`) and `bank` (old free text, kept as written). Any other key is allowed. Format checks only: `iban` (country length and mod-97, spaces allowed), `bic` (8 or 11 characters), `vat_id` (country format; Austria `ATU` + 8 digits). Each profile suggests a theme unless the document sets its own; one profile can be used with several themes.
 - **Theme:** settings only, no code, editable through a form or by an agent. It holds the brand: logo, colors and fonts. For its shape, see the theme file.
-- **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in the workspace and can be written and previewed by agents. Each layout declares the document fields and profile fields it reads, with types and whether each is required; see the layout's field declarations. Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The invoice layout ships to prove the format; there are no invoicing features beyond it. Calculations such as invoice totals and tax come from frontmatter formulas.
+- **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in `layouts/`. Each layout declares the fields it reads, with types and whether each is required; Wisch uses that for the Fields form, agent guidance and blocking export. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The built-in `invoice` layout requires `number`, `date`, `due_date`, `service_date` or `service_period.start/end`, `recipient.name/address`, `items[].vat_rate` and a profile with `name`, `address` and `vat_id`; optional `reverse_charge: true` needs 0% item rates and `recipient.vat_id`. Wisch calculates line amounts, VAT per rate and totals from the items; set `subtotal`, `tax` or `total` only if they match exactly. Other calculations use frontmatter formulas.
 - A missing profile, theme or layout blocks export. A rename outside Wisch shows the reference as missing, with a "did you mean" hint, and blocks export.
 
 ### Layout fields
@@ -198,7 +198,8 @@ Wisch explains each problem and blocks PDF export until it is fixed:
 - a blank or unknown placeholder;
 - a formula with a syntax error, an unknown field or a circular reference;
 - a required field declared by the layout that is missing;
-- an invalid profile `iban`, `bic` or `vat_id` that the layout prints;
+- an invoice missing its number, due date, service date or period, or a needed VAT ID, or whose totals or item amounts do not match its items;
+- an invalid profile `iban`, `bic` or `vat_id`, or recipient VAT ID, that is printed;
 - a broken reference, such as a heading label that no longer exists;
 - missing media or fonts.
 
@@ -304,29 +305,19 @@ theme: daugt
 layout: invoice
 locale: de-AT
 title: Invoice 2026-041
+number: "2026-041"
 date: 2026-12-21
+service_date: 2026-12-18
+due_date: 2027-01-04
 currency: EUR
 recipient:
   name: Stadt Wien
   address: Rathaus, 1010 Wien
 items:
-  - { description: Tender response, quantity: 1, unit_price: 2400 }
-  - { description: Site plan, quantity: 2, unit_price: 350 }
-tax_rate: 20
-subtotal: =sum(items, quantity * unit_price)
-tax: =round(subtotal * tax_rate / 100, 2)
-total: =subtotal + tax
+  - { description: Tender response, quantity: 1, unit_price: 2400, vat_rate: 20 }
+  - { description: Site plan, quantity: 2, unit_price: 350, vat_rate: 20 }
 ---
-# Invoice 2026-041
-
 Billed to {{ recipient.name }}, {{ recipient.address }}.
 
-| Description | Quantity | Unit price |
-|---|---|---|
-{% for item in items %}| {{ item.description }} | {{ item.quantity | number }} | {{ item.unit_price | money }} |
-{% endfor %}
-
-Subtotal: {{ subtotal | money }}
-Tax ({{ tax_rate | number }}%): {{ tax | money }}
 Total: {{ total | money }}
 ```

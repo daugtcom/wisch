@@ -65,9 +65,10 @@ describe('templates', () => {
 
   it('adds only the missing starters, so deleted ones come back and edited ones are kept', async () => {
     const provider = new MemoryWorkspace({ 'templates/letter.md': 'Private edits' }).open()
-    expect(await addStarterTemplates(provider)).toEqual(['templates/nda.md'])
+    expect(await addStarterTemplates(provider)).toEqual(['templates/nda.md', 'templates/invoice.md'])
     expect(await readText(provider, 'templates/letter.md')).toMatchObject({ value: { text: 'Private edits' } })
     expect(await readText(provider, 'templates/nda.md')).toMatchObject({ value: { text: STARTER_TEMPLATES[1].source } })
+    expect(await readText(provider, 'templates/invoice.md')).toMatchObject({ value: { text: STARTER_TEMPLATES[2].source } })
     expect(await addStarterTemplates(provider)).toEqual([])
   })
 

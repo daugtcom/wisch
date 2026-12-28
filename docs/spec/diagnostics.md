@@ -55,6 +55,17 @@ export and lists every blocking error.
 | `invalid-layout-fields` | layout | error | yes | A layout field declaration block is malformed or invalid. |
 | `missing-required-field` | layout | error | yes | A field the layout declares as required is missing. |
 | `wrong-field-type` | layout | error | yes | A field value does not match the type declared by the layout. |
+| `missing-service-date` | layout | error | yes | An invoice needs `service_date` or a complete `service_period`. |
+| `invoice-service-period` | layout | error | yes | The service period is partial or its end is before its start. |
+| `invoice-due-before-date` | layout | error | yes | The invoice due date is before its issue date. |
+| `invoice-no-items` | layout | error | yes | An invoice needs at least one item. |
+| `invoice-vat-rate` | layout | error | yes | An item VAT rate is outside 0 to 100. |
+| `invoice-line-amount-mismatch` | layout | error | yes | An explicit item `amount` disagrees with quantity × unit price. |
+| `invoice-total-mismatch` | layout | error | yes | A document `subtotal`, `tax` or `total` disagrees with the shared invoice calculation. |
+| `invoice-tax-rate-mismatch` | layout | error | yes | The legacy document `tax_rate` disagrees with the item VAT rate or is ambiguous with several rates. |
+| `invoice-reverse-charge-vat` | layout | error | yes | A reverse charge invoice has an item with a non-zero VAT rate. |
+| `missing-recipient-vat-id` | layout | error | yes | A reverse charge invoice has no `recipient.vat_id`. |
+| `invalid-recipient-vat-id` | layout | error | yes | A `recipient.vat_id` has an invalid VAT ID format. |
 | `missing-media` | media | error | yes | A referenced image or media file does not exist. |
 | `missing-font` | media | error | yes | A theme font family is neither built in nor provided by a loaded font file. |
 | `remote-media` | media | error | yes | Media must be local; nothing is fetched from the internet. |

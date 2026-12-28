@@ -47,6 +47,8 @@ tax: =round(subtotal * tax_rate / 100, 2)
 total: =subtotal + tax
 ```
 
+The built-in invoice layout calculates line amounts, VAT per rate and totals from `items[].vat_rate` in core; placeholders can use the derived `items[].amount`, `vat_breakdown`, `subtotal`, `tax` and `total` without writing formulas (see [Invoices](profiles-themes-layouts.md#invoices)).
+
 ## Directives
 
 These use the generic Markdown directive syntax. Unknown directives produce a warning.
