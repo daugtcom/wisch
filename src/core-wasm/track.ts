@@ -3,6 +3,11 @@
  * wisch-core `DocumentTracker`. The core holds the state machine and decides
  * every write; this file watches the provider, reads the files the core asks
  * for and runs its planned writes with the provider's version checks.
+ *
+ * The backend may be synchronous WASM or an HTTP handle. All state-machine
+ * calls are awaited; the public getters stay synchronous by mirroring the
+ * tracker's base tag, saved source and dirty flag locally after each awaited
+ * operation (and optimistically on `edit`).
  */
 import {
   normalizePath,
@@ -80,17 +85,29 @@ export async function trackDocument(
 
   const core = await loadCore()
   const initial = await readTrackerFile(provider, documentPath)
-  let state = core.createDocumentTracker(documentPath, initial)
+  let state = await core.createDocumentTracker(documentPath, initial)
 
   let disposed = false
-  let freed = false
-  let cachedBaseVersionTag: VersionTag | null = null
-  let cachedSavedSource: string | null = null
-  let cachedDirty = false
   let unsubscribeWatch: Unsubscribe | undefined
   let editRevision = 0
+  /** The last revision sent to the backend as `state.edit`. */
+  let syncedRevision = 0
   let latestEdit: string | undefined
   const handlers = new Set<(event: TrackEvent) => void>()
+
+  // Mirrors of the backend state, so the public getters stay synchronous.
+  let mirrorPath = documentPath
+  let mirrorBase: VersionTag | null = null
+  let mirrorSaved: string | null = null
+  let mirrorDirty = false
+
+  async function syncMirror() {
+    mirrorPath = await state.path()
+    mirrorBase = await state.baseVersionTag()
+    mirrorSaved = await state.savedSource()
+    mirrorDirty = await state.isDirty()
+  }
+  await syncMirror()
 
   // State changes run one at a time, so a slow read cannot interleave with a
   // save and leave the tracker on a stale base.
@@ -101,60 +118,81 @@ export async function trackDocument(
     return run
   }
 
+  /** Sends the newest editor text when an edit has not reached the backend yet. */
+  async function flushEdit() {
+    if (syncedRevision === editRevision || latestEdit === undefined) return
+    await state.edit(latestEdit)
+    syncedRevision = editRevision
+  }
+
   function emit(event: TrackEvent) {
     if (disposed) return
     for (const handler of handlers) handler(event)
   }
 
-  function restore(snapshot: DocumentTrackerState, snapshotRevision: number) {
+  async function restore(snapshot: DocumentTrackerState, snapshotRevision: number) {
     const edited = editRevision !== snapshotRevision
-    state.free()
+    const previous = state
     state = snapshot
-    // Keep typing that happened while the provider write was in flight.
-    if (edited && latestEdit !== undefined) state.edit(latestEdit)
-  }
-
-  /** Frees the WASM state and keeps its last readable values for after dispose. */
-  function freeState() {
-    if (freed) return
-    freed = true
-    cachedBaseVersionTag = state.baseVersionTag()
-    cachedSavedSource = state.savedSource()
-    cachedDirty = state.isDirty()
-    state.free()
+    await previous.free()
+    if (edited && latestEdit !== undefined) {
+      await state.edit(latestEdit)
+    }
+    syncedRevision = editRevision
+    await syncMirror()
   }
 
   /** A transaction around one planned operation: the snapshot can be restored or freed. */
-  function transaction() {
-    const snapshot = state.duplicate()
+  async function transaction() {
+    // The snapshot must include the newest editor text before it is copied.
+    await flushEdit()
+    const snapshot = await state.duplicate()
     const revision = editRevision
     let owned = true
     return {
       snapshot,
-      restore() {
+      async restore() {
         if (!owned) return
         owned = false
-        restore(snapshot, revision)
+        await restore(snapshot, revision)
       },
-      discard() {
+      async discard() {
         if (!owned) return
         owned = false
-        snapshot.free()
+        await snapshot.free()
       },
     }
   }
 
   async function applyEvents(events: StorageEvent[]) {
     if (disposed || events.length === 0) return
-    let files: TrackerFiles = {}
+    const files: TrackerFiles = {}
     for (let attempt = 0; attempt < 16; attempt++) {
-      let step = state.apply(events, files)
+      await flushEdit()
+      let revisionBefore = editRevision
+      let step = await state.apply(events, files)
       while ('need' in step) {
         files[step.need] = await readTrackerFile(provider, step.need)
         if (disposed) return
-        step = state.apply(events, files)
+        await flushEdit()
+        revisionBefore = editRevision
+        step = await state.apply(events, files)
       }
-      for (const event of step.result) emit(event)
+      let result = step.result
+      if (editRevision !== revisionBefore) {
+        // Typing raced the apply call: the backend reported a reload without
+        // seeing the newest text. Keep the text and report a conflict instead.
+        await flushEdit()
+        result = result.map(event => event.type === 'reloaded'
+          ? {
+              type: 'conflict' as const,
+              externalSource: event.versionTag === null ? null : event.source,
+              externalVersionTag: event.versionTag,
+            }
+          : event)
+      }
+      await syncMirror()
+      for (const event of result) emit(event)
       return
     }
     throw new Error('The document tracker did not finish reading.')
@@ -180,21 +218,26 @@ export async function trackDocument(
   async function save(newSource: string): Promise<SaveResult> {
     if (disposed) return { ok: false, conflict: { externalSource: null, externalVersionTag: null } }
     return exclusive(async () => {
-      const currentPath = state.path()
-      let files: TrackerFiles = seedFiles(currentPath, state.baseVersionTag())
+      const currentPath = mirrorPath
+      let files: TrackerFiles = seedFiles(currentPath, mirrorBase)
       for (let attempt = 0; attempt < 8; attempt++) {
-        const tx = transaction()
+        const tx = await transaction()
         let failedAction: CoreAction | undefined
         try {
-          let step = state.save(newSource, files)
+          let step = await state.save(newSource, files)
           while ('need' in step) {
             files[step.need] = await readTrackerFile(provider, step.need)
-            step = state.save(newSource, files)
+            await flushEdit()
+            step = await state.save(newSource, files)
           }
+          // Edits that arrive while the provider writes are not part of this plan.
+          const revisionAtPlan = editRevision
           const result = step.result
           // A failed plan has no actions to run; only a planned save writes.
           if (result.kind === 'conflict') {
-            tx.discard()
+            await tx.discard()
+            await flushEdit()
+            await syncMirror()
             const conflict = {
               externalSource: result.externalSource,
               externalVersionTag: result.externalVersionTag,
@@ -203,7 +246,7 @@ export async function trackDocument(
             return { ok: false, conflict }
           }
           if (result.kind === 'error') {
-            tx.restore()
+            await tx.restore()
             throw new Error(`Unexpected storage error: ${result.error.code ?? result.error.message ?? 'unknown'}`)
           }
           const executed = await execute(provider, step.actions, (action, error) => {
@@ -212,13 +255,21 @@ export async function trackDocument(
           })
           if (executed.ok) {
             const versionTag = tagFromRef(result.versionTag, executed.tags)
-            state.confirmTag(versionTag)
-            tx.discard()
+            await state.confirmTag(versionTag)
+            await tx.discard()
+            if (editRevision !== revisionAtPlan && latestEdit !== undefined) {
+              // The backend adopted `newSource`; replay newer typing on top.
+              await state.edit(latestEdit)
+              syncedRevision = editRevision
+            } else {
+              syncedRevision = editRevision
+            }
+            await syncMirror()
             return { ok: true, versionTag }
           }
           // The provider rejected a write our supplied state said would
           // succeed: the file changed between the read and the write.
-          tx.restore()
+          await tx.restore()
           const failure = executed.error
           if (failedAction?.kind === 'write' && failure.code === 'conflict') {
             files = { [failedAction.path]: await readTrackerFile(provider, failedAction.path) }
@@ -226,7 +277,7 @@ export async function trackDocument(
           }
           throw new Error(`Unexpected storage error: ${errorCode(failure)}`)
         } catch (error) {
-          tx.restore()
+          await tx.restore()
           throw error
         }
       }
@@ -241,7 +292,7 @@ export async function trackDocument(
     if (disposed) return { ok: false, error: 'The document is no longer open.' }
     return exclusive(async () => {
       const mine = mineSource ?? null
-      const currentPath = state.path()
+      const currentPath = mirrorPath
       // keep-mine writes with the external tag the user saw; seed the plan
       // with the file as it is now, so a changed file fails the check.
       let files: TrackerFiles = choice === 'keep-mine'
@@ -249,17 +300,21 @@ export async function trackDocument(
         : {}
       const maxAttempts = choice === 'keep-copy' ? 1002 : 4
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const tx = transaction()
+        const tx = await transaction()
         let failedAction: CoreAction | undefined
         try {
-          let step = state.resolveConflict(choice, mine, files)
+          let step = await state.resolveConflict(choice, mine, files)
           while ('need' in step) {
             files[step.need] = await readTrackerFile(provider, step.need)
-            step = state.resolveConflict(choice, mine, files)
+            await flushEdit()
+            step = await state.resolveConflict(choice, mine, files)
           }
           const result = step.result
+          // A failed plan has no actions to run; only a resolved plan writes.
           if (result.kind === 'error') {
-            tx.discard()
+            await tx.discard()
+            syncedRevision = editRevision
+            await syncMirror()
             return { ok: false, error: result.message }
           }
           const executed = await execute(provider, step.actions, (action, error) => {
@@ -267,14 +322,16 @@ export async function trackDocument(
             return error
           })
           if (executed.ok) {
-            tx.discard()
+            await tx.discard()
             const versionTag = result.versionTag
               ? tagFromRef(result.versionTag, executed.tags)
               : ''
-            if (choice === 'keep-mine' && result.versionTag) state.confirmTag(versionTag)
+            if (choice === 'keep-mine' && result.versionTag) await state.confirmTag(versionTag)
+            syncedRevision = editRevision
+            await syncMirror()
             return { ok: true, source: result.source, versionTag }
           }
-          tx.restore()
+          await tx.restore()
           const failure = executed.error
           if (choice === 'keep-copy') {
             // A copy candidate exists but was not in the supplied state;
@@ -290,7 +347,7 @@ export async function trackDocument(
           }
           return { ok: false, error: 'The file changed again while resolving.' }
         } catch (error) {
-          tx.restore()
+          await tx.restore()
           throw error
         }
       }
@@ -303,15 +360,16 @@ export async function trackDocument(
     })
   }
 
+  let handleReleased = false
   const tracker: DocumentTracker = {
     get baseVersionTag() {
-      return freed ? cachedBaseVersionTag : state.baseVersionTag()
+      return mirrorBase
     },
     get savedSource() {
-      return freed ? cachedSavedSource : state.savedSource()
+      return mirrorSaved
     },
     get dirty() {
-      return freed ? cachedDirty : state.isDirty()
+      return mirrorDirty
     },
     onExternalChange(handler) {
       handlers.add(handler)
@@ -325,18 +383,19 @@ export async function trackDocument(
       unsubscribeWatch?.()
       unsubscribeWatch = undefined
       pendingEvents = []
-      handlers.clear()
-      // Free the WASM state only after queued operations finish; later reads
-      // use the cached values and never touch the freed state.
+      // Release the backend handle (WASM memory or an HTTP server handle)
+      // after any operation already queued.
       void exclusive(async () => {
-        freeState()
-      })
+        if (handleReleased) return
+        handleReleased = true
+        await state.free()
+      }).catch(() => undefined)
     },
     edit(source) {
-      if (freed) return
+      if (disposed) return
       latestEdit = source
       editRevision += 1
-      state.edit(source)
+      mirrorDirty = source !== mirrorSaved
     },
     save,
     resolveConflict,

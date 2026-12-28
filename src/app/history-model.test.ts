@@ -65,8 +65,8 @@ describe('diff view', () => {
   const before = '---\ntitle: Offer\nterm_months: 12\n---\n# Offer\n\nHello world\n'
   const after = '---\ntitle: Offer\ntheme: modern\nterm_months: 24\n---\n# Offer\n\nHello there world\n'
 
-  it('lists changed fields first and keeps word-diff indexes aligned with the compare result', () => {
-    const result = compareSources(before, after, 'offer.md')
+  it('lists changed fields first and keeps word-diff indexes aligned with the compare result', async () => {
+    const result = await compareSources(before, after, 'offer.md')
     const view = buildDiffView(result)
     expect(view.fieldsUnavailable).toBe(false)
     expect(view.fields.map(field => field.text)).toEqual([
@@ -88,11 +88,11 @@ describe('diff view', () => {
     expect(view.hasChanges).toBe(true)
   })
 
-  it('reports unchanged documents and unavailable fields', () => {
-    const same = buildDiffView(compareSources(before, before, 'offer.md'))
+  it('reports unchanged documents and unavailable fields', async () => {
+    const same = buildDiffView(await compareSources(before, before, 'offer.md'))
     expect(same.hasChanges).toBe(false)
     expect(same.changedIndexes).toEqual([])
-    const broken = buildDiffView(compareSources('---\ntitle: : bad\n---\nBody\n', before, 'offer.md'))
+    const broken = buildDiffView(await compareSources('---\ntitle: : bad\n---\nBody\n', before, 'offer.md'))
     expect(broken.fieldsUnavailable).toBe(true)
     expect(broken.fields).toEqual([])
   })

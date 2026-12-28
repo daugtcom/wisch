@@ -1,11 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createAgentCommands, type AgentResult, type ValidateResult } from '../core-wasm/agent-commands'
 import { extractMarkdownFromAiAnswer } from '../core-wasm/agents'
 import type { Diagnostic } from '../diagnostics'
 import { normalizePath, type StorageProvider } from '../storage'
 import { createAgentEngine } from './agent/render'
 import { useT } from './preferences'
+import { useCoreQuery } from './core-hooks'
 import type { ReplaceResult } from './useDocument'
 
 type ValidationState =
@@ -63,7 +64,7 @@ export function PasteFromAiDialog({ open, onOpenChange, provider, path, onReplac
   const [validation, setValidation] = useState<ValidationState>({ status: 'idle' })
   const [replacing, setReplacing] = useState(false)
   const [replaceError, setReplaceError] = useState<string>()
-  const extracted = useMemo(() => extractMarkdownFromAiAnswer(answer), [answer])
+  const extracted = useCoreQuery([answer], () => extractMarkdownFromAiAnswer(answer), { keepPrevious: true }) ?? ''
 
   useEffect(() => {
     if (!open) return

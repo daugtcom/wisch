@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { currentCore, markdownToTypst } from '../core-wasm'
 import type { PageTextItem, PageTextLayout } from '../render/preview'
 import {
@@ -16,9 +16,9 @@ import {
   type JumpSource,
 } from './preview-jump'
 
-function jumpSource(source: string): JumpSource {
-  const parsed = currentCore().parseDocument(source, 'doc.md')
-  const converted = markdownToTypst(parsed.body)
+async function jumpSource(source: string): Promise<JumpSource> {
+  const parsed = await currentCore().parseDocument(source, 'doc.md')
+  const converted = await markdownToTypst(parsed.body)
   return {
     markdown: parsed.body,
     body: parsed.body,
@@ -167,7 +167,8 @@ describe('jump index', () => {
     '',
   ].join('\n')
 
-  const converted = jumpSource(source)
+  let converted: JumpSource
+  beforeAll(async () => { converted = await jumpSource(source) })
   const page1 = pdfPage(['Layout header', 'Report', 'Intro paragraph with bold text.', 'Second section', 'Some text in the second section.'])
   const page2 = pdfPage(['Item Amount', 'Design 4000', 'First item', 'Second item'])
 

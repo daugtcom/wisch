@@ -46,9 +46,10 @@ function htmlToPlainText(html: string): string {
   return text
 }
 
-function formattedTextParts(source: string) {
-  const body = source.slice(currentCore().frontmatterRegion(source).bodyOffset)
-  const html = markdownToHtml(body)
+async function formattedTextParts(source: string) {
+  const region = await currentCore().frontmatterRegion(source)
+  const body = source.slice(region.bodyOffset)
+  const html = await markdownToHtml(body)
   const plain = htmlToPlainText(html) || body.trim()
   return { html, plain }
 }
@@ -89,7 +90,7 @@ export function CopyMenu({ provider, files, path, source, onReplace }: {
   }, t('Copied for AI', 'Für KI kopiert'))
 
   const copyFormatted = () => run(async () => {
-    const { html, plain } = formattedTextParts(source)
+    const { html, plain } = await formattedTextParts(source)
     await writeRichText(html, plain)
   }, t('Copied formatted text', 'Formatierter Text kopiert'))
 

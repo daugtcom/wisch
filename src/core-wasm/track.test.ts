@@ -237,69 +237,6 @@ function raceWrites(
   }
 }
 
-describe('trackDocument dispose', () => {
-  it('frees the wasm state once after an in-flight save finishes', async () => {
-    const workspace = new MemoryWorkspace({ 'x.md': 'mine' })
-    const base = workspace.open()
-    let entered!: () => void
-    let release!: () => void
-    const reached = new Promise<void>(resolve => { entered = resolve })
-    const gate = new Promise<void>(resolve => { release = resolve })
-    let raced = false
-    const provider: StorageProvider = {
-      ...base,
-      async write(path, bytes, expected) {
-        if (!raced) {
-          raced = true
-          entered()
-          await gate
-        }
-        return base.write(path, bytes, expected)
-      },
-    }
-    const core = currentCore()
-    const create = core.createDocumentTracker.bind(core)
-    let freed = 0
-    const spy = vi.spyOn(core, 'createDocumentTracker').mockImplementation((path, file) => {
-      const state = create(path, file)
-      let wasFreed = false
-      return {
-        ...state,
-        free() {
-          if (wasFreed) throw new Error('The tracker state was freed twice.')
-          wasFreed = true
-          freed += 1
-          state.free()
-        },
-      }
-    })
-    try {
-      const tracker = await trackDocument(provider, 'x.md')
-      tracker.edit('updated')
-      const pending = tracker.save('updated')
-      await reached
-      tracker.dispose()
-      expect(freed).toBe(0)
-      release()
-      await expect(pending).resolves.toMatchObject({ ok: true })
-      await vi.waitFor(() => {
-        expect(freed).toBe(1)
-      })
-      expect(() => tracker.baseVersionTag).not.toThrow()
-      expect(tracker.baseVersionTag).toEqual(expect.any(String))
-      expect(tracker.savedSource).toBe('updated')
-      expect(tracker.dirty).toBe(false)
-      expect(() => tracker.edit('ignored')).not.toThrow()
-      expect(() => tracker.dispose()).not.toThrow()
-      await expect(tracker.save('again')).resolves.toMatchObject({ ok: false })
-      await expect(tracker.resolveConflict('keep-theirs')).resolves.toMatchObject({ ok: false })
-      expect(freed).toBe(1)
-    } finally {
-      spy.mockRestore()
-    }
-  })
-})
-
 describe('trackDocument write races', () => {
   it('an outside write between planning and the provider write becomes a conflict', async () => {
     const workspace = new MemoryWorkspace({ 'x.md': 'mine' })
@@ -453,6 +390,69 @@ describe('trackDocument write races', () => {
       expect(tracker.dirty).toBe(false)
     } finally {
       tracker.dispose()
+    }
+  })
+})
+
+describe('trackDocument dispose', () => {
+  it('frees the wasm state once after an in-flight save finishes', async () => {
+    const workspace = new MemoryWorkspace({ 'x.md': 'mine' })
+    const base = workspace.open()
+    let entered!: () => void
+    let release!: () => void
+    const reached = new Promise<void>(resolve => { entered = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    let raced = false
+    const provider: StorageProvider = {
+      ...base,
+      async write(path, bytes, expected) {
+        if (!raced) {
+          raced = true
+          entered()
+          await gate
+        }
+        return base.write(path, bytes, expected)
+      },
+    }
+    const core = currentCore()
+    const create = core.createDocumentTracker.bind(core)
+    let freed = 0
+    const spy = vi.spyOn(core, 'createDocumentTracker').mockImplementation(async (path, file) => {
+      const state = await create(path, file)
+      let wasFreed = false
+      return {
+        ...state,
+        async free() {
+          if (wasFreed) throw new Error('The tracker state was freed twice.')
+          wasFreed = true
+          freed += 1
+          await state.free()
+        },
+      }
+    })
+    try {
+      const tracker = await trackDocument(provider, 'x.md')
+      tracker.edit('updated')
+      const pending = tracker.save('updated')
+      await reached
+      tracker.dispose()
+      expect(freed).toBe(0)
+      release()
+      await expect(pending).resolves.toMatchObject({ ok: true })
+      await vi.waitFor(() => {
+        expect(freed).toBe(1)
+      })
+      expect(() => tracker.baseVersionTag).not.toThrow()
+      expect(tracker.baseVersionTag).toEqual(expect.any(String))
+      expect(tracker.savedSource).toBe('updated')
+      expect(tracker.dirty).toBe(false)
+      expect(() => tracker.edit('ignored')).not.toThrow()
+      expect(() => tracker.dispose()).not.toThrow()
+      await expect(tracker.save('again')).resolves.toMatchObject({ ok: false })
+      await expect(tracker.resolveConflict('keep-theirs')).resolves.toMatchObject({ ok: false })
+      expect(freed).toBe(1)
+    } finally {
+      spy.mockRestore()
     }
   })
 })

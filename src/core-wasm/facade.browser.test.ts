@@ -2,21 +2,28 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { installCore, loadCore, markdownToHtml } from '.'
 import type { Core } from './index'
 
+type Sync<T> = T extends Promise<infer U> ? U : T
+type SyncCore = {
+  [K in keyof Core]: Core[K] extends (...args: infer A) => infer R ? (...args: A) => Sync<R> : never
+}
+
 describe('core-wasm facade', () => {
-  let core: Core
+  let core: SyncCore
+  let raw: Core
 
   beforeEach(async () => {
-    core = await loadCore()
+    raw = await loadCore()
+    core = raw as unknown as SyncCore
   })
 
   it('routes app-facing calls through the installed backend', async () => {
-    const replacement: Core = { ...core, markdownToHtml: () => '<p>replacement</p>' }
+    const replacement: Core = { ...raw, markdownToHtml: () => '<p>replacement</p>' }
     try {
       installCore(replacement)
       expect(await loadCore()).toBe(replacement)
       expect(markdownToHtml('ignored')).toBe('<p>replacement</p>')
     } finally {
-      installCore(core)
+      installCore(raw)
     }
   })
 

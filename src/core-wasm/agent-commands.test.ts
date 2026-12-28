@@ -77,7 +77,7 @@ Keep every byte of this body.
 `
 
 describe('agent command schemas', () => {
-  it('exports a JSON-schema-like input and output description for all 12 tools', () => {
+  it('exports a JSON-schema-like input and output description for all 12 tools', async () => {
     const expected = [
       'list_workspace',
       'read_file',
@@ -92,7 +92,7 @@ describe('agent command schemas', () => {
       'save_version',
       'prepare_export',
     ]
-    const schemas = agentCommandSchemas()
+    const schemas = await agentCommandSchemas()
     expect(schemas.map(schema => schema.name)).toEqual(expected)
     for (const schema of schemas) {
       expect(schema.description.length).toBeGreaterThan(0)
@@ -102,9 +102,9 @@ describe('agent command schemas', () => {
     expect(schemas).toHaveLength(12)
   })
 
-  it('is byte-identical to the recorded fixture', () => {
+  it('is byte-identical to the recorded fixture', async () => {
     const fixture = readFileSync(new URL('../../fixtures/core/agent-schemas.json', import.meta.url), 'utf8')
-    expect(JSON.stringify(agentCommandSchemas(), null, 2) + '\n').toBe(fixture)
+    expect(JSON.stringify(await agentCommandSchemas(), null, 2) + '\n').toBe(fixture)
   })
 })
 

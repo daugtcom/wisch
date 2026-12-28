@@ -51,7 +51,8 @@ export function useBrandPreview(
       if (!cancelled) setFailure(undefined)
       try {
         const analysis = await drafted.engine.analyze({ path: SAMPLE_LETTER_PATH, source: sample, locale: 'en' })
-        if (!cancelled) setAnalyzed(describeAnalysis(SAMPLE_LETTER_PATH, analysis))
+        const described = await describeAnalysis(SAMPLE_LETTER_PATH, analysis)
+        if (!cancelled) setAnalyzed(described)
       } catch (error) {
         if (!cancelled) {
           setFailure(error instanceof Error ? error.message : String(error))

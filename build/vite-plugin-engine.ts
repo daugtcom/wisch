@@ -22,17 +22,19 @@ function build(variant: WasmVariant) {
  * each module is only built when something imports it, as the tests do. Changes
  * to Rust code need a restart of the dev server.
  */
-export function enginePlugin({ lazy = false } = {}): Plugin {
+export function enginePlugin({ lazy = false, ui = false } = {}): Plugin {
   return {
     name: 'wisch:engine',
     configResolved() {
-      if (lazy) return
+      if (lazy || ui) return
       build('engine')
       build('light')
     },
     resolveId(id) {
       const match = ID.exec(id)
       if (!match) return
+      // The `ui` build runs on the native server core and carries no WASM.
+      if (ui) throw new Error(`${id} is not part of the wisch ui build; use the HTTP core provider.`)
       const variant = MODULES[match[1]]
       build(variant)
       const { out, name } = wasmModules[variant]

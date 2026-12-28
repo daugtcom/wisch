@@ -7,14 +7,14 @@ import { classifyFile, type WorkspaceIndex } from '../core-wasm/workspace'
  * profile, theme, layout and locale. Invalid frontmatter is never rewritten
  * and stays unrecorded so a later valid save can try again.
  */
-export function applyFirstSaveSettings(
+export async function applyFirstSaveSettings(
   source: string,
   path: string,
   active: ActiveSettings,
-): { source: string; recorded: boolean } {
+): Promise<{ source: string; recorded: boolean }> {
   // Only documents freeze inherited defaults. Templates inherit them anew on each use.
-  if (classifyFile(path).kind === 'template') return { source, recorded: true }
-  return currentCore().recordSettings(source, path, active)
+  if ((await classifyFile(path)).kind === 'template') return { source, recorded: true }
+  return await currentCore().recordSettings(source, path, active)
 }
 
 /**
@@ -28,18 +28,18 @@ export async function settingsForFirstSave(
   browserLocale: string,
 ): Promise<ActiveSettings> {
   const core = currentCore()
-  const document = core.documentSettingsFromData(core.parseDocument(source, path).data)
+  const document = await core.documentSettingsFromData((await core.parseDocument(source, path)).data)
   const input = { document, workspace: index?.settings ?? null, browserLocale }
-  const { settings: initial } = core.resolveSettings(input)
+  const { settings: initial } = await core.resolveSettings(input)
   if (!index || initial.profile === null || document.theme !== undefined) return initial
-  const entry = index.resolve('profile', initial.profile)
+  const entry = await index.resolve('profile', initial.profile)
   if ('severity' in entry) return initial
   const result = await readText(provider, entry.path)
   if (!result.ok) return initial
   try {
     const profile = JSON.parse(result.value.text) as { theme?: unknown } | null
     return typeof profile?.theme === 'string'
-      ? core.resolveSettings({ ...input, suggested: profile.theme }).settings
+      ? (await core.resolveSettings({ ...input, suggested: profile.theme })).settings
       : initial
   } catch (error) {
     if (error instanceof SyntaxError) return initial

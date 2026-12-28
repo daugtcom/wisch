@@ -7,6 +7,7 @@
 import type { Diagnostic } from '../diagnostics'
 import type { StorageEntry, StorageError, StorageProvider, VersionTag } from '../storage/provider'
 import type {
+  Awaitable,
   Core,
   CoreAction,
   HistoryWriteFiles,
@@ -81,7 +82,7 @@ function actionFailure(action: CoreAction, error: StorageError): MoveError {
 
 async function runMove<T>(
   provider: StorageProvider,
-  step: (core: Core, entries: StorageEntry[], files: HistoryWriteFiles) => WriteStep<MoveResult<T>>,
+  step: (core: Core, entries: StorageEntry[], files: HistoryWriteFiles) => Awaitable<WriteStep<MoveResult<T>>>,
 ): Promise<MoveResult<T>> {
   try {
     const listed = await provider.list()

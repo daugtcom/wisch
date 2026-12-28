@@ -2,6 +2,7 @@
 //! through a storage API that only listens on 127.0.0.1.
 mod api;
 mod assets;
+mod core_api;
 mod handoff;
 mod identity;
 mod server;

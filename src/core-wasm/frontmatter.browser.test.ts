@@ -1,23 +1,24 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryWorkspace, readText, writeText } from '../storage'
 import { currentCore, loadCore, type FieldPath } from './index'
+import { sync } from './test-sync'
 
 beforeAll(async () => { await loadCore() })
 
 function setFieldValue(source: string, path: FieldPath, value: unknown) {
-  return currentCore().setFieldValue(source, path, value === undefined ? { remove: true } : { value })
+  return sync(currentCore().setFieldValue(source, path, value === undefined ? { remove: true } : { value }))
 }
 
 function getFieldValue(data: unknown, path: FieldPath) {
-  return currentCore().getFieldValue(data, path).value
+  return sync(currentCore().getFieldValue(data, path)).value
 }
 
 function replaceFrontmatterText(source: string, yaml: string) {
-  return currentCore().replaceFrontmatterText(source, yaml)
+  return sync(currentCore().replaceFrontmatterText(source, yaml))
 }
 
 function dataOf(source: string) {
-  return currentCore().parseDocument(source, 'test.md').data
+  return sync(currentCore().parseDocument(source, 'test.md')).data
 }
 
 describe('getFieldValue', () => {
@@ -82,9 +83,9 @@ describe('setFieldValue', () => {
       day: '2026-12-22',
     })
     const { formatScalar } = currentCore()
-    expect(formatScalar('')).toBe('""')
-    expect(formatScalar('yes')).toBe('"yes"')
-    expect(formatScalar('line one\nline two')).toBe('"line one\\nline two"')
+    expect(sync(formatScalar(''))).toBe('""')
+    expect(sync(formatScalar('yes'))).toBe('"yes"')
+    expect(sync(formatScalar('line one\nline two'))).toBe('"line one\\nline two"')
   })
 
   it('appends a missing top-level key without touching earlier lines', () => {
@@ -271,11 +272,11 @@ describe('setFieldValue', () => {
 
   it('can repair a reserved field while other diagnostics remain', () => {
     const source = '---\ntitle: false # keep\ntheme: 4\n---\nBody\n'
-    expect(currentCore().parseDocument(source, 'test.md').diagnostics.map(d => d.code))
+    expect(sync(currentCore().parseDocument(source, 'test.md')).diagnostics.map(d => d.code))
       .toEqual(['invalid-theme', 'invalid-title'])
     const result = setFieldValue(source, ['title'], 'Angebot')
     expect(result).toEqual({ source: source.replace('false', 'Angebot'), changed: true })
-    expect(currentCore().parseDocument(result.source, 'test.md').diagnostics.map(d => d.code))
+    expect(sync(currentCore().parseDocument(result.source, 'test.md')).diagnostics.map(d => d.code))
       .toEqual(['invalid-theme'])
   })
 
@@ -289,8 +290,8 @@ describe('setFieldValue', () => {
     expect(await writeText(provider, 'test.md', next, file.value.versionTag)).toMatchObject({ ok: true })
     const saved = await provider.read('test.md')
     expect(saved).toMatchObject({ ok: true, value: { bytes: new TextEncoder().encode(next) } })
-    expect(currentCore().frontmatterFieldLine(next, 'title')).toBe(4)
-    expect(next.slice(currentCore().frontmatterRegion(next).bodyOffset)).toBe('Übersicht\n🦊')
+    expect(sync(currentCore().frontmatterFieldLine(next, 'title'))).toBe(4)
+    expect(next.slice(sync(currentCore().frontmatterRegion(next)).bodyOffset)).toBe('Übersicht\n🦊')
     const bare = '\uFEFFÜbersicht\r\n'
     expect(setFieldValue(bare, ['title'], 'Öl').source).toBe('\uFEFF---\r\ntitle: Öl\r\n---\r\nÜbersicht\r\n')
     expect(replaceFrontmatterText(bare, 'title: Öl').source).toBe('\uFEFF---\r\ntitle: Öl\r\n---\r\nÜbersicht\r\n')
@@ -400,8 +401,8 @@ describe('frontmatterRegion', () => {
   it('locates the frontmatter text', () => {
     const { frontmatterRegion } = currentCore()
     const source = '---\r\ntitle: T\r\n---\r\nBody\r\n'
-    expect(frontmatterRegion(source)).toMatchObject({ status: 'open', text: 'title: T\r\n' })
-    expect(frontmatterRegion('Body\n')).toMatchObject({ status: 'none', text: '' })
-    expect(frontmatterRegion('---\ntitle: T\n')).toMatchObject({ status: 'unclosed' })
+    expect(sync(frontmatterRegion(source))).toMatchObject({ status: 'open', text: 'title: T\r\n' })
+    expect(sync(frontmatterRegion('Body\n'))).toMatchObject({ status: 'none', text: '' })
+    expect(sync(frontmatterRegion('---\ntitle: T\n'))).toMatchObject({ status: 'unclosed' })
   })
 })

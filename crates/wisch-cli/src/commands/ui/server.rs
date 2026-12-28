@@ -4,6 +4,7 @@
 //! ever sent, so other origins cannot read an answer.
 use super::api;
 use super::assets::Assets;
+use super::core_api;
 use super::handoff::Handoff;
 use filekit::Folder;
 use http_body_util::{BodyExt, Full, Limited};
@@ -50,6 +51,7 @@ pub struct Server {
     folder: Folder,
     assets: Assets,
     handoff: HandoffSlot,
+    core: Arc<core_api::Core>,
 }
 
 impl Server {
@@ -71,6 +73,7 @@ impl Server {
             folder,
             assets,
             handoff,
+            core: Arc::new(core_api::Core::new()),
         })
     }
 
@@ -116,15 +119,30 @@ impl Server {
             return status(StatusCode::UNAUTHORIZED);
         }
         let (parts, body) = request.into_parts();
+        let path = parts.uri.path();
+        let core_request = path.starts_with("/api/core/") || path == "/api/engine/run";
+        let too_large = || {
+            if core_request {
+                core_api::too_large()
+            } else {
+                api::too_large("The file")
+            }
+        };
         if body.size_hint().lower() > api::MAX_FILE as u64 {
-            return api::too_large("The file");
+            return too_large();
         }
         let Ok(body) = Limited::new(body, api::MAX_FILE).collect().await else {
-            return api::too_large("The file");
+            return too_large();
         };
+        if path.starts_with("/api/core/") {
+            return core_api::answer(self.core.clone(), path, body.to_bytes()).await;
+        }
+        if path == "/api/engine/run" {
+            return core_api::engine_run(self.core.clone(), body.to_bytes()).await;
+        }
         api::answer(
             self.folder.clone(),
-            parts.uri.path(),
+            path,
             parts.uri.query().unwrap_or_default(),
             body.to_bytes(),
         )

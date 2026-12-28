@@ -6,11 +6,11 @@ import { sameInputs, type Analysis, type EngineWorkspace, type Request } from '.
 export { isSentDate, localDateString }
 
 /** Freeze the draft date without reserializing the rest of the frontmatter. */
-export function applySentDate(source: string, date: string): { ok: true; source: string } | { ok: false; message: string } {
-  if (!isSentDate(date)) return { ok: false, message: 'Choose a valid date.' }
+export async function applySentDate(source: string, date: string): Promise<{ ok: true; source: string } | { ok: false; message: string }> {
+  if (!await isSentDate(date)) return { ok: false, message: 'Choose a valid date.' }
   const core = currentCore()
-  const updated = core.setFieldValue(source, ['date'], { value: date })
-  if (updated.error || core.parseDocument(updated.source, '').data.date !== date) {
+  const updated = await core.setFieldValue(source, ['date'], { value: date })
+  if (updated.error || (await core.parseDocument(updated.source, '')).data.date !== date) {
     return { ok: false, message: 'Fix the document frontmatter before marking it as sent.' }
   }
   return { ok: true, source: updated.source }
@@ -39,8 +39,8 @@ export interface SentEntryFields {
 }
 
 /** Builds the history entry fields for "Mark as sent". */
-export function sentEntryFields(note: string, date: string, now: Date = new Date()): SentEntryFields {
-  if (!isSentDate(date)) throw new Error('Choose a valid date.')
+export async function sentEntryFields(note: string, date: string, now: Date = new Date()): Promise<SentEntryFields> {
+  if (!await isSentDate(date)) throw new Error('Choose a valid date.')
   const trimmed = note.trim()
   const [year, month, day] = date.split('-').map(Number)
   const sentAt = new Date(now)
@@ -163,8 +163,8 @@ export type MarkSentResult =
  * history; history keeps only the document source.
  */
 export async function markSent(input: MarkSentInput): Promise<MarkSentResult> {
-  if (!isSentDate(input.date)) return { ok: false, message: 'Choose a valid date.' }
-  const fields = sentEntryFields(input.note, input.date, input.now ?? new Date())
+  if (!await isSentDate(input.date)) return { ok: false, message: 'Choose a valid date.' }
+  const fields = await sentEntryFields(input.note, input.date, input.now ?? new Date())
 
   let savedPdf: SaveSentPdfResult | undefined
   if (input.pdf) {

@@ -1,4 +1,4 @@
-import { parseLayoutFields } from '../../core-wasm'
+import { chain, parseLayoutFields, type Awaitable } from '../../core-wasm'
 
 export interface SampleLetterOptions {
   /** Profile id selected in the sample's frontmatter. */
@@ -14,8 +14,9 @@ export interface SampleLetterOptions {
 export const SAMPLE_LETTER_PATH = 'brand-sample.md'
 
 /** Match the draft's declared fields, even when the layout copy has a custom name. */
-export function layoutSampleSource(options: SampleLetterOptions, draft: string): string {
-  const { fields } = parseLayoutFields(draft).declaration
+export function layoutSampleSource(options: SampleLetterOptions, draft: string): Awaitable<string> {
+  return chain(parseLayoutFields(draft), ({ declaration }) => {
+  const { fields } = declaration
   if (fields.subject) return sampleLetterSource(options)
   const invoice = Boolean(fields.payment_terms || (fields.items && fields.number))
   const title = invoice ? 'Invoice' : fields.items ? 'Design proposal' : fields.term_months || fields['counterparty.name'] ? 'Service agreement' : 'Project overview'
@@ -40,6 +41,7 @@ export function layoutSampleSource(options: SampleLetterOptions, draft: string):
     'payment_terms: Payment due within 14 days.',
     '---', body,
   ].filter(Boolean).join('\n')
+  })
 }
 
 /** Builds the sample document source with YAML-safe quoted settings. */

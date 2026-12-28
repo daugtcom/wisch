@@ -11,6 +11,7 @@ pub mod history;
 mod js;
 #[cfg(target_arch = "wasm32")]
 pub mod js_storage;
+pub mod json_api;
 pub mod layouts;
 pub mod markdown;
 pub mod move_files;

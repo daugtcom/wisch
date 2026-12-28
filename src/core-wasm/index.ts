@@ -1,14 +1,17 @@
 /**
- * Facade for the main-thread WASM module (wisch-core without Typst).
+ * The core facade of the web app.
  *
- * Synchronous, main-thread exports that rewrite the TS call sites in
- * `src/app/` and `src/render/` to use the Rust `wisch-core` functions
- * compiled to WASM.
+ * The app calls the Rust `wisch-core` either as a main-thread WASM module
+ * (the hosted website) or over the loopback JSON API of `wisch ui` (the local
+ * app). The backend is chosen at build time through `virtual:wisch-core-provider`,
+ * so the `ui` build never imports or resolves the WASM modules.
  *
- * The implementation converts JSON-compatible values at the WASM boundary.
+ * The WASM backend answers synchronously; the HTTP backend returns promises.
+ * Every method is therefore typed `Awaitable<T>`: app code awaits the value,
+ * and synchronous render paths use `useCoreQuery` from `src/app/core-hooks.ts`.
+ * Static lookups (built-in themes, layouts, paper formats, AGENTS.md names)
+ * are answered synchronously by both backends.
  */
-import * as glue from 'virtual:wisch-light-engine-glue'
-import url from 'virtual:wisch-light-engine-wasm'
 import type { StorageEntry, StorageEvent } from '../storage/provider'
 import type {
   CompareResult,
@@ -25,10 +28,17 @@ import type {
   MoveOptionsJson,
   RenameOutcome,
 } from './move'
-import { wasmModule } from './module'
 import type { WorkspaceDiagnostic, WorkspaceEntry, WorkspaceFile, WorkspaceKind, WorkspaceSettings } from './workspace'
 import type { AgentResult, AgentToolSchema, DocumentAnalysis as AgentDocumentAnalysis } from './agent-commands'
 import type { WriteAgentsMdResult } from './agents'
+
+/** A value the WASM backend returns directly and the HTTP backend as a promise. */
+export type Awaitable<T> = T | Promise<T>
+
+/** Chains the next step on a value that may already be ready (the WASM backend). */
+export function chain<T, U>(value: Awaitable<T>, next: (value: T) => Awaitable<U>): Awaitable<U> {
+  return value instanceof Promise ? value.then(next) : next(value)
+}
 
 export interface AgentCommandOptions {
   browserLocale: string
@@ -76,102 +86,105 @@ export type TrackerResolveResult =
 /** One step of a tracker operation: a file to read, or planned writes and the result. */
 export type TrackerStep<T> = { need: string } | { actions: CoreAction[]; result: T }
 
-/** The wasm-backed state machine for one open document. */
+/** The state machine for one open document. */
 export interface DocumentTrackerState {
-  path(): string
-  baseVersionTag(): string | null
-  savedSource(): string | null
-  isDirty(): boolean
-  edit(source: string): void
-  confirmTag(tag: string): void
-  duplicate(): DocumentTrackerState
-  free(): void
-  apply(events: StorageEvent[], files: TrackerFiles): TrackerStep<TrackerEventJson[]>
-  save(source: string, files: TrackerFiles): TrackerStep<TrackerSaveResult>
-  resolveConflict(choice: ConflictChoice, mine: string | null, files: TrackerFiles): TrackerStep<TrackerResolveResult>
+  path(): Awaitable<string>
+  baseVersionTag(): Awaitable<string | null>
+  savedSource(): Awaitable<string | null>
+  isDirty(): Awaitable<boolean>
+  edit(source: string): Awaitable<void>
+  confirmTag(tag: string): Awaitable<void>
+  duplicate(): Awaitable<DocumentTrackerState>
+  free(): Awaitable<void>
+  apply(events: StorageEvent[], files: TrackerFiles): Awaitable<TrackerStep<TrackerEventJson[]>>
+  save(source: string, files: TrackerFiles): Awaitable<TrackerStep<TrackerSaveResult>>
+  resolveConflict(choice: ConflictChoice, mine: string | null, files: TrackerFiles): Awaitable<TrackerStep<TrackerResolveResult>>
 }
 
 export interface Core {
-  createDocumentTracker(path: string, file: TrackerFile | null): DocumentTrackerState
-  workspaceIdentity(parts: number[][]): string
-  classifyFile(path: string): WorkspaceFile
+  /** True for the synchronous WASM provider; lets hooks compute in render. */
+  readonly synchronous?: boolean
+
+  createDocumentTracker(path: string, file: TrackerFile | null): Awaitable<DocumentTrackerState>
+  workspaceIdentity(parts: number[][]): Awaitable<string>
+  classifyFile(path: string): Awaitable<WorkspaceFile>
   /** An empty index. Its caller reads the files; see `createWorkspaceIndex`. */
-  createWorkspaceIndexState(): WorkspaceIndexState
+  createWorkspaceIndexState(): Awaitable<WorkspaceIndexState>
   /** `files` holds the history files read so far; see `listEntries`. */
-  historyEntries(documentPath: string, files: HistoryFiles): HistoryStep<HistoryEntry[]>
-  historyEntryPath(documentPath: string, entryId: string, files: HistoryFiles): HistoryStep<string>
-  compareSources(before: string, after: string, filename: string): CompareResult
-  recordEntry(documentPath: string, source: string, options: RecordJson, files: HistoryWriteFiles): WriteStep<StorageOutcome<HistoryEntry | null>>
-  renameDocumentHistory(from: string, to: string, files: HistoryWriteFiles): WriteStep<StorageOutcome<boolean>>
-  pruneEntries(documentPath: string, now: string, files: HistoryWriteFiles): WriteStep<StorageOutcome<PruneResult>>
-  restoreEntry(documentPath: string, entryId: string, expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
-  restoreField(documentPath: string, entryId: string, field: string, expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
-  restoreTextChanges(documentPath: string, entryId: string, selected: number[], expected: string | null, now: string, files: HistoryWriteFiles): WriteStep<RestoreOutcome>
-  createFromTemplate(templateId: string, target: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
-  duplicateDocument(sourcePath: string, target: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
-  saveAsTemplate(documentPath: string, templateId: string, files: HistoryWriteFiles): WriteStep<TemplateOutcome>
-  moveDocument(from: string, to: string, options: MoveOptionsJson, entries: StorageEntry[], files: HistoryWriteFiles): WriteStep<MoveDocumentOutcome>
-  renameEntity(kind: EntityKind, oldName: string, newName: string, updateReferences: boolean, entries: StorageEntry[], files: HistoryWriteFiles): WriteStep<RenameOutcome>
-  removeTemplateField(source: string): string
-  parseDocument(source: string, file: string): ParsedDocument
-  frontmatterRegion(source: string): FrontmatterRegion
-  frontmatterFieldLine(source: string, field: string): number | null
-  setFieldValue(source: string, path: FieldPath, edit: FieldEdit): EditResult
-  replaceFrontmatterText(source: string, text: string): EditResult
-  getFieldValue(data: unknown, path: FieldPath): { value?: unknown }
-  formatScalar(value: unknown): string
-  documentSettingsFromData(data: Record<string, unknown>): SettingsOverrides
-  resolveSettings(input: SettingsInput): ResolvedSettings
-  recordSettings(source: string, file: string, active: ActiveSettings): { source: string; recorded: boolean }
-  setTemplateField(source: string, id: string): string
-  computeFormulas(data: Record<string, unknown>): { data: Record<string, unknown>; diagnostics: FormulaDiagnostic[] }
-  markdownToHtml(body: string): string
-  markdownToTypst(body: string): { typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: LineMap }
-  parseLayoutFields(source: string): { declaration: LayoutDeclaration; diagnostics: LayoutDiagnostic[] }
+  historyEntries(documentPath: string, files: HistoryFiles): Awaitable<HistoryStep<HistoryEntry[]>>
+  historyEntryPath(documentPath: string, entryId: string, files: HistoryFiles): Awaitable<HistoryStep<string>>
+  compareSources(before: string, after: string, filename: string): Awaitable<CompareResult>
+  recordEntry(documentPath: string, source: string, options: RecordJson, files: HistoryWriteFiles): Awaitable<WriteStep<StorageOutcome<HistoryEntry | null>>>
+  renameDocumentHistory(from: string, to: string, files: HistoryWriteFiles): Awaitable<WriteStep<StorageOutcome<boolean>>>
+  pruneEntries(documentPath: string, now: string, files: HistoryWriteFiles): Awaitable<WriteStep<StorageOutcome<PruneResult>>>
+  restoreEntry(documentPath: string, entryId: string, expected: string | null, now: string, files: HistoryWriteFiles): Awaitable<WriteStep<RestoreOutcome>>
+  restoreField(documentPath: string, entryId: string, field: string, expected: string | null, now: string, files: HistoryWriteFiles): Awaitable<WriteStep<RestoreOutcome>>
+  restoreTextChanges(documentPath: string, entryId: string, selected: number[], expected: string | null, now: string, files: HistoryWriteFiles): Awaitable<WriteStep<RestoreOutcome>>
+  createFromTemplate(templateId: string, target: string, files: HistoryWriteFiles): Awaitable<WriteStep<TemplateOutcome>>
+  duplicateDocument(sourcePath: string, target: string, files: HistoryWriteFiles): Awaitable<WriteStep<TemplateOutcome>>
+  saveAsTemplate(documentPath: string, templateId: string, files: HistoryWriteFiles): Awaitable<WriteStep<TemplateOutcome>>
+  moveDocument(from: string, to: string, options: MoveOptionsJson, entries: StorageEntry[], files: HistoryWriteFiles): Awaitable<WriteStep<MoveDocumentOutcome>>
+  renameEntity(kind: EntityKind, oldName: string, newName: string, updateReferences: boolean, entries: StorageEntry[], files: HistoryWriteFiles): Awaitable<WriteStep<RenameOutcome>>
+  removeTemplateField(source: string): Awaitable<string>
+  parseDocument(source: string, file: string): Awaitable<ParsedDocument>
+  frontmatterRegion(source: string): Awaitable<FrontmatterRegion>
+  frontmatterFieldLine(source: string, field: string): Awaitable<number | null>
+  setFieldValue(source: string, path: FieldPath, edit: FieldEdit): Awaitable<EditResult>
+  replaceFrontmatterText(source: string, text: string): Awaitable<EditResult>
+  getFieldValue(data: unknown, path: FieldPath): Awaitable<{ value?: unknown }>
+  formatScalar(value: unknown): Awaitable<string>
+  documentSettingsFromData(data: Record<string, unknown>): Awaitable<SettingsOverrides>
+  resolveSettings(input: SettingsInput): Awaitable<ResolvedSettings>
+  recordSettings(source: string, file: string, active: ActiveSettings): Awaitable<{ source: string; recorded: boolean }>
+  setTemplateField(source: string, id: string): Awaitable<string>
+  computeFormulas(data: Record<string, unknown>): Awaitable<{ data: Record<string, unknown>; diagnostics: FormulaDiagnostic[] }>
+  markdownToHtml(body: string): Awaitable<string>
+  markdownToTypst(body: string): Awaitable<{ typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: LineMap }>
+  parseLayoutFields(source: string): Awaitable<{ declaration: LayoutDeclaration; diagnostics: LayoutDiagnostic[] }>
   builtinLayoutIds(): BuiltinLayoutId[]
   builtinLayoutSource(id: string): string | null
-  validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): LayoutValidationProblem[]
-  isCalendarDate(value: unknown): value is string
-  isBlankDate(value: unknown): boolean
-  withDocumentDates(data: Record<string, unknown>, today: string): Record<string, unknown>
+  validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): Awaitable<LayoutValidationProblem[]>
+  isCalendarDate(value: unknown): Awaitable<boolean>
+  isBlankDate(value: unknown): Awaitable<boolean>
+  withDocumentDates(data: Record<string, unknown>, today: string): Awaitable<Record<string, unknown>>
   paperFormats(): PaperFormat[]
   defaultPaperFormat(): PaperFormat
   isPaperFormat(value: unknown): value is PaperFormat
-  typstPaper(format: PaperFormat): 'a4' | 'us-letter'
+  typstPaper(format: PaperFormat): Awaitable<'a4' | 'us-letter'>
   defaultTheme(): Theme
-  typstString(value: string): string
+  typstString(value: string): Awaitable<string>
   builtinThemeIds(): BuiltinThemeId[]
-  parseTheme(source: unknown): { theme: Theme; diagnostics: ThemeDiagnostic[] }
+  parseTheme(source: unknown): Awaitable<{ theme: Theme; diagnostics: ThemeDiagnostic[] }>
   isBuiltinTheme(id: unknown): id is BuiltinThemeId
   builtinTheme(id: string): Theme | null
-  agentToolSchemas(): AgentToolSchema[]
+  agentToolSchemas(): Awaitable<AgentToolSchema[]>
   agentCommand(
     name: string,
     input: unknown,
     options: AgentCommandOptions,
     entries: StorageEntry[],
     files: HistoryWriteFiles,
-  ): WriteStep<AgentResult<unknown>>
+  ): Awaitable<WriteStep<AgentResult<unknown>>>
   agentAnalyze(
     options: AgentAnalyzeOptions,
     entries: StorageEntry[],
     files: HistoryWriteFiles,
-  ): WriteStep<AgentResult<AgentDocumentAnalysis>>
-  agentDocumentPath(input: unknown): AgentResult<string>
+  ): Awaitable<WriteStep<AgentResult<AgentDocumentAnalysis>>>
+  agentDocumentPath(input: unknown): Awaitable<AgentResult<string>>
   agentsMdPath(): string
   agentsMdMarker(): string
   agentsFormatGuide(): string
-  agentsMdContent(guide?: string): string
-  agentFenceFor(content: string, language: string): string
-  buildCopyForAiText(input: unknown): string
-  extractMarkdownFromAiAnswer(answer: string): string
-  writeAgentsMd(content: string, files: HistoryWriteFiles): WriteStep<WriteAgentsMdResult>
+  agentsMdContent(guide?: string): Awaitable<string>
+  agentFenceFor(content: string, language: string): Awaitable<string>
+  buildCopyForAiText(input: unknown): Awaitable<string>
+  extractMarkdownFromAiAnswer(answer: string): Awaitable<string>
+  writeAgentsMd(content: string, files: HistoryWriteFiles): Awaitable<WriteStep<WriteAgentsMdResult>>
   collectCopyForAiText(
     files: readonly WorkspaceFile[],
     documentPath: string,
     source: string,
     supplied: HistoryWriteFiles,
-  ): WriteStep<string>
+  ): Awaitable<WriteStep<string>>
 }
 
 export interface WorkspaceSnapshot {
@@ -183,13 +196,15 @@ export interface WorkspaceSnapshot {
 
 export interface WorkspaceIndexState {
   /** Replaces the files and folders. Call `setSettings` afterwards. */
-  load(entries: StorageEntry[]): void
+  load(entries: StorageEntry[]): Awaitable<void>
   /** Returns whether `wisch.json` has to be read again. */
-  apply(events: StorageEvent[]): boolean
+  apply(events: StorageEvent[]): Awaitable<boolean>
   /** The text of `wisch.json`, or null if it cannot be read. */
-  setSettings(text: string | null): void
-  snapshot(): WorkspaceSnapshot
-  resolve(kind: WorkspaceKind, name: string): WorkspaceEntry | WorkspaceDiagnostic
+  setSettings(text: string | null): Awaitable<void>
+  snapshot(): Awaitable<WorkspaceSnapshot>
+  resolve(kind: WorkspaceKind, name: string): Awaitable<WorkspaceEntry | WorkspaceDiagnostic>
+  /** Releases a server-side handle, when the backend has one. */
+  dispose?(): Awaitable<void>
 }
 
 /** Text of history files by path; null for a file that does not exist. */
@@ -234,7 +249,7 @@ export interface ActiveSettings {
   locale: string
 }
 
-type SettingsOverrides = Partial<ActiveSettings>
+export type SettingsOverrides = Partial<ActiveSettings>
 
 export interface SettingsInput {
   document: SettingsOverrides
@@ -355,248 +370,6 @@ export interface LayoutValidationProblem {
   location: { field: string }
 }
 
-const module = wasmModule(glue, url)
-// Wasm strings use UTF-8. Reject lone surrogates on writes before the bridge
-// can turn them into replacement characters in an otherwise unrelated line.
-const loneSurrogate = /[\uD800-\uDFFF]/u
-
-/**
- * The index lives in WASM memory, which is lost when any call traps. Its
- * inputs are kept here to build it again.
- */
-function workspaceIndexState(): WorkspaceIndexState {
-  const entries = new Map<string, StorageEntry>()
-  let settings: string | null = null
-  let index = module.guard(() => new glue.WorkspaceIndex())
-
-  function call<T>(use: () => T): T {
-    try {
-      return module.guard(use)
-    } catch {
-      index = module.guard(() => new glue.WorkspaceIndex())
-      module.guard(() => {
-        index.load(JSON.stringify([...entries.values()]))
-        index.setSettings(settings)
-      })
-      return module.guard(use)
-    }
-  }
-
-  return {
-    load: next => {
-      entries.clear()
-      for (const entry of next) entries.set(entry.path, entry)
-      call(() => index.load(JSON.stringify(next)))
-    },
-    apply: events => {
-      for (const event of events) {
-        if (event.type === 'deleted') entries.delete(event.path)
-        else entries.set(event.path, { kind: 'file', path: event.path, size: 0, versionTag: event.versionTag })
-      }
-      return call(() => index.apply(JSON.stringify(events)))
-    },
-    setSettings: text => {
-      settings = text
-      call(() => index.setSettings(text))
-    },
-    snapshot: () => JSON.parse(call(() => index.snapshot())),
-    resolve: (kind, name) => JSON.parse(call(() => index.resolve(kind, name))),
-  }
-}
-
-function documentTrackerState(path: string, file: TrackerFile | null): DocumentTrackerState {
-  const initialFiles = JSON.stringify({ [path]: file })
-  const initial = module.guard(() => {
-    try {
-      return new glue.DocumentTracker(path, initialFiles)
-    } catch (error) {
-      if (typeof error === 'string') throw new Error(error, { cause: error })
-      throw error
-    }
-  })
-  const wrap = (tracker: glue.DocumentTracker): DocumentTrackerState => ({
-    path: () => module.guard(() => tracker.path()),
-    baseVersionTag: () => module.guard(() => tracker.baseVersionTag() ?? null),
-    savedSource: () => module.guard(() => tracker.savedSource() ?? null),
-    isDirty: () => module.guard(() => tracker.isDirty()),
-    edit: source => module.guard(() => tracker.edit(source)),
-    confirmTag: tag => module.guard(() => tracker.confirmTag(tag)),
-    duplicate: () => wrap(module.guard(() => tracker.duplicate())),
-    free: () => tracker.free(),
-    apply: (events, supplied) => JSON.parse(module.guard(() => tracker.apply(JSON.stringify(events), JSON.stringify(supplied)))),
-    save: (source, supplied) => JSON.parse(module.guard(() => tracker.save(source, JSON.stringify(supplied)))),
-    resolveConflict: (choice, mine, supplied) => JSON.parse(
-      module.guard(() => tracker.resolveConflict(choice, mine, JSON.stringify(supplied))),
-    ),
-  })
-  return wrap(initial)
-}
-
-const core: Core = {
-  createDocumentTracker: (path, file) => documentTrackerState(path, file),
-  workspaceIdentity: parts => module.guard(() => glue.workspaceIdentity(parts.map(part => new Uint8Array(part)))).toString(),
-
-  classifyFile: path => JSON.parse(module.guard(() => glue.classifyFile(path))),
-  createWorkspaceIndexState: workspaceIndexState,
-  historyEntries: (documentPath, files) => JSON.parse(module.guard(() => glue.history_entries(documentPath, JSON.stringify(files)))),
-  historyEntryPath: (documentPath, entryId, files) => JSON.parse(module.guard(() => glue.history_entry_path(documentPath, entryId, JSON.stringify(files)))),
-  compareSources: (before, after, filename) => JSON.parse(module.guard(() => glue.compare_sources(before, after, filename))),
-  recordEntry: (documentPath, source, options, files) => JSON.parse(module.guard(() => glue.recordEntry(documentPath, source, JSON.stringify(options), JSON.stringify(files)))),
-  renameDocumentHistory: (from, to, files) => JSON.parse(module.guard(() => glue.renameDocumentHistory(from, to, JSON.stringify(files)))),
-  pruneEntries: (documentPath, now, files) => JSON.parse(module.guard(() => glue.pruneEntries(documentPath, JSON.stringify({ now }), JSON.stringify(files)))),
-  restoreEntry: (documentPath, entryId, expected, now, files) => JSON.parse(module.guard(() => glue.restoreEntry(documentPath, entryId, JSON.stringify({ expected, now }), JSON.stringify(files)))),
-  restoreField: (documentPath, entryId, field, expected, now, files) => JSON.parse(module.guard(() => glue.restoreField(documentPath, entryId, JSON.stringify({ field, expected, now }), JSON.stringify(files)))),
-  restoreTextChanges: (documentPath, entryId, selected, expected, now, files) => JSON.parse(module.guard(() => glue.restoreTextChanges(documentPath, entryId, JSON.stringify({ selected, expected, now }), JSON.stringify(files)))),
-  createFromTemplate: (templateId, target, files) => JSON.parse(module.guard(() => glue.createFromTemplate(templateId, target, JSON.stringify(files)))),
-  duplicateDocument: (sourcePath, target, files) => JSON.parse(module.guard(() => glue.duplicateDocument(sourcePath, target, JSON.stringify(files)))),
-  saveAsTemplate: (documentPath, templateId, files) => JSON.parse(module.guard(() => glue.saveAsTemplate(documentPath, templateId, JSON.stringify(files)))),
-  moveDocument: (from, to, options, entries, files) => JSON.parse(module.guard(() => glue.moveDocument(from, to, JSON.stringify(options), JSON.stringify(entries), JSON.stringify(files)))),
-  renameEntity: (kind, oldName, newName, updateReferences, entries, files) => JSON.parse(module.guard(() => glue.renameEntity(kind, oldName, newName, updateReferences, JSON.stringify(entries), JSON.stringify(files)))),
-  removeTemplateField: source => module.guard(() => glue.remove_template_field(source)),
-
-  parseDocument: (source, file) => JSON.parse(module.guard(() => glue.parse_document(source, file))),
-  frontmatterRegion: source => JSON.parse(module.guard(() => glue.frontmatter_region(source))),
-  frontmatterFieldLine: (source, field) => module.guard(() => glue.frontmatter_field_line(source, field)) ?? null,
-  setFieldValue: (source, path, edit) => {
-    if (loneSurrogate.test(source)) return { source, changed: false, error: 'Source contains an unpaired surrogate' }
-    let value: string | undefined
-    if ('value' in edit) {
-      value = JSON.stringify(edit.value)
-      if (value === undefined) return { source, changed: false, error: 'Expected a JSON value' }
-    }
-    try {
-      return JSON.parse(module.guard(() => glue.set_frontmatter_field(source, JSON.stringify(path), value)))
-    } catch (error) {
-      if (typeof error === 'string') return { source, changed: false, error }
-      throw error
-    }
-  },
-  replaceFrontmatterText: (source, text) => {
-    if (loneSurrogate.test(source) || loneSurrogate.test(text)) {
-      return { source, changed: false, error: 'Source contains an unpaired surrogate' }
-    }
-    return JSON.parse(module.guard(() => glue.replace_frontmatter(source, text)))
-  },
-  getFieldValue: (data, path) => JSON.parse(module.guard(() => glue.get_frontmatter_field(JSON.stringify(data), JSON.stringify(path)))),
-  formatScalar: value => module.guard(() => glue.format_frontmatter_scalar(JSON.stringify(value))),
-  documentSettingsFromData: data => JSON.parse(module.guard(() => glue.document_settings(JSON.stringify(data)))),
-  resolveSettings: input => JSON.parse(module.guard(() => glue.resolve_settings(JSON.stringify(input)))),
-  recordSettings: (source, file, active) => loneSurrogate.test(source)
-    ? { source, recorded: false }
-    : JSON.parse(module.guard(() => glue.record_settings(source, file, JSON.stringify(active)))),
-  setTemplateField: (source, id) => {
-    if (loneSurrogate.test(source) || loneSurrogate.test(id)) throw new Error('Source contains an unpaired surrogate')
-    try {
-      return module.guard(() => glue.set_template_field(source, id))
-    } catch (error) {
-      if (typeof error === 'string') throw new Error(error)
-      throw error
-    }
-  },
-
-  computeFormulas: data => {
-    const parsed = JSON.parse(module.guard(() => glue.compute_formulas(JSON.stringify(data))))
-    return parsed
-  },
-
-  markdownToHtml: body => module.guard(() => glue.markdown_to_html(body)).toString(),
-
-  markdownToTypst: body => {
-    const parsed = JSON.parse(module.guard(() => glue.markdown_to_typst(body)))
-    return {
-      typst: parsed.typst,
-      diagnostics: parsed.diagnostics,
-      lineMap: parsed.lineMap ?? {},
-    }
-  },
-
-  parseLayoutFields: source => {
-    const parsed = JSON.parse(module.guard(() => glue.parse_layout_fields(source)))
-    return parsed
-  },
-  builtinLayoutIds: () => JSON.parse(module.guard(() => glue.builtin_layout_ids())),
-  builtinLayoutSource: id => module.guard(() => glue.builtin_layout_source(id)) ?? null,
-
-  validateAgainstLayout: (declaration, data, profile) => {
-    const parsed = JSON.parse(module.guard(() => glue.validate_layout_fields(
-      JSON.stringify(declaration),
-      JSON.stringify(data),
-      JSON.stringify(profile),
-    )))
-    return parsed
-  },
-
-  isCalendarDate: (value): value is string => {
-    if (typeof value !== 'string') return false
-    return module.guard(() => glue.is_calendar_date(value))
-  },
-
-  isBlankDate: value => {
-    if (value == null) return true
-    if (typeof value !== 'string') return false
-    return module.guard(() => glue.is_blank_date(value))
-  },
-
-  withDocumentDates: (data, today) => {
-    const parsed = JSON.parse(module.guard(() => glue.with_document_dates(JSON.stringify(data), today)))
-    return parsed
-  },
-
-  paperFormats: () => JSON.parse(module.guard(() => glue.paper_formats())),
-  defaultPaperFormat: () => module.guard(() => glue.default_paper_format()) as PaperFormat,
-
-  isPaperFormat: (value): value is PaperFormat => {
-    if (typeof value !== 'string') return false
-    return module.guard(() => glue.is_paper_format(value))
-  },
-
-  typstPaper: format => module.guard(() => glue.typst_paper(format)).toString() as 'a4' | 'us-letter',
-
-  defaultTheme: () => JSON.parse(module.guard(() => glue.default_theme())),
-  typstString: value => module.guard(() => glue.typst_string(value)),
-  builtinThemeIds: () => JSON.parse(module.guard(() => glue.builtin_theme_ids())),
-
-  parseTheme: source => {
-    const parsed = JSON.parse(module.guard(() => glue.parse_theme(JSON.stringify(source))))
-    return parsed
-  },
-
-  isBuiltinTheme: (value): value is BuiltinThemeId => {
-    if (typeof value !== 'string') return false
-    return module.guard(() => glue.is_builtin_theme(value))
-  },
-
-  builtinTheme: (id: string): Theme | null => {
-    const result = module.guard(() => glue.builtin_theme(id))
-    return result == null ? null : (JSON.parse(result) as Theme)
-  },
-
-  agentToolSchemas: () => JSON.parse(module.guard(() => glue.agentToolSchemas())),
-  agentCommand: (name, input, options, entries, files) => JSON.parse(module.guard(() =>
-    glue.agentCommand(
-      name,
-      JSON.stringify(input ?? null),
-      JSON.stringify(options),
-      JSON.stringify(entries),
-      JSON.stringify(files),
-    ))),
-  agentAnalyze: (options, entries, files) => JSON.parse(module.guard(() =>
-    glue.agentAnalyze(JSON.stringify(options), JSON.stringify(entries), JSON.stringify(files)))),
-  agentDocumentPath: input => JSON.parse(module.guard(() =>
-    glue.agentDocumentPath(JSON.stringify(input ?? null)))),
-  agentsMdPath: () => module.guard(() => glue.agentsMdPath()),
-  agentsMdMarker: () => module.guard(() => glue.agentsMdMarker()),
-  agentsFormatGuide: () => module.guard(() => glue.agentsFormatGuide()),
-  agentsMdContent: guide => module.guard(() => glue.agentsMdContent(guide)),
-  agentFenceFor: (content, language) => module.guard(() => glue.agentFenceFor(content, language)),
-  buildCopyForAiText: input => module.guard(() => glue.buildCopyForAiText(JSON.stringify(input))),
-  extractMarkdownFromAiAnswer: answer => module.guard(() => glue.extractMarkdownFromAiAnswer(answer)),
-  writeAgentsMd: (content, files) => JSON.parse(module.guard(() =>
-    glue.writeAgentsMd(content, JSON.stringify(files)))),
-  collectCopyForAiText: (files, documentPath, source, supplied) => JSON.parse(module.guard(() =>
-    glue.collectCopyForAiText(JSON.stringify(files), documentPath, source, JSON.stringify(supplied)))),
-}
-
 /** A calendar day in the user's time zone, without a conversion to UTC. */
 export function localDateString(date: Date = new Date()): string {
   const year = String(date.getFullYear()).padStart(4, '0')
@@ -607,7 +380,7 @@ export function localDateString(date: Date = new Date()): string {
 
 let activeCore: Core | undefined
 
-/** Install an initialized backend for synchronous consumers. */
+/** Install an initialized backend. */
 export function installCore(provider: Core): void {
   activeCore = provider
 }
@@ -622,58 +395,74 @@ export function isCoreLoaded(): boolean {
   return activeCore !== undefined
 }
 
-export async function loadCore(): Promise<Core> {
-  if (activeCore) return activeCore
-  await module.load()
-  activeCore ??= core
-  return activeCore
+/** Whether the installed backend answers without a promise (the hosted WASM build). */
+export function isSyncCore(): boolean {
+  return activeCore?.synchronous === true
 }
 
-export function computeFormulas(data: Record<string, unknown>) {
+/** The provider is chosen at build time by `virtual:wisch-core-provider`. */
+import { loadCoreProvider } from 'virtual:wisch-core-provider'
+
+let loadingCore: Promise<Core> | undefined
+
+export async function loadCore(): Promise<Core> {
+  if (activeCore) return activeCore
+  loadingCore ??= loadCoreProvider().then(provider => {
+    activeCore ??= provider
+    return activeCore
+  }, error => {
+    // A failed download or missing session is tried again on the next call.
+    loadingCore = undefined
+    throw error
+  })
+  return loadingCore
+}
+
+export function computeFormulas(data: Record<string, unknown>): Awaitable<{ data: Record<string, unknown>; diagnostics: FormulaDiagnostic[] }> {
   return currentCore().computeFormulas(data)
 }
 
-export function markdownToHtml(body: string) {
+export function markdownToHtml(body: string): Awaitable<string> {
   return currentCore().markdownToHtml(body)
 }
 
-export function markdownToTypst(body: string) {
+export function markdownToTypst(body: string): Awaitable<{ typst: string; diagnostics: MarkdownDiagnostic[]; lineMap: LineMap }> {
   return currentCore().markdownToTypst(body)
 }
 
-export function parseLayoutFields(source: string) {
+export function parseLayoutFields(source: string): Awaitable<{ declaration: LayoutDeclaration; diagnostics: LayoutDiagnostic[] }> {
   return currentCore().parseLayoutFields(source)
 }
 
-export function builtinLayoutIds() {
+export function builtinLayoutIds(): BuiltinLayoutId[] {
   return currentCore().builtinLayoutIds()
 }
 
-export function builtinLayoutSource(id: string) {
+export function builtinLayoutSource(id: string): string | null {
   return currentCore().builtinLayoutSource(id)
 }
 
-export function builtinThemeIds() {
+export function builtinThemeIds(): BuiltinThemeId[] {
   return currentCore().builtinThemeIds()
 }
 
-export function validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null) {
+export function validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): Awaitable<LayoutValidationProblem[]> {
   return currentCore().validateAgainstLayout(declaration, data, profile)
 }
 
-export function isCalendarDate(value: unknown): value is string {
-  return currentCore().isCalendarDate(value)
+export function isCalendarDate(value: unknown): Awaitable<boolean> {
+  return typeof value === 'string' ? currentCore().isCalendarDate(value) : false
 }
 
-export function isBlankDate(value: unknown): boolean {
+export function isBlankDate(value: unknown): Awaitable<boolean> {
   return currentCore().isBlankDate(value)
 }
 
-export function withDocumentDates(data: Record<string, unknown>, today: string) {
+export function withDocumentDates(data: Record<string, unknown>, today: string): Awaitable<Record<string, unknown>> {
   return currentCore().withDocumentDates(data, today)
 }
 
-export function parseTheme(source: unknown) {
+export function parseTheme(source: unknown): Awaitable<{ theme: Theme; diagnostics: ThemeDiagnostic[] }> {
   return currentCore().parseTheme(source)
 }
 
@@ -689,7 +478,7 @@ export function isPaperFormat(value: unknown): value is PaperFormat {
   return currentCore().isPaperFormat(value)
 }
 
-export function typstString(value: string): string {
+export function typstString(value: string): Awaitable<string> {
   return currentCore().typstString(value)
 }
 

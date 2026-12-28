@@ -7,6 +7,7 @@
 import { readText, type StorageError, type StorageProvider, type VersionTag } from '../storage/provider'
 import { loadCore } from './index'
 import type {
+  Awaitable,
   Core,
   CoreAction,
   HistoryFile,
@@ -42,13 +43,13 @@ function decodeBase64(text: string): Uint8Array {
  */
 export async function plan<T>(
   provider: StorageProvider,
-  step: (core: Core, files: HistoryWriteFiles) => WriteStep<T>,
+  step: (core: Core, files: HistoryWriteFiles) => Awaitable<WriteStep<T>>,
   { readErrorAsMissing = false } = {},
 ): Promise<Planned<T>> {
   const core = await loadCore()
   const files: HistoryWriteFiles = {}
   for (;;) {
-    const next = step(core, files)
+    const next = await step(core, files)
     if ('need' in next) {
       const read = await readText(provider, next.need)
       if (read.ok) {
@@ -71,12 +72,12 @@ export async function plan<T>(
  */
 export async function planBytes<T>(
   provider: StorageProvider,
-  step: (core: Core, files: HistoryWriteFiles) => WriteStep<T>,
+  step: (core: Core, files: HistoryWriteFiles) => Awaitable<WriteStep<T>>,
 ): Promise<Planned<T>> {
   const core = await loadCore()
   const files: HistoryWriteFiles = {}
   for (;;) {
-    const next = step(core, files)
+    const next = await step(core, files)
     if ('need' in next) {
       const read = await provider.read(next.need)
       if (read.ok) {

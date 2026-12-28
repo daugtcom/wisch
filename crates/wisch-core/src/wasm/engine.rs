@@ -1,34 +1,20 @@
-//! The engine's interface. Fonts are loaded once per `Engine`. The core has no
-//! file access of its own: `run` asks for the workspace files it reads, and
-//! the caller supplies them and calls again.
-use crate::diagnostics;
-use crate::pipeline::{self, Analysis, Input};
-use crate::render::{BUNDLED, Compiler};
-use crate::requested::Requested;
+//! The engine's JavaScript interface. Thin wrapper around
+//! `crate::json_api::engine`.
+use crate::json_api::engine as api;
+use crate::render::BUNDLED;
 use js_sys::{Map, Uint8Array};
-use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct Engine {
-    compiler: Compiler,
+    inner: api::Engine,
 }
 
 /// The result of one `Engine::run`.
 #[wasm_bindgen]
 pub struct Output {
-    report: String,
-    pdf: Option<Vec<u8>>,
-}
-
-impl Output {
-    fn report_only(report: &Value) -> Self {
-        Self {
-            report: report.to_string(),
-            pdf: None,
-        }
-    }
+    inner: api::Output,
 }
 
 #[wasm_bindgen]
@@ -39,13 +25,13 @@ impl Output {
     /// `markdown`, `lineMap`) and, after rendering, `pageCount` or `error`.
     #[wasm_bindgen(getter)]
     pub fn report(&self) -> String {
-        self.report.clone()
+        self.inner.report.clone()
     }
 
     /// The PDF, if one was asked for and could be made.
     #[wasm_bindgen(getter)]
     pub fn pdf(&self) -> Option<Vec<u8>> {
-        self.pdf.clone()
+        self.inner.pdf.clone()
     }
 }
 
@@ -71,9 +57,7 @@ impl Engine {
             .zip(fonts)
             .map(|(name, bytes)| ((*name).to_owned(), bytes.to_vec()))
             .collect();
-        Compiler::new(&files)
-            .map(|compiler| Engine { compiler })
-            .map_err(|e| e.to_string())
+        api::Engine::from_fonts(&files).map(|inner| Engine { inner })
     }
 
     /// Check a document and, with `render`, typeset it to PDF, even with
@@ -89,53 +73,9 @@ impl Engine {
         today: &str,
         render: bool,
     ) -> Result<Output, String> {
-        let workspace = Requested::new(files_from(files));
-        let input = Input {
-            workspace: &workspace,
-            files: &paths,
-            path,
-            source,
-            browser_locale: locale,
-            today,
-        };
-        let analysis = pipeline::analyze(&input).map_err(|e| e.to_string())?;
-        let missing = workspace.missing();
-        if !missing.is_empty() {
-            return Ok(Output::report_only(&json!({ "missing": missing })));
-        }
-        let mut report = report_of(&analysis, workspace.read_paths());
-        let mut output = None;
-        if render {
-            // A typesetting failure still returns the problems found before it.
-            match self.compiler.compile(&pipeline::compose(&analysis), today) {
-                Ok(pdf) => {
-                    report["pageCount"] = json!(pdf.pages);
-                    output = Some(pdf.bytes);
-                }
-                Err(error) => report["error"] = json!(error.to_string()),
-            }
-        }
-        Ok(Output {
-            report: report.to_string(),
-            pdf: output,
-        })
+        let files = files_from(files);
+        self.inner
+            .run(&paths, files, path, source, locale, today, render)
+            .map(|inner| Output { inner })
     }
-}
-
-fn report_of(analysis: &Analysis, read: Vec<String>) -> Value {
-    let gate = diagnostics::can_export(&analysis.diagnostics);
-    let blocking = gate.get("blocking").cloned();
-    json!({
-        "missing": [],
-        "read": read,
-        "diagnostics": analysis.diagnostics,
-        "blocking": blocking.unwrap_or_else(|| Value::Array(Vec::new())),
-        "canExport": analysis.can_export,
-        "settings": analysis.settings,
-        "layout": {"declaration": analysis.declaration},
-        "body": analysis.body,
-        "bodyStartLine": analysis.body_start,
-        "markdown": analysis.markdown,
-        "lineMap": analysis.line_map,
-    })
 }

@@ -124,16 +124,16 @@ describe('profile form model ↔ JSON', () => {
 describe('theme form model ↔ theme JSON', () => {
   it.each(builtinThemeIds())(
     'round-trips the %s built-in theme without diagnostics',
-    id => {
+    async id => {
       const theme = builtinTheme(id)!
       const json = themeFormToJson(themeToForm(theme))
-      expect(parseTheme(json)).toEqual({ theme, diagnostics: [] })
+      expect(await parseTheme(json)).toEqual({ theme, diagnostics: [] })
       expect(themeJsonToForm(json)).toEqual(themeToForm(theme))
-      expect(isValidThemeText(serializeThemeJson(json))).toBe(true)
+      expect(await isValidThemeText(serializeThemeJson(json))).toBe(true)
     },
   )
 
-  it('keeps invalid values as text so parseTheme reports their paths', () => {
+  it('keeps invalid values as text so parseTheme reports their paths', async () => {
     const form = themeToForm(builtinTheme('classic')!)
     form.colors.accent = '#12'
     form.sizes.body = '0'
@@ -145,16 +145,16 @@ describe('theme form model ↔ theme JSON', () => {
     expect(json.sizes).toEqual({ body: 0, small: 9, h1: 'big', h2: 15, h3: 12.5 })
     expect(json.spacing).toEqual({ paragraph: 3, margin: { top: 22, right: 22, bottom: 22, left: '' } })
 
-    const inspected = inspectThemeText(serializeThemeJson(json))
+    const inspected = await inspectThemeText(serializeThemeJson(json))
     expect(inspected.ok).toBe(true)
     if (!inspected.ok) return
     const paths = inspected.diagnostics.map(diagnostic => diagnostic.path)
     expect(paths).toEqual(expect.arrayContaining(['colors.accent', 'sizes.body', 'sizes.h1', 'spacing.margin.left']))
-    expect(isValidThemeText(serializeThemeJson(json))).toBe(false)
+    expect(await isValidThemeText(serializeThemeJson(json))).toBe(false)
 
     const byPath = themeProblemsByPath(inspected.diagnostics)
     expect(byPath.get('colors.accent')?.[0]).toBe('must be a #rrggbb hex color')
-    expect(themeTextProblems(serializeThemeJson(json)).length).toBe(inspected.diagnostics.length)
+    expect((await themeTextProblems(serializeThemeJson(json))).length).toBe(inspected.diagnostics.length)
   })
 
   it('preserves raw invalid values when loading JSON into the form', () => {
@@ -176,11 +176,11 @@ describe('theme form model ↔ theme JSON', () => {
     expect((themeFormToJson(form).fonts as { files: string[] }).files).toEqual(['fonts/Barlow-Regular.ttf'])
   })
 
-  it('reports malformed JSON with its line', () => {
-    const inspected = inspectThemeText('{\n  "name": "x",\n}')
+  it('reports malformed JSON with its line', async () => {
+    const inspected = await inspectThemeText('{\n  "name": "x",\n}')
     expect(inspected.ok).toBe(false)
     if (!inspected.ok) expect(inspected.problem.line).toBe(3)
-    expect(themeTextProblems('{"name": }')[0].line).toBe(1)
+    expect((await themeTextProblems('{"name": }'))[0].line).toBe(1)
   })
 
   it('suggests built-in families and families from provided font files', () => {
@@ -194,11 +194,11 @@ describe('theme form model ↔ theme JSON', () => {
 })
 
 describe('duplicate built-in theme', () => {
-  it('builds a valid workspace copy under themes/<id>/theme.json', () => {
+  it('builds a valid workspace copy under themes/<id>/theme.json', async () => {
     const copy = duplicateBuiltinTheme('modern', [])
     expect(copy.id).toBe('modern-custom')
     expect(copy.path).toBe('themes/modern-custom/theme.json')
-    const parsed = parseTheme(JSON.parse(copy.content))
+    const parsed = await parseTheme(JSON.parse(copy.content))
     expect(parsed.diagnostics).toEqual([])
     expect(parsed.theme).toEqual({ ...builtinTheme('modern'), name: 'Modern custom' })
   })

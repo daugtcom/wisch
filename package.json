@@ -12,6 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:ui": "vite build --mode ui",
+    "check:ui-assets": "node scripts/check-ui-assets.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",

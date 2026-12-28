@@ -31,11 +31,14 @@ const AUTOSAVE_MS = 400
  * short pause after typing, always with the version tag last read; invalid
  * edits are kept in the editor but never written. External changes reload
  * while there are no unsaved edits, and leaving flushes a valid pending edit.
+ *
+ * `canSave` may return a promise because theme validation runs in the native
+ * core (over HTTP in `wisch ui`). Validation results are cached by text.
  */
 export function useBrandFile(
   provider: StorageProvider,
   path: string,
-  canSave: (text: string) => boolean,
+  canSave: (text: string) => boolean | Promise<boolean>,
   delay = AUTOSAVE_MS,
 ) {
   const [state, setState] = useState<BrandFileState>({
@@ -59,6 +62,16 @@ export function useBrandFile(
   const canSaveRef = useRef(canSave)
   const delayRef = useRef(delay)
   const saveRef = useRef<() => Promise<void>>(async () => {})
+  const validationCache = useRef(new Map<string, boolean>())
+  const validationSequence = useRef(0)
+
+  const check = useCallback(async (text: string): Promise<boolean> => {
+    const cached = validationCache.current.get(text)
+    if (cached !== undefined) return cached
+    const valid = Boolean(await canSaveRef.current(text))
+    validationCache.current.set(text, valid)
+    return valid
+  }, [])
 
   useEffect(() => {
     canSaveRef.current = canSave
@@ -81,6 +94,8 @@ export function useBrandFile(
       timer: undefined,
     }
     session.current = current
+    validationCache.current.clear()
+    validationSequence.current = 0
     setState({ path, status: 'loading', text: '', save: 'saved', revision: 0 })
 
     readText(provider, path).then(result => {
@@ -127,20 +142,32 @@ export function useBrandFile(
       current.closed = true
       unsubscribe?.()
       clearTimeout(current.timer)
-      if (current.dirty && current.tag !== null && canSaveRef.current(current.text)) {
+      if (current.dirty && current.tag !== null) {
         // Finish the pending valid edit when leaving the editor.
-        void writeText(provider, path, current.text, current.tag)
+        const text = current.text
+        const expected = current.tag
+        void check(text).then(valid => {
+          if (valid) return writeText(provider, path, text, expected)
+          return undefined
+        }).catch(() => undefined)
       }
     }
-  }, [provider, path])
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Validation helpers read refs and are stable.
+  }, [provider, path, check])
 
   const save = useCallback(async () => {
     const current = session.current
     if (current.closed || current.saving || !current.dirty || current.tag === null) return
-    if (!canSaveRef.current(current.text)) return
     clearTimeout(current.timer)
     const content = current.text
     const expected = current.tag
+    if (!await check(content)) {
+      if (!current.closed && current.text === content) {
+        setState(previous => ({ ...previous, save: 'failed' }))
+      }
+      return
+    }
+    if (current.closed || current.text !== content || current.tag !== expected || !current.dirty) return
     current.saving = true
     setState(previous => ({ ...previous, save: 'saving' }))
     const result = await writeText(provider, path, content, expected)
@@ -150,7 +177,13 @@ export function useBrandFile(
       current.tag = result.value
       current.savedText = content
       if (current.text === content) current.dirty = false
-      const valid = canSaveRef.current(current.text)
+      if (current.text === content) {
+        setState(previous => ({ ...previous, save: current.dirty ? 'failed' : 'saved' }))
+        return
+      }
+      // Typing continued while the write was in flight.
+      const valid = await check(current.text)
+      if (current.closed) return
       setState(previous => ({
         ...previous,
         save: current.dirty ? (valid ? 'unsaved' : 'failed') : 'saved',
@@ -165,7 +198,7 @@ export function useBrandFile(
         save: result.error.code === 'conflict' ? 'conflict' : 'failed',
       }))
     }
-  }, [provider, path])
+  }, [provider, path, check])
 
   useEffect(() => {
     saveRef.current = save
@@ -177,19 +210,34 @@ export function useBrandFile(
     current.text = next
     current.dirty = next !== current.savedText
     clearTimeout(current.timer)
-    const valid = canSaveRef.current(next)
-    const saveState: SaveState = !current.dirty
-      ? 'saved'
-      : !valid
-        ? 'failed'
-        : current.saving
-          ? 'saving'
-          : 'unsaved'
-    setState(previous => ({ ...previous, text: next, save: saveState }))
-    if (current.dirty && valid) {
-      current.timer = setTimeout(() => void saveRef.current(), delayRef.current)
+    if (!current.dirty) {
+      setState(previous => ({ ...previous, text: next, save: 'saved' }))
+      return
     }
-  }, [])
+    const saveState: SaveState = current.saving ? 'saving' : 'unsaved'
+    setState(previous => ({ ...previous, text: next, save: saveState }))
+    const sequence = ++validationSequence.current
+    void check(next).then(valid => {
+      if (current.closed || current.text !== next || validationSequence.current !== sequence) return
+      if (!valid) {
+        clearTimeout(current.timer)
+        setState(previous => ({ ...previous, save: 'failed' }))
+        return
+      }
+      setState(previous => ({
+        ...previous,
+        save: current.saving ? 'saving' : current.dirty ? 'unsaved' : 'saved',
+      }))
+      if (current.dirty && !current.saving) {
+        clearTimeout(current.timer)
+        current.timer = setTimeout(() => void saveRef.current(), delayRef.current)
+      }
+    }, () => {
+      if (current.closed || current.text !== next || validationSequence.current !== sequence) return
+      clearTimeout(current.timer)
+      setState(previous => ({ ...previous, save: 'failed' }))
+    })
+  }, [check])
 
   return { state, update, flush: save }
 }

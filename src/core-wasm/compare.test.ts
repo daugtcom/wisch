@@ -28,11 +28,11 @@ const FRONT = (fields: Record<string, unknown>) => {
 }
 
 describe('compare sources', () => {
-  it('detects added, removed and changed fields', () => {
+  it('detects added, removed and changed fields', async () => {
     const before = `---\ntitle: "Angebot"\nterm_months: 12\n---\n# Angebot\n\nHello world\n`
     const after = `---\ntitle: "Angebot"\nterm_months: 24\nrecipient: "Stadt Wien"\n---\n# Angebot\n\nHello there world\n`
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     expect(result.fieldsUnavailable).toBeUndefined()
 
     const byPath = Object.fromEntries(result.fields.map(f => [f.path, f]))
@@ -49,11 +49,11 @@ describe('compare sources', () => {
     })
   })
 
-  it('reports the deepest nested path, not whole parents', () => {
+  it('reports the deepest nested path, not whole parents', async () => {
     const before = FRONT({ term_months: 12, recipient: { name: 'X' } }) + '# Title\n\nbody\n'
     const after = FRONT({ term_months: 24, recipient: { name: 'Y' } }) + '# Title\n\nbody\n'
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     const byPath = Object.fromEntries(result.fields.map(f => [f.path, f]))
     expect(byPath['recipient.name']).toEqual({
       path: 'recipient.name',
@@ -65,11 +65,11 @@ describe('compare sources', () => {
     expect(result.fields.length).toBe(2)
   })
 
-  it('compares arrays by index', () => {
+  it('compares arrays by index', async () => {
     const before = FRONT({ items: [{ unit_price: 10 }] }) + '# Title\n\nbody\n'
     const after = FRONT({ items: [{ unit_price: 15 }] }) + '# Title\n\nbody\n'
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     const byPath = Object.fromEntries(result.fields.map(f => [f.path, f]))
     expect(byPath['items.0.unit_price']).toEqual({
       path: 'items.0.unit_price',
@@ -80,11 +80,11 @@ describe('compare sources', () => {
     expect(byPath['items.0']).toBeUndefined()
   })
 
-  it('adds an array element at its index path', () => {
+  it('adds an array element at its index path', async () => {
     const before = FRONT({ items: [] }) + '# Title\n\nbody\n'
     const after = FRONT({ items: [{ unit_price: 99 }] }) + '# Title\n\nbody\n'
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     const byPath = Object.fromEntries(result.fields.map(f => [f.path, f]))
     expect(byPath['items.0.unit_price']).toEqual({
       path: 'items.0.unit_price',
@@ -93,41 +93,41 @@ describe('compare sources', () => {
     })
   })
 
-  it('performs a word-level diff of the bodies', () => {
+  it('performs a word-level diff of the bodies', async () => {
     const before = `---\ntitle: A\n---\n# Title\n\nHello world\n`
     const after = `---\ntitle: A\n---\n# Title\n\nHello there world\n`
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     const changed = result.text.filter(c => c.kind !== 'equal')
     expect(changed).toEqual([{ kind: 'added', value: 'there ' }])
     // The body also shows up as equal chunks around it.
     expect(result.text.some(c => c.kind === 'equal' && c.value.includes('Hello '))).toBe(true)
   })
 
-  it('unchanged documents give no changes', () => {
+  it('unchanged documents give no changes', async () => {
     const source = `---\ntitle: A\n---\n# Title\n\nbody\n`
-    const result = compareSources(source, source, DOC)
+    const result = await compareSources(source, source, DOC)
     expect(result.fields).toEqual([])
     // Only an equal chunk, nothing added or removed.
     expect(result.text.filter(c => c.kind !== 'equal')).toEqual([])
     expect(result.text.length).toBe(1)
   })
 
-  it('malformed frontmatter still diffs bodies with fieldsUnavailable', () => {
+  it('malformed frontmatter still diffs bodies with fieldsUnavailable', async () => {
     const before = '---\ntitle: "bad [yaml\n---\n# Title\n\nHello world\n'
     const after = '---\ntitle: "good yaml\n---\n# Title\n\nHello there world\n'
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     expect(result.fieldsUnavailable).toBe(true)
     expect(result.fields).toEqual([])
     expect(result.text.some(c => c.kind === 'added' && c.value.includes('there '))).toBe(true)
   })
 
-  it('sorts fields by path', () => {
+  it('sorts fields by path', async () => {
     const before = FRONT({ zebra: 1, alpha: 2, term_months: 3 }) + '# Title\n\nbody\n'
     const after = FRONT({ zebra: 9, alpha: 8, term_months: 7 }) + '# Title\n\nbody\n'
 
-    const result = compareSources(before, after, DOC)
+    const result = await compareSources(before, after, DOC)
     expect(result.fields.map(f => f.path)).toEqual(['alpha', 'term_months', 'zebra'])
   })
 })

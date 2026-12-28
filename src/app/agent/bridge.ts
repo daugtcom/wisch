@@ -240,10 +240,12 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
   // document itself is compared by its text, so unsaved edits count too.
   let workspaceRevision = 0
   const stopWatching = index?.onChange((_, changedPath) => {
-    if (classifyFile(changedPath).kind === 'ignored') return
-    if (changedPath === state.preparedExport?.path) return
-    workspaceRevision++
-    if (state.preparedExport) publish({ preparedExport: null })
+    void Promise.resolve(classifyFile(changedPath)).then(file => {
+      if (disposed || file.kind === 'ignored') return
+      if (changedPath === state.preparedExport?.path) return
+      workspaceRevision++
+      if (state.preparedExport) publish({ preparedExport: null })
+    }, () => undefined)
   })
 
   function expirePreparedExport(): boolean {
@@ -396,7 +398,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
           : 'The file could not be read.')
       }
 
-      if (classifyFile(edit.path).kind === 'document') {
+      if ((await classifyFile(edit.path)).kind === 'document') {
         const recorded = await recordEntry(provider, edit.path, current.value.text, {
           kind: 'agent-edit',
           now: now(),
@@ -439,7 +441,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     const handles: Array<{ unregister?: () => void }> = []
     const names: string[] = []
     let registered = 0
-    const schemas = agentCommandSchemas()
+    const schemas = await agentCommandSchemas()
 
     try {
       for (const schema of schemas) {

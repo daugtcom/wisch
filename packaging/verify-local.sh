@@ -12,7 +12,7 @@ size() {
 }
 
 cd "$REPO"
-# The toolchain versions of mise.toml. Needs `mise run setup:wasm` and `npm ci`.
+# The toolchain versions of mise.toml. Needs `mise env` (node and rust) and `npm ci`.
 eval "$(mise env -s bash)"
 
 echo "=== Build the web app of wisch ui ==="

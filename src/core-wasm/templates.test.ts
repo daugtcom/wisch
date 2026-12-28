@@ -149,28 +149,28 @@ describe('saveAsTemplate', () => {
 });
 
 describe('setTemplateField and removeTemplateField (pure)', () => {
-  it('setTemplateField adds template: at the end of existing frontmatter', () => {
+  it('setTemplateField adds template: at the end of existing frontmatter', async () => {
     const src = '---\ntitle: X\n---\nBody';
-    expect(setTemplateField(src, 'nda')).toBe('---\ntitle: X\ntemplate: nda\n---\nBody');
+    expect(await setTemplateField(src, 'nda')).toBe('---\ntitle: X\ntemplate: nda\n---\nBody');
   });
 
-  it('setTemplateField replaces existing template value', () => {
+  it('setTemplateField replaces existing template value', async () => {
     const src = '---\ntitle: X\ntemplate: old\n---\nBody';
-    expect(setTemplateField(src, 'nda')).toBe('---\ntitle: X\ntemplate: nda\n---\nBody');
+    expect(await setTemplateField(src, 'nda')).toBe('---\ntitle: X\ntemplate: nda\n---\nBody');
   });
 
-  it('setTemplateField creates frontmatter when none exists', () => {
-    expect(setTemplateField('# Hello\n', 'nda')).toBe('---\ntemplate: nda\n---\n# Hello\n');
+  it('setTemplateField creates frontmatter when none exists', async () => {
+    expect(await setTemplateField('# Hello\n', 'nda')).toBe('---\ntemplate: nda\n---\n# Hello\n');
   });
 
-  it('removeTemplateField removes only the template: line', () => {
+  it('removeTemplateField removes only the template: line', async () => {
     const src = '---\ntitle: X\ntemplate: nda\n---\nBody';
-    expect(removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
+    expect(await removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
   });
 
-  it('removeTemplateField does nothing when no template: line', () => {
+  it('removeTemplateField does nothing when no template: line', async () => {
     const src = '---\ntitle: X\n---\nBody';
-    expect(removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
+    expect(await removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
   });
 });
 
@@ -184,31 +184,31 @@ describe('template field only at the top of the frontmatter', () => {
     expect(text).toBe(`---\ntitle: X\n---\n${body}`);
   });
 
-  it('removeTemplateField keeps a nested template: key', () => {
+  it('removeTemplateField keeps a nested template: key', async () => {
     const src = '---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n';
-    expect(removeTemplateField(src)).toBe('---\nemail:\n  template: reminder\n---\nBody\n');
+    expect(await removeTemplateField(src)).toBe('---\nemail:\n  template: reminder\n---\nBody\n');
   });
 
-  it('removeTemplateField removes every line of a multi-line value', () => {
+  it('removeTemplateField removes every line of a multi-line value', async () => {
     const src = '---\ntemplate: >-\n  nda\n\n  long\ntitle: X\n---\nBody';
-    expect(removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
+    expect(await removeTemplateField(src)).toBe('---\ntitle: X\n---\nBody');
     const list = '---\ntemplate:\n- a\n- b\ntitle: X\n---\nBody';
-    expect(removeTemplateField(list)).toBe('---\ntitle: X\n---\nBody');
+    expect(await removeTemplateField(list)).toBe('---\ntitle: X\n---\nBody');
   });
 
-  it('removeTemplateField keeps CRLF line breaks', () => {
+  it('removeTemplateField keeps CRLF line breaks', async () => {
     const src = '---\r\ntemplate: nda\r\ntitle: X\r\n---\r\ntemplate: body\r\n';
-    expect(removeTemplateField(src)).toBe('---\r\ntitle: X\r\n---\r\ntemplate: body\r\n');
+    expect(await removeTemplateField(src)).toBe('---\r\ntitle: X\r\n---\r\ntemplate: body\r\n');
   });
 
-  it('setTemplateField leaves a nested template: key alone and adds the top-level field', () => {
+  it('setTemplateField leaves a nested template: key alone and adds the top-level field', async () => {
     const src = '---\nemail:\n  template: reminder\n---\nBody\n';
-    expect(setTemplateField(src, 'nda')).toBe('---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n');
+    expect(await setTemplateField(src, 'nda')).toBe('---\nemail:\n  template: reminder\ntemplate: nda\n---\nBody\n');
   });
 
-  it('setTemplateField replaces a multi-line value completely', () => {
+  it('setTemplateField replaces a multi-line value completely', async () => {
     const src = '---\ntemplate: >-\n  old\n  name\ntitle: X\n---\nBody';
-    expect(setTemplateField(src, 'nda')).toBe('---\ntemplate: nda\ntitle: X\n---\nBody');
+    expect(await setTemplateField(src, 'nda')).toBe('---\ntemplate: nda\ntitle: X\n---\nBody');
   });
 });
 
@@ -237,9 +237,9 @@ describe('byte order mark preservation', () => {
     expect(unwrap(await readText(provider, 'templates/nda.md')).text).toBe('\uFEFF---\ntitle: X\n---\nBody\n');
   });
 
-  it('keeps the byte order mark in the pure template field helpers', () => {
-    expect(setTemplateField('\uFEFF---\ntitle: X\n---\nBody', 'nda')).toBe('\uFEFF---\ntitle: X\ntemplate: nda\n---\nBody');
-    expect(setTemplateField('\uFEFFBody', 'nda')).toBe('\uFEFF---\ntemplate: nda\n---\nBody');
-    expect(removeTemplateField('\uFEFF---\ntemplate: nda\ntitle: X\n---\nBody')).toBe('\uFEFF---\ntitle: X\n---\nBody');
+  it('keeps the byte order mark in the pure template field helpers', async () => {
+    expect(await setTemplateField('\uFEFF---\ntitle: X\n---\nBody', 'nda')).toBe('\uFEFF---\ntitle: X\ntemplate: nda\n---\nBody');
+    expect(await setTemplateField('\uFEFFBody', 'nda')).toBe('\uFEFF---\ntemplate: nda\n---\nBody');
+    expect(await removeTemplateField('\uFEFF---\ntemplate: nda\ntitle: X\n---\nBody')).toBe('\uFEFF---\ntitle: X\n---\nBody');
   });
 });
