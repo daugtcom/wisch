@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MemoryWorkspace, readText, type StorageProvider } from '../core/storage'
-import { BUILTIN_LAYOUTS } from '../core/layouts'
+import { MemoryWorkspace, readText, type StorageProvider } from '../storage'
+import { builtinLayoutSource } from '../core-wasm'
 import { copyBuiltinLayout, copyId, deleteBrandItem, duplicateBrandItem, renameBrandItem } from './settings-actions'
 
 async function paths(provider: StorageProvider) {
@@ -54,7 +54,7 @@ describe('copyBuiltinLayout', () => {
   it('writes the built-in source to the next free copy id and keeps existing copies', async () => {
     const provider = new MemoryWorkspace({ 'layouts/invoice-copy.typ': 'Mine' }).open()
     expect(await copyBuiltinLayout(provider, 'invoice')).toEqual({ ok: true, id: 'invoice-copy-2' })
-    expect(await text(provider, 'layouts/invoice-copy-2.typ')).toBe(BUILTIN_LAYOUTS.invoice.source)
+    expect(await text(provider, 'layouts/invoice-copy-2.typ')).toBe(builtinLayoutSource('invoice'))
     expect(await text(provider, 'layouts/invoice-copy.typ')).toBe('Mine')
   })
 })

@@ -1,5 +1,5 @@
 //! Frontmatter formulas such as `total: =sum(items, quantity * price)`.
-//! Mirrors src/core/formulas.
+//! Mirrors the retired TypeScript core
 //!
 //! Every string field starting with `=` is a formula; `\=` escapes a
 //! literal `=`. Formulas may refer to other fields, including other

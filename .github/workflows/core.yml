@@ -30,13 +30,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --locked --workspace --all-features
-      - name: Sample PDF text matches the TypeScript core
+      - name: Sample PDF text matches the recorded samples
         run: node scripts/compare-pdfs.mjs
-      - name: History and ZIPs read across both cores
-        run: |
-          npx vitest run --config scripts/interop.config.mjs
-          git diff --exit-code fixtures/core/interop
       - run: mise run setup:wasm
+      # The browser-only code, which the host's clippy above does not see.
+      - name: Lint the WASM modules
+        run: |
+          cargo clippy --locked -p wisch-core --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked -p wisch-core --target wasm32-unknown-unknown --no-default-features -- -D warnings
+          cargo clippy --locked -p wisch-core --target wasm32-unknown-unknown --no-default-features --features storage-contract -- -D warnings
       - name: Browser engine size and deep input
         run: |
           node scripts/wasm-size.mjs

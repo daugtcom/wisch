@@ -15,20 +15,22 @@ const ASCII_ORDER: &str = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789aAbBcCdD
 
 /// Compare two strings like `a.localeCompare(b)` in the TypeScript core.
 pub fn compare(a: &str, b: &str) -> Ordering {
-    let a = weights(a);
-    let b = weights(b);
-    let primary = |w: &[Weight]| w.iter().map(|w| w.primary).collect::<Vec<_>>();
-    let secondary = |w: &[Weight]| w.iter().map(|w| w.accent).collect::<Vec<_>>();
-    let tertiary = |w: &[Weight]| w.iter().map(|w| w.upper).collect::<Vec<_>>();
-    primary(&a)
-        .cmp(&primary(&b))
-        .then_with(|| secondary(&a).cmp(&secondary(&b)))
-        .then_with(|| tertiary(&a).cmp(&tertiary(&b)))
+    key(a).cmp(&key(b))
+}
+
+/// What `compare` orders by, for sorting long lists without recomputing it.
+pub fn key(text: &str) -> (Vec<u32>, Vec<u32>, Vec<bool>) {
+    let weights = weights(text);
+    (
+        weights.iter().map(|w| w.primary).collect(),
+        weights.iter().map(|w| w.accent).collect(),
+        weights.iter().map(|w| w.upper).collect(),
+    )
 }
 
 /// Sort strings like `list.sort((a, b) => a.localeCompare(b))`.
 pub fn sort(list: &mut [String]) {
-    list.sort_by(|a, b| compare(a, b));
+    list.sort_by_cached_key(|text| key(text));
 }
 
 struct Weight {
@@ -39,7 +41,18 @@ struct Weight {
 }
 
 fn weights(text: &str) -> Vec<Weight> {
-    let mut weights: Vec<Weight> = Vec::new();
+    // ASCII has nothing to decompose or expand.
+    if text.is_ascii() {
+        return text
+            .chars()
+            .map(|c| Weight {
+                primary: primary(c.to_ascii_lowercase()),
+                accent: 0,
+                upper: c.is_ascii_uppercase(),
+            })
+            .collect();
+    }
+    let mut weights: Vec<Weight> = Vec::with_capacity(text.len());
     for c in text.nfd() {
         if is_combining_mark(c) {
             if let Some(last) = weights.last_mut() {
@@ -83,15 +96,16 @@ fn primary(c: char) -> u32 {
     const DIGITS: u32 = 40;
     const LETTERS: u32 = 100;
     const OTHER_SCRIPTS: u32 = 1000;
+    // Digits and letters first, without the search: they are most of a path.
+    // They move up so other symbols fit before them.
+    match c {
+        '0'..='9' => return DIGITS + (c as u32 - '0' as u32),
+        'a'..='z' => return LETTERS + (c as u32 - 'a' as u32),
+        _ => {}
+    }
+    // Every ASCII character before `$` stays in place.
     if let Some(i) = ASCII_ORDER.find(c) {
-        let i = i as u32;
-        // Every ASCII character before `$` stays in place; digits and
-        // letters move up so other symbols fit before them.
-        return match c {
-            '0'..='9' => DIGITS + (c as u32 - '0' as u32),
-            'a'..='z' => LETTERS + (c as u32 - 'a' as u32),
-            _ => i,
-        };
+        return i as u32;
     }
     if c.is_whitespace() {
         return 0;

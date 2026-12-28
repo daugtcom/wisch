@@ -41,4 +41,4 @@ Mark as sent saves the chosen date in the document's `date` frontmatter field, r
 
 ## Restore
 
-Restore the whole document or only selected changes from the compare view. Restoring never deletes history; it creates a new entry, "Restored from …".
+Restore the whole document or only selected changes from the compare view. Restoring never deletes history; it records the current source as an automatic `idle` entry first (unless the latest entry already has it), writes the restored text, and creates a new named entry, "Restored from …". Restoring selected text changes into a document without frontmatter replaces its body.

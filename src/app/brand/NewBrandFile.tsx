@@ -1,8 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useState, type FormEvent } from 'react'
-import { BUILTIN_LAYOUT_IDS, BUILTIN_LAYOUTS, type BuiltinLayoutId } from '../../core/layouts'
-import { writeText, type StorageProvider } from '../../core/storage'
-import { DEFAULT_THEME, isBuiltinTheme } from '../../core/theme'
+import { builtinLayoutIds, builtinLayoutSource, builtinTheme, isBuiltinTheme, type BuiltinLayoutId } from '../../core-wasm'
+import { writeText, type StorageProvider } from '../../storage'
 import { PlusIcon } from '../icons'
 import { PickerSelect } from '../PickerSelect'
 import { layoutPath, profilePath, sanitizeId, themePath } from './paths'
@@ -10,10 +9,6 @@ import { newProfileContent } from './profile'
 import { serializeThemeJson } from './theme-form'
 import { useT } from '../preferences'
 
-const starters = BUILTIN_LAYOUT_IDS.map(value => ({
-  value,
-  label: value[0].toUpperCase() + value.slice(1),
-}))
 function germanKind(kind: 'layout' | 'theme' | 'profile', article = false) {
   if (kind === 'theme') return article ? 'das Design' : 'Design'
   if (kind === 'layout') return article ? 'das Layout' : 'Layout'
@@ -31,6 +26,10 @@ export function NewBrandFile({ kind, provider, onCreated }: {
   onCreated: (id: string) => void
 }) {
   const t = useT()
+  const starters = builtinLayoutIds().map(value => ({
+    value,
+    label: value[0].toUpperCase() + value.slice(1),
+  }))
   const [open, setOpen] = useState(false)
   const [starter, setStarter] = useState<BuiltinLayoutId>('letter')
   const [name, setName] = useState('')
@@ -43,14 +42,14 @@ export function NewBrandFile({ kind, provider, onCreated }: {
     event.preventDefault()
     if (saving) return
     if (!path) return setError(t(`Enter a ${kindNames[kind][0]} name using letters or numbers.`, `Gib einen Namen für ${germanKind(kind, true)} ein (nur Buchstaben und Zahlen).`))
-    if ((kind === 'theme' && isBuiltinTheme(id)) || (kind === 'layout' && Object.hasOwn(BUILTIN_LAYOUTS, id))) {
+    if ((kind === 'theme' && isBuiltinTheme(id)) || (kind === 'layout' && builtinLayoutIds().includes(id as BuiltinLayoutId))) {
       return setError(t(`That name belongs to a built-in ${kindNames[kind][0]}. Choose a different name.`, `Dieser Name gehört zu einem mitgelieferten ${germanKind(kind)}. Wähle einen anderen Namen.`))
     }
     setSaving(true)
     try {
       const content = kind === 'theme'
-        ? serializeThemeJson({ ...DEFAULT_THEME, name: name.trim() })
-        : kind === 'profile' ? newProfileContent(id) : BUILTIN_LAYOUTS[starter].source
+        ? serializeThemeJson({ ...builtinTheme('classic')!, name: name.trim() })
+        : kind === 'profile' ? newProfileContent(id) : builtinLayoutSource(starter)!
       const result = await writeText(provider, path, content, null)
       if (!result.ok) {
         setError(result.error.code === 'conflict'

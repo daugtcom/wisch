@@ -1,10 +1,9 @@
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { parseDocument } from '../../core/frontmatter'
-import { MemoryWorkspace } from '../../core/storage'
-import { analyzeEditorSource } from '../analyze-typescript'
+import { currentCore } from '../../core-wasm'
+import { MemoryWorkspace } from '../../storage'
+import { analyzeEditorSource } from '../preview-source'
 import { changedRange, lintProblems, problemSpan } from './diagnostics'
-import { frontmatterFieldLine, frontmatterTextOf } from './frontmatter-lines'
 import { placeholderMarks, scanDirectives, scanLiquid } from './liquid'
 
 /** Analyses `source` as the editor does, in a workspace holding only `files`. */
@@ -125,13 +124,12 @@ describe('frontmatterFieldLine', () => {
   ].join('\n')
 
   it('locates top-level, nested and list item keys with file line numbers', () => {
-    const parsed = parseDocument(source, 'offer.md')
-    const text = frontmatterTextOf(source)
-    expect(frontmatterFieldLine(parsed.yamlDocument, text, 'title')).toBe(2)
-    expect(frontmatterFieldLine(parsed.yamlDocument, text, 'items.0.unit_price')).toBe(4)
-    expect(frontmatterFieldLine(parsed.yamlDocument, text, 'total')).toBe(7)
-    expect(frontmatterFieldLine(null, text, 'title')).toBeUndefined()
-    expect(frontmatterFieldLine(parsed.yamlDocument, text, 'missing.path')).toBeUndefined()
+    const { frontmatterFieldLine } = currentCore()
+    expect(frontmatterFieldLine(source, 'title')).toBe(2)
+    expect(frontmatterFieldLine(source, 'items.0.unit_price')).toBe(4)
+    expect(frontmatterFieldLine(source, 'total')).toBe(7)
+    expect(frontmatterFieldLine('Body\n', 'title')).toBeNull()
+    expect(frontmatterFieldLine(source, 'missing.path')).toBeNull()
   })
 })
 

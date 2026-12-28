@@ -9,12 +9,17 @@ pub mod document;
 pub mod formulas;
 pub mod history;
 mod js;
+#[cfg(target_arch = "wasm32")]
+pub mod js_storage;
 pub mod layouts;
 pub mod markdown;
 pub mod move_files;
+pub mod paper;
 mod paths;
 pub mod pipeline;
 pub mod placeholders;
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod planned;
 pub mod render;
 pub mod requested;
 pub mod settings;

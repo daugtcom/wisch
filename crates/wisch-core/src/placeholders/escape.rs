@@ -1,5 +1,5 @@
 //! Escape inserted values so the following Markdown parse prints them as
-//! plain text. Mirrors src/core/placeholders/escape.ts.
+//! plain text. Mirrors the retired TypeScript core
 
 /// Characters that are meaningful anywhere in a Markdown line.
 const ALWAYS_ESCAPED: &str = "\\`*_[]{}()#!|<>~&@";

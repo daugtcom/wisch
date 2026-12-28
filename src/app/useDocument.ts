@@ -1,17 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { listEntries, recordEntry } from '../core/history'
-import { readText, type StorageProvider, type VersionTag } from '../core/storage'
-import {
-  listRecoveryDrafts,
-  LocalStorageRecoveryStore,
-  saveRecoveryDraft,
-  trackDocument,
-  type DocumentTracker,
-  type RecoveryStore,
-  type TrackEvent,
-} from '../core/sync'
-import type { WorkspaceIndex } from '../core/workspace'
-import { applyFirstSaveSettings, resolveActiveSettings } from './save-settings'
+import { recordEntry } from '../core-wasm/history'
+import { listEntries } from '../core-wasm/history'
+import { readText, type StorageProvider, type VersionTag } from '../storage'
+import { listRecoveryDrafts, LocalStorageRecoveryStore, saveRecoveryDraft, type RecoveryStore } from '../sync'
+import { trackDocument, type DocumentTracker, type TrackEvent } from '../core-wasm/track'
+import type { WorkspaceIndex } from '../core-wasm/workspace'
+import { applyFirstSaveSettings, settingsForFirstSave } from './save-settings'
 import { tabRecoveryStore, TabRecoveryStore } from './tab-recovery'
 import { WorkspaceStorage } from './workspace-storage'
 
@@ -147,7 +141,7 @@ async function saveSession(session: Session): Promise<void> {
     let toWrite = content
     if (!session.settingsRecorded) {
       try {
-        const active = await resolveActiveSettings(
+        const active = await settingsForFirstSave(
           session.provider,
           session.index(),
           session.path,
@@ -497,7 +491,7 @@ export function useDocument(
       let source = result.source
       if (!session.settingsRecorded) {
         try {
-          const active = await resolveActiveSettings(
+          const active = await settingsForFirstSave(
             session.provider,
             session.index(),
             session.path,

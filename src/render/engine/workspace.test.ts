@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MemoryWorkspace } from '../../core/storage/memory'
-import type { StorageProvider } from '../../core/storage/provider'
+import { MemoryWorkspace } from '../../storage/memory'
+import type { StorageProvider } from '../../storage/provider'
 import { createEngineWorkspace, sameInputs, type EngineInput, type EngineOutput, type Ticket } from './workspace'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -9,7 +9,7 @@ const REQUEST = { path: 'offer.md', source: '# Offer', locale: 'de-DE' }
 const workspace = (files: Record<string, string>) => new MemoryWorkspace(files).open()
 
 const REPORT = {
-  diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: new Map(),
+  diagnostics: [], blocking: [], canExport: true, body: '', bodyStartLine: 1, markdown: '', lineMap: {},
   layout: { declaration: { fields: {}, profile: {} } },
   settings: { profile: null, theme: 'classic', layout: 'plain', locale: 'de-DE', paper: 'a4' },
 }

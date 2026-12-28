@@ -1,5 +1,5 @@
 //! Check a stored document with the render pipeline. Mirrors
-//! `analyzeDocument` in src/core/agent-commands/analyze.ts.
+//! `analyzeDocument` in the retired TypeScript core
 //!
 //! The pipeline reads workspace files synchronously, but storage is async
 //! and may be slow (a folder, later the browser). Reading every file up
@@ -52,6 +52,33 @@ pub async fn analyze_document(
     today: &str,
 ) -> Result<Analyzed, AgentError> {
     let file = storage::read_text(storage, path).await?;
+    let analysis = analyze_text(storage, path, &file.text, browser_locale, today).await?;
+    Ok(Analyzed {
+        source: file.text,
+        tag: file.tag,
+        analysis,
+    })
+}
+
+/// Check `source` as if it were the document at `path`, for unsaved editor
+/// text. The workspace files still come from `storage`.
+pub async fn analyze_source(
+    storage: &impl Storage,
+    path: &str,
+    source: &str,
+    browser_locale: &str,
+    today: &str,
+) -> Result<Analysis, AgentError> {
+    analyze_text(storage, path, source, browser_locale, today).await
+}
+
+async fn analyze_text(
+    storage: &impl Storage,
+    path: &str,
+    source: &str,
+    browser_locale: &str,
+    today: &str,
+) -> Result<Analysis, AgentError> {
     let paths: Vec<String> = storage::file_paths(&storage.list().await?)
         .into_iter()
         .filter(|p| !crate::workspace::is_ignored(p))
@@ -62,7 +89,7 @@ pub async fn analyze_document(
             workspace: &loaded,
             files: &paths,
             path,
-            source: &file.text,
+            source,
             browser_locale,
             today,
         };
@@ -70,11 +97,7 @@ pub async fn analyze_document(
             .map_err(|e| AgentError::new(Code::InvalidPath, e.to_string()))?;
         let asked = loaded.asked.take();
         if asked.is_empty() {
-            return Ok(Analyzed {
-                source: file.text,
-                tag: file.tag,
-                analysis,
-            });
+            return Ok(analysis);
         }
         for wanted in asked {
             let result = read_for_pipeline(storage, &wanted).await?;

@@ -1,8 +1,7 @@
-import { localDateString } from '../../core/date'
-import type { Diagnostic } from '../../core/diagnostics'
-import type { LayoutDeclaration } from '../../core/layouts'
-import type { LineMap } from '../../core/markdown'
-import type { StorageProvider } from '../../core/storage/provider'
+import { localDateString } from '../../core-wasm'
+import type { Diagnostic } from '../../diagnostics'
+import type { LayoutDeclaration, LineMap } from '../../core-wasm'
+import type { StorageProvider } from '../../storage/provider'
 
 export interface EngineInput {
   /** Every file of the workspace, to find profiles, themes and layouts. */

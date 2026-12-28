@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { readText, type StorageProvider, type VersionTag } from '../../core/storage'
-import type { WorkspaceFile } from '../../core/workspace'
+import { readText, type StorageProvider, type VersionTag } from '../../storage'
+import type { WorkspaceFile } from '../../core-wasm/workspace'
 import { allDocumentLanguages, useCustomDocumentLanguages } from '../document-languages'
 import { pickerOptions } from '../fields-model'
 import { PickerSelect } from '../PickerSelect'

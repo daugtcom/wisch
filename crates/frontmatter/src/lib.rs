@@ -1,6 +1,6 @@
 //! Source-preserving edits to a fenced YAML mapping. Offsets are UTF-8 bytes.
 use serde_json::{Value, json};
-use yaml_edit::{Document, YamlNode};
+use yaml_edit::{Document, YamlFile, YamlNode};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -33,12 +33,15 @@ const BOM: char = '\u{feff}';
 pub fn region(source: &str) -> Result<Option<Region>, Error> {
     let mut lines = source.split_inclusive('\n');
     let first = lines.next().unwrap_or_default();
-    if first.trim_start_matches(BOM).trim() != "---" {
+    let fence = first.trim_start_matches(BOM);
+    if fence.trim() != "---" {
         return Ok(None);
     }
+    let indent = fence.len() - fence.trim_start().len();
     let mut end = first.len();
     for (i, line) in lines.enumerate() {
-        if line.trim() == "---" {
+        // A more deeply indented `---` can be literal block-scalar content.
+        if line.trim() == "---" && line.len() - line.trim_start().len() <= indent {
             return Ok(Some(Region {
                 start: first.len(),
                 end,
@@ -206,21 +209,27 @@ pub fn replace(source: &str, yaml: &str) -> Result<String, Error> {
     } else {
         format!("{yaml}{nl}")
     };
-    match region(source)? {
-        Some(r) => Ok(format!(
-            "{}{}{}",
-            &source[..r.start],
-            text,
-            &source[r.end..]
-        )),
-        None if text.is_empty() => Ok(source.to_owned()),
+    let (updated, closing) = match region(source)? {
+        Some(r) => (
+            format!("{}{}{}", &source[..r.start], text, &source[r.end..]),
+            r.start + text.len(),
+        ),
+        None if text.is_empty() => return Ok(source.to_owned()),
         None => {
             let (mark, rest) = match source.strip_prefix(BOM) {
                 Some(rest) => ("\u{feff}", rest),
                 None => ("", source),
             };
-            Ok(format!("{mark}---{nl}{text}---{nl}{rest}"))
+            (
+                format!("{mark}---{nl}{text}---{nl}{rest}"),
+                mark.len() + 3 + nl.len() + text.len(),
+            )
         }
+    };
+    if region(&updated)?.is_some_and(|region| region.end == closing) {
+        Ok(updated)
+    } else {
+        Err(Error::Unsupported)
     }
 }
 
@@ -259,8 +268,13 @@ pub fn scalar(v: &Value) -> String {
         || ["0x", "0o", "0b"]
             .iter()
             .any(|prefix| s.to_ascii_lowercase().starts_with(prefix))
+        || s.contains(['\u{2028}', '\u{2029}'])
     {
-        return v.to_string();
+        // YAML 1.1 reads these separators as line breaks, so escape them.
+        return v
+            .to_string()
+            .replace('\u{2028}', "\\u2028")
+            .replace('\u{2029}', "\\u2029");
     }
     s.to_owned()
 }
@@ -339,7 +353,8 @@ fn change(data: &mut Value, path: &[Value], value: Option<&Value>) -> Result<(),
         }
         change(map.entry(key).or_insert(Value::Null), tail, value)
     } else {
-        let i = head.as_u64().ok_or(Error::Unsupported)? as usize;
+        let i = usize::try_from(head.as_u64().ok_or(Error::Unsupported)?)
+            .map_err(|_| Error::Unsupported)?;
         if data.is_null() {
             *data = json!([])
         }
@@ -389,14 +404,146 @@ fn after_line(text: &str, pos: usize) -> usize {
     text[pos..].find('\n').map_or(text.len(), |i| pos + i + 1)
 }
 
+fn comments(text: &str) -> Vec<String> {
+    YamlFile::parse(text)
+        .tree()
+        .comments()
+        .map(|comment| comment.text().to_owned())
+        .collect()
+}
+
+/// Get the inline comment and its preceding space, excluding the line break.
+fn header_comment(text: &str, from: usize) -> Option<&str> {
+    let line_end = after_line(text, from);
+    let comment = YamlFile::parse(text)
+        .tree()
+        .comments()
+        .find_map(|comment| {
+            let start = u32::from(comment.text_range().start()) as usize;
+            (from..line_end).contains(&start).then_some(start)
+        })?;
+    let start = from + text[from..comment].trim_end_matches([' ', '\t']).len();
+    Some(text[start..line_end].trim_end_matches(['\r', '\n']))
+}
+
+/// Edit a flow collection with byte splices so non-target entries keep their
+/// spelling. If separators are ambiguous (e.g. comments between entries),
+/// decline rather than dropping trivia or serializing the collection anew.
+fn patch_flow(
+    text: &str,
+    node: YamlNode,
+    head: &Value,
+    tail: &[Value],
+    updated: &Value,
+    nl: &str,
+) -> Option<String> {
+    let range = node.byte_range();
+    let close = range.end as usize - 1;
+    let mut entries = Vec::new();
+    let (index, replacement) = if let Some(map) = node.as_mapping() {
+        let key = head.as_str()?;
+        let mut matching = None;
+        for entry in map.entries() {
+            let key_node = entry.key_node()?;
+            let key_range = key_node.byte_range();
+            let child = entry.value_node();
+            let end = child.as_ref().map_or_else(
+                || {
+                    let at = key_range.end as usize;
+                    text[at..close].find(':').map_or(at, |pos| at + pos + 1)
+                },
+                |value| value.byte_range().end as usize,
+            );
+            if entry.key_matches(key) {
+                matching = Some(entries.len());
+                if let (Some(child), Some(value)) = (child.as_ref(), updated.get(key)) {
+                    if !tail.is_empty()
+                        && (child.as_mapping().is_some() || child.as_sequence().is_some())
+                    {
+                        return patch(text, child.clone(), tail, value, nl);
+                    }
+                    let start = child.byte_range().start as usize;
+                    let mut out = text.to_owned();
+                    out.replace_range(start..end, &value.to_string());
+                    return Some(out);
+                }
+            }
+            entries.push(key_range.start as usize..end);
+        }
+        let replacement = updated
+            .get(key)
+            .map(|value| format!("{}: {value}", json!(key)));
+        (matching.unwrap_or(entries.len()), replacement)
+    } else {
+        let seq = node.as_sequence()?;
+        let index = usize::try_from(head.as_u64()?).ok()?;
+        let list = updated.as_array()?;
+        for item in seq.values() {
+            let range = item.byte_range();
+            entries.push(range.start as usize..range.end as usize);
+        }
+        let value = (list.len() >= entries.len())
+            .then(|| list.get(index))
+            .flatten();
+        if !tail.is_empty()
+            && let Some(item) = seq.get(index)
+            && (item.as_mapping().is_some() || item.as_sequence().is_some())
+        {
+            return patch(text, item, tail, value?, nl);
+        }
+        (index, value.map(Value::to_string))
+    };
+
+    let separator = |gap: &str| gap.trim() == ",";
+    let mut out = text.to_owned();
+    match (entries.get(index), replacement) {
+        (Some(span), Some(value)) => out.replace_range(span.clone(), &value),
+        (None, Some(value)) => {
+            if let Some(last) = entries.last() {
+                let gap = text.get(last.end..close)?;
+                if gap.trim().is_empty() {
+                    out.insert_str(last.end, &format!(", {value}"));
+                } else if separator(gap) {
+                    out.insert_str(close, &format!(" {value}"));
+                } else {
+                    return None;
+                }
+            } else {
+                out.insert_str(close, &value);
+            }
+        }
+        (Some(span), None) => {
+            let following = entries.get(index + 1).map_or(close, |next| next.start);
+            let gap = text.get(span.end..following)?;
+            if separator(gap) {
+                out.replace_range(span.start..following, "");
+            } else if gap.trim().is_empty() && index > 0 {
+                let previous = entries[index - 1].end;
+                if !separator(text.get(previous..span.start)?) {
+                    return None;
+                }
+                out.replace_range(previous..span.end, "");
+            } else if gap.trim().is_empty() && entries.len() == 1 {
+                out.replace_range(span.clone(), "");
+            } else {
+                return None;
+            }
+        }
+        (None, None) => return None,
+    }
+    Some(out)
+}
+
 fn patch(text: &str, node: YamlNode, path: &[Value], updated: &Value, nl: &str) -> Option<String> {
     let (head, tail) = path.split_first()?;
     let range = node.byte_range();
     let start = range.start as usize;
     let end = range.end as usize;
     let fragment = text.get(start..end)?;
-    if fragment.trim_start().starts_with(['{', '[']) {
-        return None;
+    if node.as_mapping().is_some_and(|map| map.is_flow_style())
+        || node.as_sequence().is_some_and(|seq| seq.is_flow_style())
+    {
+        return patch_flow(text, node, head, tail, updated, nl);
     }
     let mut out = text.to_owned();
     if let Some(map) = node.as_mapping() {
@@ -420,31 +567,66 @@ fn patch(text: &str, node: YamlNode, path: &[Value], updated: &Value, nl: &str) 
         let colon = key_range.end as usize;
         let colon = colon + text.get(colon..)?.find(':')? + 1;
         let child = entry.value_node();
+        let collection = child
+            .as_ref()
+            .is_some_and(|n| n.as_mapping().is_some() || n.as_sequence().is_some());
         let child_range = child.as_ref().map(YamlNode::byte_range);
         let a = child_range.as_ref().map_or(colon, |r| r.start as usize);
         let b = child_range.map_or(colon, |r| r.end as usize);
         let old = text.get(a..b)?.trim_end();
         let Some(value) = updated.get(key) else {
-            out.replace_range(line..after_line(text, a + old.len()), "");
+            let end = after_line(text, a + old.len());
+            let comment = header_comment(text, colon).map_or_else(String::new, |comment| {
+                format!(
+                    "{}{}{nl}",
+                    " ".repeat(key_start - line),
+                    comment.trim_start()
+                )
+            });
+            out.replace_range(line..end, &comment);
             return Some(out);
         };
         if !tail.is_empty()
             && let Some(n) = child
-            && let Some(result) = patch(text, n, tail, value, nl)
         {
-            return Some(result);
+            let empty_flow = matches!(old, "{}" | "[]");
+            let emptied_block = value.as_array().is_some_and(Vec::is_empty)
+                || value.as_object().is_some_and(serde_json::Map::is_empty);
+            if !empty_flow
+                && !emptied_block
+                && (n.as_mapping().is_some() || n.as_sequence().is_some())
+            {
+                return patch(text, n, tail, value, nl);
+            }
         }
-        if !old.is_empty() && !old.contains('\n') && !value.is_object() && !value.is_array() {
+        let below_key = collection && text.get(colon..a)?.contains('\n');
+        if !old.is_empty()
+            && !below_key
+            && !old.contains('\n')
+            && !value.is_object()
+            && !value.is_array()
+        {
             out.replace_range(a..a + old.len(), &scalar(value));
         } else {
-            if old.contains('#') {
-                return None;
+            let mut end = a + old.len();
+            let mut replacement = suffix(value, key_start - line, nl);
+            if let Some(comment) = header_comment(text, colon) {
+                // A complex value can start on the next line. Keep the comment
+                // on the key's line, including when replacing a block scalar.
+                let comment_end = after_line(text, colon);
+                let line = &text[colon..comment_end];
+                end = end.max(colon + line.trim_end_matches(['\r', '\n']).len());
+                if replacement.starts_with(nl) {
+                    replacement.insert_str(0, comment);
+                } else {
+                    replacement.push_str(comment);
+                }
             }
-            out.replace_range(colon..a + old.len(), &suffix(value, key_start - line, nl));
+            out.replace_range(colon..end, &replacement);
         }
     } else {
         let seq = node.as_sequence()?;
-        let i = head.as_u64()? as usize;
+        let i = usize::try_from(head.as_u64()?).ok()?;
         let list = updated.as_array()?;
         let indent = start - start_line(text, start);
         if let Some(item) = seq.get(i) {
@@ -497,7 +679,7 @@ pub fn set(source: &str, path: &[Value], value: Option<&Value>) -> Result<String
         let root = YamlNode::Mapping(doc.as_mapping().ok_or(Error::Unsupported)?);
         patch(text, root, path, &data, nl).ok_or(Error::Unsupported)?
     };
-    if mapping(&next)? != data {
+    if mapping(&next)? != data || comments(&next) != comments(text) {
         return Err(Error::Unsupported);
     }
     replace(source, &next)
@@ -520,6 +702,37 @@ pub fn line_of(yaml: &str, path: &[Value]) -> usize {
         }
     }
     1
+}
+
+/// 1-based line of a dotted path, falling back only to a field that exists.
+/// A numeric segment is an index only when its parent is a sequence.
+pub fn dotted_line(yaml: &str, field: &str) -> Option<usize> {
+    let doc = yaml.parse::<Document>().ok()?;
+    let mut node = YamlNode::Mapping(doc.as_mapping()?);
+    let mut line = None;
+    // Prefer a literal top-level key over interpreting dots as a path.
+    if let Some(offset) = locate(&node, &[json!(field)]) {
+        return Some(line_at(yaml, offset));
+    }
+    for segment in field.split('.') {
+        let part = if node.as_sequence().is_some() {
+            match segment.parse::<usize>() {
+                Ok(index) => json!(index),
+                Err(_) => break,
+            }
+        } else {
+            json!(segment)
+        };
+        let Some(offset) = locate(&node, std::slice::from_ref(&part)) else {
+            break;
+        };
+        line = Some(line_at(yaml, offset));
+        let Some(next) = child(&node, &part) else {
+            break;
+        };
+        node = next;
+    }
+    line
 }
 
 /// Byte offset of the key (for mapping entries) or value at `path`.

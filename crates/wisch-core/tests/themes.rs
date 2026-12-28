@@ -1,4 +1,4 @@
-//! Built-in themes, ported from src/core/theme/builtin.test.ts.
+//! Built-in themes, ported from the retired TypeScript core
 use serde_json::json;
 use wisch_core::{render::BUNDLED, settings, theme};
 

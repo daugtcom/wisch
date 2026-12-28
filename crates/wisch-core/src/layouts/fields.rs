@@ -1,5 +1,5 @@
 //! Layout field declarations and document validation
-//! (docs/spec/layout-fields.md). Mirrors src/core/layouts/fields.ts.
+//! (docs/spec/layout-fields.md). Mirrors the retired TypeScript core
 //!
 //! A layout declares its fields in a leading Typst comment block holding
 //! YAML. Parsing never fails: an invalid declaration gives problems with file

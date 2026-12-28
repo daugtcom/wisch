@@ -1,6 +1,6 @@
 //! Replace one top-level string value in a JSON file without touching any
 //! other byte, for renaming references in `wisch.json`. Mirrors
-//! `replaceJsonStringField` in src/core/move/index.ts.
+//! `replaceJsonStringField` in the retired TypeScript core
 use serde_json::Value;
 
 /// `text` with `field`'s value changed from `old` to `new`, or `None` when

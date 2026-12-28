@@ -8,6 +8,7 @@ import {
 import { useEffect } from 'react'
 import { registerServiceWorker } from '../app/service-worker'
 import { seoHead } from '../app/seo'
+import { loadCore } from '../core-wasm'
 import styles from '../app/styles/index.css?url'
 import { useApplyPreferences } from '../app/preferences'
 import { ShortcutHost } from '../app/shortcuts'
@@ -48,6 +49,9 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   useEffect(registerServiceWorker, [])
+  // Fetch the core early without holding up the screen. Whoever needs it waits
+  // with `loadCore`, which tries again after a failure and reports it.
+  useEffect(() => void loadCore().catch(() => {}), [])
   const preferences = useApplyPreferences()
 
   return (

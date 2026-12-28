@@ -1,10 +1,9 @@
-// Build the browser engine and print its download size next to the
-// legacy Typst engine. See wasm-build.mjs for the tools it needs.
+// Build the browser modules and print their download sizes.
+// See wasm-build.mjs for the tools it needs.
 //   node scripts/wasm-size.mjs
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { buildWasm, wasmPackage as out } from './wasm-build.mjs'
+import { buildWasm, wasmModules } from './wasm-build.mjs'
 
 buildWasm()
 
@@ -15,10 +14,10 @@ function sizes(path) {
   return { raw: raw.length, gzip, brotli }
 }
 
-const legacy = createRequire(import.meta.url)
-  .resolve('@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm')
+const { engine, light } = wasmModules
 console.table({
-  'Rust core': sizes(`${out}/wisch_core_bg.wasm`),
-  'Rust core glue': sizes(`${out}/wisch_core.js`),
-  'Legacy Typst engine': sizes(legacy),
+  'Rust core': sizes(`${engine.out}/${engine.name}_bg.wasm`),
+  'Rust core glue': sizes(`${engine.out}/${engine.name}.js`),
+  'Main-thread core': sizes(`${light.out}/${light.name}_bg.wasm`),
+  'Main-thread core glue': sizes(`${light.out}/${light.name}.js`),
 })

@@ -1,4 +1,4 @@
-//! Counterparts of src/core/workspace-zip/workspace-zip.test.ts. Archives
+//! Counterparts of the retired TypeScript core Archives
 //! built by fflate in the TypeScript tests are built by our own writer
 //! here; tests/interop checks archives across both cores.
 mod common;

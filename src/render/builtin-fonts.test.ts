@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BUNDLED_FONT_FILES } from '../core/theme/builtin'
+import { BUILTIN_FONTS, BUNDLED_FONT_FILES } from './font-urls'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -7,6 +7,20 @@ afterEach(() => {
 })
 
 describe('bundled fonts', () => {
+  it('bundles regular and bold files for every base family, Inter first', () => {
+    expect(BUNDLED_FONT_FILES.map(url => url.split('/').pop())).toEqual([
+      'Inter-Regular.ttf',
+      'Inter-Bold.ttf',
+      'Literata-Regular.ttf',
+      'Literata-Bold.ttf',
+      'Manrope-Regular.ttf',
+      'Manrope-Bold.ttf',
+    ])
+    for (const family of BUILTIN_FONTS) {
+      expect(BUNDLED_FONT_FILES.some(url => url.endsWith(`/${family}-Regular.ttf`))).toBe(true)
+    }
+  })
+
   it('fetches every base family once, from the bundled URLs', async () => {
     const fetch = vi.fn<(url: string) => Promise<Response>>(async url => new Response(new Uint8Array([BUNDLED_FONT_FILES.indexOf(url)])))
     vi.stubGlobal('fetch', fetch)

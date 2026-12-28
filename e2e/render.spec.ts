@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from '../src/core/pipeline/examples'
+import { EXAMPLE_PROFILE, SPEC_EXAMPLES } from './examples'
 import { expectEditorText, fillPasteBox, sourceEditor } from './editor'
 import { expect, test as base, type Page } from './test'
 
@@ -32,7 +32,8 @@ test('first preview shows engine loading while editing stays available', async (
   test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
   let release!: () => void
   const hold = new Promise<void>(resolve => { release = resolve })
-  await context.route('**/*.wasm', async route => {
+  // Only the engine: the editor itself needs the light core.
+  await context.route('**/wisch_core_bg-*.wasm', async route => {
     await hold
     await route.continue()
   })
@@ -53,11 +54,12 @@ test('first preview shows engine loading while editing stays available', async (
 
 test('a decoding error shows a retry that renders the document', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Requires routing dedicated worker requests')
-  await context.route('**/*.wasm', route => route.continue({ url: `${route.request().url()}?invalid-gzip` }), { times: 1 })
+  // The engine's module, not the page's own.
+  await context.route('**/wisch_core_bg-*.wasm', route => route.continue({ url: `${route.request().url()}?invalid-gzip` }), { times: 1 })
 
   await page.goto('/')
   await fillPasteBox(page, '# Retry the preview')
-  const failed = context.waitForEvent('requestfailed', request => request.url().includes('.wasm'))
+  const failed = context.waitForEvent('requestfailed', request => request.url().includes('/wisch_core_bg-'))
   await page.getByRole('button', { name: 'Create document' }).click()
   expect((await failed).failure()?.errorText).toBe('net::ERR_CONTENT_DECODING_FAILED')
   await expect(page.getByRole('alert')).toContainText('The preview could not be updated.')

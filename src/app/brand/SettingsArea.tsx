@@ -1,11 +1,10 @@
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BUILTIN_LAYOUT_IDS, BUILTIN_LAYOUTS, type BuiltinLayoutId } from '../../core/layouts'
-import type { StorageProvider } from '../../core/storage'
-import { writeText } from '../../core/storage'
-import { BUILTIN_THEME_DEFINITIONS, isBuiltinTheme, type BuiltinThemeId } from '../../core/theme'
-import type { WorkspaceFile, WorkspaceIndex } from '../../core/workspace'
+import { builtinLayoutIds, builtinLayoutSource, builtinTheme as builtinThemeDefinition, builtinThemeIds, isBuiltinTheme, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
+import type { StorageProvider } from '../../storage'
+import { writeText } from '../../storage'
+import type { WorkspaceFile, WorkspaceIndex } from '../../core-wasm/workspace'
 import { DocumentActions, DocumentContextMenu, DocumentMenu } from '../DocumentActions'
 import {
   addStarterTemplates,
@@ -70,7 +69,7 @@ export function validateSettingsSearch(search: Record<string, unknown>): Setting
 }
 
 function isBuiltinLayout(id: string | undefined): id is BuiltinLayoutId {
-  return id !== undefined && (BUILTIN_LAYOUT_IDS as readonly string[]).includes(id)
+  return id !== undefined && (builtinLayoutIds() as readonly string[]).includes(id)
 }
 
 const alwaysValid = () => true
@@ -267,7 +266,7 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
       profile: settings?.profile ?? profiles[0] ?? null,
       theme: workspaceDefault(settings?.theme, 'classic'),
       layout: builtinLayout ?? selectedLayout ?? 'plain',
-    }, builtinLayout ? BUILTIN_LAYOUTS[builtinLayout].source : fileReady ? state.text : '')
+    }, builtinLayout ? builtinLayoutSource(builtinLayout)! : fileReady ? state.text : '')
   }, [effectiveTab, draft.profile, draft.theme, draft.layout, draft.locale, selectedProfile, selectedTheme, selectedLayout, selectedTemplate, builtinTheme, builtinLayout, starter, settings?.profile, settings?.theme, settings?.layout, profiles, fileReady, state.text])
 
   const overrides = useMemo(() => {
@@ -390,11 +389,11 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
     if (effectiveTab === `${target.kind}s` && selectedId === target.id) await flush()
   }
 
-  const themeBuiltins = (Object.keys(BUILTIN_THEME_DEFINITIONS) as BuiltinThemeId[]).map(themeId => ({
+  const themeBuiltins = builtinThemeIds().map(themeId => ({
     id: themeId,
-    name: BUILTIN_THEME_DEFINITIONS[themeId].name,
+    name: builtinThemeDefinition(themeId)!.name,
   }))
-  const layoutBuiltins = BUILTIN_LAYOUT_IDS.map(layoutId => ({ id: layoutId, name: layoutLabel(layoutId, t) }))
+  const layoutBuiltins = builtinLayoutIds().map(layoutId => ({ id: layoutId, name: layoutLabel(layoutId, t) }))
   const templateBuiltins = STARTER_TEMPLATES.map(item => ({ id: item.id, name: t(item.label, item.id === 'nda' ? 'Gegenseitige NDA' : 'Brief') }))
 
   const builtinRows = {
@@ -607,7 +606,7 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
     }
   } else if (effectiveTab === 'themes') {
     if (builtinTheme) {
-      const name = BUILTIN_THEME_DEFINITIONS[builtinTheme].name
+      const name = builtinThemeDefinition(builtinTheme)!.name
       editor = (
         <BuiltinPanel
           label={t('Built-in theme', 'Mitgeliefertes Design')}
@@ -669,7 +668,7 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
           copying={copying === `layout:${builtinLayout}`}
           error={copyError}
           onCopy={() => void copyLayout(builtinLayout)}
-          source={BUILTIN_LAYOUTS[builtinLayout].source}
+          source={builtinLayoutSource(builtinLayout)!}
           language={typstLanguage}
           sourceLabel={t('Layout source', 'Layout-Quelltext')}
         />

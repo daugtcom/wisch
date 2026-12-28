@@ -1,6 +1,6 @@
 //! "Copy for AI": the format guide, the document, the layout's field
 //! declaration and the selected profile on one clipboard text. Mirrors
-//! src/core/agents/copy-for-ai.ts.
+//! the retired TypeScript core
 use super::FORMAT_GUIDE;
 use crate::storage::{self, Storage};
 use crate::workspace::{Entry, Kind};

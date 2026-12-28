@@ -1,5 +1,5 @@
-import { readText, writeText } from '../../core/storage'
-import type { StorageEvent, StorageResult, VersionTag } from '../../core/storage'
+import { readText, writeText } from '../index'
+import type { StorageEvent, StorageResult, VersionTag } from '../index'
 import { openOpfsWorkspace } from '../opfs'
 
 /** A second tab on a workspace, driven by the `peer` browser commands. */

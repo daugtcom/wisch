@@ -4,7 +4,7 @@
  * remembers the most recent agent edit for "Undo agent edit".
  */
 import {
-  AGENT_COMMAND_SCHEMAS,
+  agentCommandSchemas,
   createAgentCommands,
   type AgentCommandName,
   type AgentCommands,
@@ -15,16 +15,16 @@ import {
   type PrepareExportResult,
   type RenderCallback,
   type RenderPreviewResult,
-} from '../../core/agent-commands'
-import { localDateString } from '../../core/date'
-import { recordEntry } from '../../core/history'
+} from '../../core-wasm/agent-commands'
+import { localDateString } from '../../core-wasm'
+import { recordEntry } from '../../core-wasm/history'
 import {
   normalizePath,
   readText,
   writeText,
   type StorageProvider,
-} from '../../core/storage'
-import { classifyFile, type WorkspaceIndex } from '../../core/workspace'
+} from '../../storage'
+import { classifyFile, type WorkspaceIndex } from '../../core-wasm/workspace'
 
 const MAX_ACTIVITY = 20
 
@@ -195,7 +195,6 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
 
   const commands: AgentCommands = createAgentCommands({
     provider,
-    ...(index ? { index } : {}),
     ...(options.render ? { render: options.render } : {}),
     ...(options.analyze ? { analyze: options.analyze } : {}),
     ...(options.browserLocale ? { browserLocale: options.browserLocale } : {}),
@@ -440,9 +439,10 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     const handles: Array<{ unregister?: () => void }> = []
     const names: string[] = []
     let registered = 0
+    const schemas = agentCommandSchemas()
 
     try {
-      for (const schema of AGENT_COMMAND_SCHEMAS) {
+      for (const schema of schemas) {
         if (disposed || controller.signal.aborted) break
         const tool: WebMcpTool = {
           name: schema.name,
@@ -473,7 +473,7 @@ export function createWebMcpBridge(options: WebMcpBridgeOptions): WebMcpBridge {
     }
 
     if (!disposed) {
-      publish({ connected: registered === AGENT_COMMAND_SCHEMAS.length })
+      publish({ connected: registered === schemas.length })
     }
   }
 

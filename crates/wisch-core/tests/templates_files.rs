@@ -1,4 +1,4 @@
-//! Counterparts of src/core/templates/index.test.ts. (`tests/templates.rs`
+//! Counterparts of the retired TypeScript core (`tests/templates.rs`
 //! covers MiniJinja placeholders.)
 mod common;
 
@@ -209,7 +209,7 @@ mod pure {
 }
 
 // Counterparts of "template field only at the top of the frontmatter" in
-// src/core/templates/index.test.ts.
+// the retired TypeScript core
 mod top_level_only {
     use super::*;
 
@@ -272,6 +272,61 @@ mod top_level_only {
         assert_eq!(
             set_template_field(source, "nda"),
             "---\ntemplate: nda\ntitle: X\n---\nBody"
+        );
+    }
+}
+
+/// A leading byte order mark survives templates and copies.
+mod byte_order_mark {
+    use super::*;
+
+    fn bytes(storage: &impl Storage, path: &str) -> Vec<u8> {
+        block_on(storage.read(path)).expect("read").bytes
+    }
+
+    #[test]
+    fn create_from_template_keeps_the_bom() {
+        let template = "\u{feff}---\ntitle: NDA\n---\nBody\n";
+        let storage = memory(&[("templates/nda.md", template)]);
+        block_on(create_from_template(&storage, "nda", "docs/test.md")).expect("create");
+        assert_eq!(
+            block_on(text(&storage, "docs/test.md")),
+            "\u{feff}---\ntitle: NDA\ntemplate: nda\n---\nBody\n"
+        );
+        assert!(bytes(&storage, "docs/test.md").starts_with(b"\xEF\xBB\xBF"));
+    }
+
+    #[test]
+    fn duplicate_and_save_as_template_keep_the_bom() {
+        let source = "\u{feff}---\ntitle: X\ntemplate: old\n---\nBody\n";
+        let storage = memory(&[("docs/a.md", source)]);
+        block_on(duplicate_document(&storage, "docs/a.md", "docs/b.md")).expect("duplicate");
+        assert_eq!(block_on(text(&storage, "docs/b.md")), source);
+        assert!(bytes(&storage, "docs/b.md").starts_with(b"\xEF\xBB\xBF"));
+
+        block_on(save_as_template(&storage, "docs/a.md", "nda")).expect("save");
+        assert_eq!(
+            block_on(text(&storage, "templates/nda.md")),
+            "\u{feff}---\ntitle: X\n---\nBody\n"
+        );
+        assert!(bytes(&storage, "templates/nda.md").starts_with(b"\xEF\xBB\xBF"));
+    }
+
+    #[test]
+    fn pure_helpers_keep_the_bom() {
+        let source = "\u{feff}---\ntitle: X\n---\nBody";
+        assert_eq!(
+            set_template_field(source, "nda"),
+            "\u{feff}---\ntitle: X\ntemplate: nda\n---\nBody"
+        );
+        assert_eq!(
+            set_template_field("\u{feff}Body", "nda"),
+            "\u{feff}---\ntemplate: nda\n---\nBody"
+        );
+        let with_field = "\u{feff}---\ntemplate: nda\ntitle: X\n---\nBody";
+        assert_eq!(
+            remove_template_field(with_field),
+            "\u{feff}---\ntitle: X\n---\nBody"
         );
     }
 }

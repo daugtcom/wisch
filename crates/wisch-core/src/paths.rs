@@ -1,4 +1,4 @@
-//! Workspace paths. Mirrors `normalizePath` in src/core/storage/provider.ts.
+//! Workspace paths. Mirrors `normalizePath` in the retired TypeScript core
 
 /// A relative path without `.`, `..` or empty parts, or `None` when the path
 /// is absolute, uses backslashes, leaves its folder or names a drive.

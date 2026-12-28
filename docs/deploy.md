@@ -37,11 +37,14 @@ static files.
 
 Cloudflare Pages rejects any single file larger than 25 MiB before HTTP
 compression. `node scripts/check-asset-sizes.mjs` enforces that limit and
-verifies that the build contains exactly one content-hashed engine asset
-(`wisch_core_bg-<hash>.wasm`) matching the compiled module.
+verifies that the build contains exactly two content-hashed WASM assets matching
+the compiled modules and precached by the service worker: the engine
+(`wisch_core_bg-<hash>.wasm`) and the main-thread module without Typst
+(`wisch_core_light_bg-<hash>.wasm`, at most 4 MiB).
 
 The worker passes the asset URL to `wasm-bindgen`, which streams the WebAssembly
-module. `public/_headers` sets `Content-Type: application/wasm` for the engine
+module. The page loads the main-thread module the same way at start.
+`public/_headers` sets `Content-Type: application/wasm` for both
 and `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`.
 
 `public/_redirects` serves `/assets/*` as-is and rewrites every other path to
@@ -53,7 +56,7 @@ rewrites even when a matching file exists.
 
 `build/vite-plugin-service-worker.ts` writes `dist/client/sw.js` after the
 client build. It prepends the precache list (`/_shell.html` and every file in
-`dist/client/assets/`, including fonts and the engine) and a cache
+`dist/client/assets/`, including fonts and both WASM modules) and a cache
 version (a hash of that list and the worker source) to
 `build/service-worker.js`. Only production builds register the worker, after
 the page's `load` event; `npm run dev` never does.

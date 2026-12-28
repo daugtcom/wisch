@@ -1,5 +1,5 @@
 //! "Set up for agents": the format guide as `AGENTS.md` in a folder
-//! workspace. Mirrors src/core/agents/agents-md.ts. A file Wisch wrote is
+//! workspace. Mirrors the retired TypeScript core A file Wisch wrote is
 //! refreshed when the guide changes; a user's own file is never touched.
 use super::FORMAT_GUIDE;
 use crate::storage::{self, Error as StorageError, Expected, Storage};

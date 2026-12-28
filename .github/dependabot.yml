@@ -12,8 +12,6 @@ updates:
     groups:
       tanstack:
         patterns: ['@tanstack/*']
-      typst:
-        patterns: ['@myriaddreamin/*']
       testing:
         patterns: ['vitest', '@vitest/*', '@playwright/test', 'playwright']
       types:

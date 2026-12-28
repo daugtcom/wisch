@@ -1,5 +1,5 @@
 //! Markdown to Typst (docs/spec/markdown-and-variables.md). Mirrors
-//! src/core/markdown: CommonMark with the GFM extensions and footnotes from
+//! the retired TypeScript core: CommonMark with the GFM extensions and footnotes from
 //! the `markdown` crate, plus the generic directive syntax.
 mod convert;
 mod directives;

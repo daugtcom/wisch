@@ -1,4 +1,4 @@
-//! Counterparts of src/core/agent-commands/agent-commands.test.ts, through
+//! Counterparts of the retired TypeScript core, through
 //! `call` with JSON like an MCP client.
 mod common;
 
@@ -202,8 +202,7 @@ mod schemas {
         assert_eq!(list.len(), 12);
     }
 
-    // The schemas must be the TypeScript core's, recorded by
-    // scripts/samples.test.mjs.
+    // The schemas must match the fixture recorded from the TypeScript core.
     #[test]
     fn match_the_recorded_typescript_schemas() {
         let recorded: Value =

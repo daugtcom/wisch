@@ -30,8 +30,8 @@
  * The functions in this module are pure so the mapping is unit-testable
  * without PDF.js or a DOM.
  */
-import type { LineMap } from '../core/markdown'
 import type { PageTextItem, PageTextLayout } from '../render/preview'
+import type { LineMap } from '../core-wasm'
 
 export interface SourceTextLine {
   /** Full 1-based line in the document source. */
@@ -329,7 +329,7 @@ export function sourceTextLines(source: JumpSource): SourceTextLine[] {
   const sourceLines = alignMarkdownLines(source.body, source.markdown, source.bodyStartLine)
   const seen = new Set<number>()
   const lines: SourceTextLine[] = []
-  for (const mdLine of source.lineMap.values()) {
+  for (const mdLine of Object.values(source.lineMap)) {
     if (seen.has(mdLine)) continue
     seen.add(mdLine)
     const text = markdownLineText(mdLines[mdLine - 1] ?? '')

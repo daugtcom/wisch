@@ -20,7 +20,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
-          tools: node
+          tools: node rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ci-check
+      - run: mise run setup:wasm
       - run: npm run lint
       - run: npm run typecheck
       - run: npx vitest run --project unit
@@ -51,7 +55,7 @@ jobs:
         run: npx vitest run --project browser
       - name: End-to-end tests (Chromium, Firefox, WebKit)
         run: npm run test:e2e:all
-      - name: The engine survives deep input and fits the host
+      - name: The engine survives deep input and the modules fit the host
         run: |
           node scripts/wasm-check.mjs
           node scripts/check-asset-sizes.mjs

@@ -4,8 +4,8 @@
 //! placeholders → Markdown to Typst → theme preamble and layout → Typst
 //! project with media and fonts.
 //!
-//! Mirrors `analyzeSource` in src/core/agent-commands/analyze.ts and
-//! `composeTypst` in src/core/pipeline/index.ts. Workspace files come from
+//! Mirrors `analyzeSource` in the retired TypeScript core and
+//! `composeTypst` in the retired TypeScript core Workspace files come from
 //! the caller, and so does today's date: the core has no clock.
 use crate::assets::{self, Assets, ReadError, Workspace};
 use crate::render::Project;
@@ -152,7 +152,7 @@ fn shift_lines(problems: &Value, offset: usize) -> Value {
 
 /// The explicit document date, or today when it is missing or blank, plus
 /// `currentDate`. Never written back to the source.
-fn with_document_dates(data: &Value, today: &str) -> Value {
+pub fn with_document_dates(data: &Value, today: &str) -> Value {
     let mut dated = data.as_object().cloned().unwrap_or_default();
     let explicit = dated.get("date").cloned().unwrap_or(Value::Null);
     let valid = explicit.as_str().filter(|d| is_calendar_date(d));
@@ -166,24 +166,10 @@ fn with_document_dates(data: &Value, today: &str) -> Value {
 }
 
 /// `YYYY-MM-DD` with a real calendar day.
-fn is_calendar_date(text: &str) -> bool {
+pub fn is_calendar_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     let shape = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-';
     shape && numbers::valid_date(text)
-}
-
-/// Settings from the document frontmatter that resolution looks at.
-fn document_settings(data: &Value) -> Value {
-    let mut settings = Map::new();
-    if data["profile"].is_string() || data.get("profile").is_some_and(Value::is_null) {
-        settings.insert("profile".into(), data["profile"].clone());
-    }
-    for key in ["theme", "layout", "locale"] {
-        if data[key].is_string() {
-            settings.insert(key.into(), data[key].clone());
-        }
-    }
-    Value::Object(settings)
 }
 
 /// The lookups resolution needs: each live entry, and a problem with a
@@ -324,7 +310,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let (workspace_settings, workspace_problems) = workspace_settings(input.workspace);
 
     // Read the profile resolution is about to select, for its suggested theme.
-    let document_settings = document_settings(data);
+    let document_settings = settings::from_document(data);
     let candidate_id = match document_settings.get("profile") {
         Some(profile) => profile.clone(),
         None => workspace_settings
@@ -461,7 +447,7 @@ fn is_blank(value: &Value) -> bool {
 }
 
 /// Frontmatter data as a Typst value, following the layout convention in
-/// src/core/layouts/builtin/README.md: quoted keys, trailing commas, `(:)`
+/// crates/wisch-core/src/layouts/builtin/README.md: quoted keys, trailing commas, `(:)`
 /// for empty objects, and blank object values left out so layout defaults
 /// apply.
 pub fn typst_value(value: &Value) -> String {

@@ -1,4 +1,4 @@
-//! Themes (docs/spec/theme.md). Mirrors src/core/theme: parsing never fails;
+//! Themes (docs/spec/theme.md). Mirrors the retired TypeScript core: parsing never fails;
 //! every invalid field gets a problem and falls back to its default.
 mod builtin;
 mod typst;

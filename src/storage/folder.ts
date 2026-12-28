@@ -1,4 +1,4 @@
-import type { StorageProvider } from '../core/storage'
+import type { StorageProvider } from './index'
 import { openHandleWorkspace } from './handles'
 import type { OutsideChangeOptions } from './handles'
 import { LOCAL_UI } from './local-ui'

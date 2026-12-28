@@ -1,4 +1,4 @@
-//! Outside changes, conflicts and recovery drafts. Mirrors src/core/sync.
+//! Outside changes, conflicts and recovery drafts. Mirrors the retired TypeScript core
 mod recovery;
 mod track;
 

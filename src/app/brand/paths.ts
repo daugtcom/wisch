@@ -4,7 +4,7 @@
  * inside the workspace: `profiles/<id>.json`, `themes/<id>/...` and
  * `layouts/<id>.typ`.
  */
-import { normalizePath } from '../../core/storage'
+import { normalizePath } from '../../storage'
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/
 const ID_MAX_LENGTH = 64

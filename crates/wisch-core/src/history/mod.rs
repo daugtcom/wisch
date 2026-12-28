@@ -1,5 +1,5 @@
 //! Document history in `.wisch/history/` (docs/spec/history.md and
-//! history-format.md). Mirrors src/core/history.
+//! history-format.md). Used by the web app through src/core-wasm/history.ts.
 //!
 //! This file, `retention.rs` and `time.rs` only use filekit, `serde_json`
 //! and the shared sort order, so they can move into filekit if a second
@@ -14,6 +14,7 @@
 mod compare;
 mod restore;
 mod retention;
+mod supplied;
 mod time;
 mod word_diff;
 
@@ -25,6 +26,7 @@ pub use restore::{RestoreError, Restored, restore_entry, restore_field, restore_
 pub use retention::{
     KEEP_ALL_MS, KEEP_DAILY_UNTIL_MS, iso_week_key, select_entries_to_keep, utc_day_key,
 };
+pub use supplied::{Step, with_files};
 pub use time::Timestamp;
 
 use crate::storage::{self, Error as StorageError, Storage, Tag};
@@ -261,6 +263,16 @@ pub async fn read_entry(
     document_path: &str,
     entry_id: &str,
 ) -> Result<String> {
+    let file = entry_location(storage, document_path, entry_id).await?;
+    Ok(storage::read_text_keeping_bom(storage, &file).await?.text)
+}
+
+/// The path of the file that holds one entry.
+pub async fn entry_location(
+    storage: &impl Storage,
+    document_path: &str,
+    entry_id: &str,
+) -> Result<String> {
     let path = storage::normalize(document_path)?;
     let index = load_index(storage).await?;
     let Some(folder) = index.folder(&path) else {
@@ -270,8 +282,7 @@ pub async fn read_entry(
     let Some(entry) = manifest.entries.iter().find(|e| e.id == entry_id) else {
         return not_found(&path);
     };
-    let text = storage::read_text(storage, &entry_path(folder, &entry.file)).await?;
-    Ok(text.text)
+    Ok(entry_path(folder, &entry.file))
 }
 
 /// Point a document's history at its new path. Entries stay where they
@@ -611,7 +622,7 @@ mod tests {
 
     #[test]
     fn folder_ids_match_the_typescript_core() {
-        // Values from src/core/history/index.ts in Node 24.
+        // Values from the retired TypeScript core in Node 24.
         let cases = [
             ("bids/2026-12-stadt-wien/response.md", "response-eebf41f8"),
             ("Angebot Müller.MD", "angebot-mu-ller-25c0ccc2"),

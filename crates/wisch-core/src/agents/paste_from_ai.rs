@@ -1,5 +1,5 @@
 //! "Paste from AI": the document out of an assistant's answer. Mirrors
-//! src/core/agents/paste-from-ai.ts.
+//! the retired TypeScript core
 
 /// The document in a ```` ```markdown ```` or ```` ```md ```` fence, or
 /// the whole answer when there is none. Line breaks become `\n`, outer

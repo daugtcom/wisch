@@ -1,4 +1,4 @@
-//! Counterparts of src/core/workspace/index.test.ts.
+//! Counterparts of src/core-wasm/workspace.test.ts.
 mod common;
 
 use common::{block_on, memory};

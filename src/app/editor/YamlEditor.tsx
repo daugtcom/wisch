@@ -11,8 +11,8 @@ export interface YamlEditorProps {
 }
 
 /** The closing `---` needs a line break before it; the editor does not show that one. */
-function withoutClosingNewline(text: string): string {
-  return text.endsWith('\n') ? text.slice(0, -1) : text
+function editorText(text: string): string {
+  return text.replaceAll('\r\n', '\n').replace(/\n$/, '')
 }
 
 /**
@@ -24,7 +24,7 @@ export function YamlEditor({ value, onChange }: YamlEditorProps) {
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   const lastEmittedRef = useRef<string | null>(null)
-  const initialValueRef = useRef(withoutClosingNewline(value))
+  const initialValueRef = useRef(editorText(value))
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -71,10 +71,10 @@ export function YamlEditor({ value, onChange }: YamlEditorProps) {
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
-    const incoming = withoutClosingNewline(value)
+    const incoming = editorText(value)
     if (view.state.doc.toString() === incoming) return
     // Echoes of our own edits come back with the closing newline restored.
-    if (lastEmittedRef.current !== null && withoutClosingNewline(lastEmittedRef.current) === incoming) {
+    if (lastEmittedRef.current !== null && editorText(lastEmittedRef.current) === incoming) {
       return
     }
     lastEmittedRef.current = null

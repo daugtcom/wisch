@@ -1,4 +1,4 @@
-//! Counterparts of src/core/agents/*.test.ts, for the Rust format guide.
+//! Counterparts of the retired TypeScript core, for the Rust format guide.
 mod common;
 
 use common::{block_on, memory, tag, text};

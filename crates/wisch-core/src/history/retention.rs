@@ -1,4 +1,4 @@
-//! Which history entries to keep. Mirrors src/core/history/retention.ts.
+//! Which history entries to keep, used by history pruning.
 use super::{Entry, Timestamp};
 use std::collections::BTreeMap;
 

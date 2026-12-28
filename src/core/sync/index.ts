@@ -1,5 +1,0 @@
-export { trackDocument } from './track'
-export type { DocumentTracker, TrackEvent, ConflictChoice, SaveResult, ResolveResult } from './track'
-export { MemoryRecoveryStore, LocalStorageRecoveryStore } from './recovery'
-export type { RecoveryStore, RecoveryDraft } from './recovery'
-export { saveRecoveryDraft, listRecoveryDrafts, clearRecoveryDraft, recoverAfterReconnect } from './recovery'

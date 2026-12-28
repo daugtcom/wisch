@@ -71,12 +71,16 @@ test('one engine streams from a single hashed asset, checks and typesets a docum
   expect(pages[0]).toContain('Offer for Acme GmbH')
   expect(pages[0]).toContain('120')
   expect(pages[1]).toContain('Payment within 14 days.')
-  expect(wasm).toEqual([{
-    path: expect.stringMatching(/^\/assets\/wisch_core_bg-[\w-]+\.wasm$/),
+  // The engine, and the page's own small module without Typst, once each.
+  const served = (name: string) => ({
+    path: expect.stringMatching(new RegExp(`^/assets/${name}_bg-[\\w-]+\\.wasm$`)),
     type: 'application/wasm',
     encoding: 'gzip',
     status: 200,
-  }])
+  })
+  expect(wasm).toHaveLength(2)
+  expect(wasm).toContainEqual(served('wisch_core'))
+  expect(wasm).toContainEqual(served('wisch_core_light'))
 
   // Typing renders again with the same engine.
   const before = await renders(page)

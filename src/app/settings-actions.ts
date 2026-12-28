@@ -3,10 +3,10 @@
  * Profiles and layouts are one file each; a theme is its whole folder
  * (`themes/<id>/theme.json` plus logo and fonts).
  */
-import { BUILTIN_LAYOUTS, type BuiltinLayoutId } from '../core/layouts'
-import { renameEntity } from '../core/move'
-import type { StorageEntry, StorageProvider, VersionTag } from '../core/storage'
-import { isBuiltinTheme } from '../core/theme'
+import { builtinLayoutIds, builtinLayoutSource, type BuiltinLayoutId } from '../core-wasm'
+import { renameEntity } from '../core-wasm/move'
+import type { StorageEntry, StorageProvider, VersionTag } from '../storage'
+import { isBuiltinTheme } from '../core-wasm'
 import { isRecord, serializeJson } from './brand/json'
 import { isValidId, layoutPath, profilePath, sanitizeId, themePath } from './brand/paths'
 
@@ -34,7 +34,7 @@ export function brandPath(kind: BrandKind, id: string): string | null {
 
 export function isBuiltinName(kind: BrandKind, id: string): boolean {
   if (kind === 'theme') return isBuiltinTheme(id)
-  if (kind === 'layout') return Object.hasOwn(BUILTIN_LAYOUTS, id)
+  if (kind === 'layout') return builtinLayoutIds().includes(id as BuiltinLayoutId)
   return false
 }
 
@@ -162,7 +162,7 @@ export async function copyBuiltinLayout(provider: StorageProvider, id: BuiltinLa
     if (!listed.ok) return { ok: false, error: listed.error.code }
     const target = copyId(id, candidate => isTaken('layout', candidate, listed.value), 'layout')
     if (!target) return { ok: false, error: 'no-free-id' }
-    const result = await provider.write(layoutPath(target)!, new TextEncoder().encode(BUILTIN_LAYOUTS[id].source), null)
+    const result = await provider.write(layoutPath(target)!, new TextEncoder().encode(builtinLayoutSource(id)!), null)
     if (result.ok) return { ok: true, id: target }
     if (result.error.code !== 'conflict') return { ok: false, error: result.error.code }
   }

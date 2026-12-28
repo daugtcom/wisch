@@ -8,7 +8,7 @@ import { Preferences, usePreferences, useT, type Language } from './preferences'
 import { readRecents, RECENT_LIMIT, type Recent } from './recents'
 import { useRecentFolders } from './useRecentFolders'
 import { TemplateMenu, type TemplateChoice } from './TemplateMenu'
-import { useWorkspace } from './useWorkspace'
+import { useOpenedWorkspace, useWorkspaceIndex } from './useWorkspace'
 import { useNamedHotkey } from './shortcuts'
 import { WischMark } from './WischMark'
 import { BROWSER_WORKSPACE } from './workspaces'
@@ -18,7 +18,10 @@ export function Start() {
   const t = useT()
   const { language } = usePreferences()
   const navigate = useNavigate()
-  const browser = useWorkspace(BROWSER_WORKSPACE)
+  // Not `useWorkspace`: pasting must work before the core and the file list are there.
+  const [browser] = useOpenedWorkspace(BROWSER_WORKSPACE)
+  const listed = useWorkspaceIndex(browser.status === 'ready' || browser.status === 'private' ? browser.provider : undefined)
+  const workspace = listed && 'index' in listed ? listed : undefined
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -65,7 +68,7 @@ export function Start() {
   const starters = () => run(async () => {
     if (browser.status !== 'ready' && browser.status !== 'private') return
     await addStarterTemplates(browser.provider)
-    await browser.index.refresh()
+    await workspace?.index.refresh()
     setBusy(false)
   })
   const folder = () => run(async () => {
@@ -148,10 +151,10 @@ export function Start() {
                 <CreatedIcon />
                 <TemplateMenu
                   workspace={BROWSER_WORKSPACE}
-                  files={ready || browser.status === 'private' ? browser.files : []}
+                  files={workspace?.files ?? []}
                   onChoose={template}
                   onAddStarters={starters}
-                  disabled={unavailable}
+                  disabled={unavailable || !workspace}
                 />
               </div>
               {isFolderWorkspaceSupported() && (

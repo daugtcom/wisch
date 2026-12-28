@@ -1,4 +1,4 @@
-import { BUNDLED_FONT_FILES } from '../core/theme/builtin'
+import { BUNDLED_FONT_FILES } from './font-urls'
 
 let bundled: Promise<Uint8Array[]> | undefined
 

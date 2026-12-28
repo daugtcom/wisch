@@ -1,5 +1,5 @@
 //! Document media and theme files for rendering. Mirrors
-//! src/core/assets/resolve.ts. Files come from the caller through
+//! the retired TypeScript core Files come from the caller through
 //! `Workspace`; nothing is fetched from the network.
 use crate::paths::normalize;
 use serde_json::{Map, Value, json};

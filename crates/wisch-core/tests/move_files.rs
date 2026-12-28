@@ -1,4 +1,4 @@
-//! Counterparts of src/core/move/index.test.ts and paths.test.ts.
+//! Counterparts of the retired TypeScript core and paths.test.ts.
 mod common;
 
 use common::{Spy, at, block_on, file_paths, memory, tag, text};

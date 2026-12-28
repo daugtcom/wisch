@@ -1,4 +1,4 @@
-//! The themes shipped with Wisch. Mirrors src/core/theme/builtin.ts.
+//! The themes shipped with Wisch. Mirrors the retired TypeScript core
 use serde_json::{Value, json};
 
 pub const IDS: [&str; 3] = ["classic", "modern", "compact"];

@@ -4,8 +4,8 @@ import {
   type AgentResult,
   type CheckedDocument,
   type RenderCallback,
-} from '../../core/agent-commands'
-import { readText, type StorageProvider } from '../../core/storage'
+} from '../../core-wasm/agent-commands'
+import { readText, type StorageProvider } from '../../storage'
 import type { Analysis } from '../../render/engine/workspace'
 import { engineWorkspace, livePaths, pdfPreview } from '../render'
 

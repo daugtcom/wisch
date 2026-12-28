@@ -1,4 +1,5 @@
-import { readText, writeText, type StorageProvider } from '../core/storage'
+import { readText, writeText, type StorageProvider } from '../storage'
+import { loadCore } from '../core-wasm'
 import exampleLetter from './starters/example-letter.md?raw'
 import letter from './starters/letter.md?raw'
 import nda from './starters/nda.md?raw'
@@ -43,7 +44,12 @@ export async function addStarterTemplates(provider: StorageProvider) {
  * Writes `source` as a new document named after its label, adding " 2", " 3"
  * and so on rather than ever replacing an existing file. Returns its path.
  */
-export async function createDocument(provider: StorageProvider, source: string, name = fileNameFor(source)) {
+export async function createDocument(provider: StorageProvider, source: string, name?: string) {
+  // The start screen calls this and does not wait for the core to render.
+  if (name === undefined) {
+    await loadCore()
+    name = fileNameFor(source)
+  }
   const stem = name.replace(/\.md$/i, '')
   for (let n = 1; n < 1000; n++) {
     const path = n === 1 ? `${stem}.md` : `${stem} ${n}.md`
@@ -63,24 +69,14 @@ export async function ensureExample(provider: StorageProvider) {
 
 /** Copies a template into a new document with `template: <id>` added, per the templates spec. */
 export async function createFromTemplate(provider: StorageProvider, template: { id: string; source: string }) {
-  return createDocument(provider, withTemplateField(template.source, template.id))
+  const core = await loadCore()
+  return createDocument(provider, core.setTemplateField(template.source, template.id))
 }
 
 export async function readTemplate(provider: StorageProvider, path: string) {
   const result = await readText(provider, path)
   if (!result.ok) throw new Error(describe(result.error.code))
   return result.value.text
-}
-
-export function withTemplateField(source: string, id: string) {
-  const line = `template: ${JSON.stringify(id)}`
-  const match = /^---\r?\n/.exec(source)
-  if (!match) return `---\n${line}\n---\n${source}`
-  const end = source.search(/\n---\s*(\r?\n|$)/)
-  const head = end === -1 ? '' : source.slice(0, end)
-  // A template copied from a document made from another template names only the newest.
-  if (/^template:.*$/m.test(head)) return head.replace(/^template:.*$/m, line) + source.slice(end)
-  return `${match[0]}${line}\n${source.slice(match[0].length)}`
 }
 
 export function describe(code: string) {

@@ -1,5 +1,5 @@
 //! Download and upload a workspace as a ZIP that matches the folder 1:1
-//! (docs/spec/workspace.md). Mirrors src/core/workspace-zip.
+//! (docs/spec/workspace.md). Mirrors the retired TypeScript core
 mod archive;
 
 pub use archive::ArchiveError;

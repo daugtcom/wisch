@@ -1,4 +1,4 @@
-//! Markdown tree to Typst markup. Mirrors src/core/markdown/convert.ts.
+//! Markdown tree to Typst markup. Mirrors the retired TypeScript core
 use super::directives::{self, Directive};
 use super::line_map::{line_mark, mark_lines};
 use super::tree::{Block, Tree};

@@ -1,148 +1,193 @@
-//! The browser interface. Fonts are loaded once per `Engine`. The core has no
-//! file access of its own: `run` asks for the workspace files it reads, and
-//! the caller supplies them and calls again.
-use crate::diagnostics;
-use crate::pipeline::{self, Analysis, Input};
-use crate::render::{BUNDLED, Compiler};
-use crate::requested::Requested;
-use js_sys::{Map, Uint8Array};
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
+//! The browser interface, built twice: with `typst` as the engine that runs in
+//! a worker, and without it as the small module of the main thread.
 use wasm_bindgen::prelude::*;
 
+mod agent_commands;
+mod agents;
+#[cfg(feature = "typst")]
+mod engine;
+mod frontmatter;
+mod history;
+mod move_files;
+mod plan;
+#[cfg(feature = "storage-contract")]
+mod storage_contract;
+mod templates;
+mod track;
+mod workspace;
+
+/// A workspace ID from path parts [Uint8Array].
 #[wasm_bindgen(js_name = workspaceIdentity)]
-pub fn workspace_identity(parts: Vec<Uint8Array>) -> String {
-    let bytes: Vec<_> = parts.iter().map(Uint8Array::to_vec).collect();
+pub fn workspace_identity(parts: Vec<js_sys::Uint8Array>) -> String {
+    let bytes: Vec<_> = parts.iter().map(js_sys::Uint8Array::to_vec).collect();
     let parts: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
     crate::workspace_identity::workspace_identity(&parts)
 }
 
+// ----- Formulas ----------------------------------------------------------------
+
+/// Compute frontmatter formulas such as `total: =sum(items, quantity * price)`.
+///
+/// Mirrors `crates/wisch-core/src/formulas/mod.rs::compute`.
+/// `input` is JSON; the result is JSON of `{data, diagnostics}`.
 #[wasm_bindgen]
-pub struct Engine {
-    compiler: Compiler,
+pub fn compute_formulas(input: String) -> String {
+    let input: serde_json::Value = serde_json::from_str(&input).expect("input is not valid JSON");
+    let result = crate::formulas::compute(&input);
+    serde_json::to_string(&result).expect("result is serializable")
 }
 
-/// The result of one `Engine::run`.
+// ----- Markdown ----------------------------------------------------------------
+
+/// Markdown -> HTML fragment for the clipboard.
+///
+/// Mirrors `crates/wisch-core/src/markdown/mod.rs::to_html`.
 #[wasm_bindgen]
-pub struct Output {
-    report: String,
-    pdf: Option<Vec<u8>>,
+pub fn markdown_to_html(body: String) -> String {
+    crate::markdown::to_html(&body)
 }
 
-impl Output {
-    fn report_only(report: &Value) -> Self {
-        Self {
-            report: report.to_string(),
-            pdf: None,
-        }
-    }
-}
-
+/// Markdown -> Typst markup with diagnostics and line-map.
+///
+/// Mirrors `crates/wisch-core/src/markdown/mod.rs::to_typst`.
+/// `body` is markdown source; the result is JSON of
+/// `{typst, diagnostics, lineMap}`.
 #[wasm_bindgen]
-impl Output {
-    /// JSON: `{missing}` when files are still needed, otherwise `missing: []`
-    /// with `read`, the problems (`diagnostics`, `blocking`, `canExport`),
-    /// `settings`, what the editor needs (`layout`, `body`, `bodyStartLine`,
-    /// `markdown`, `lineMap`) and, after rendering, `pageCount` or `error`.
-    #[wasm_bindgen(getter)]
-    pub fn report(&self) -> String {
-        self.report.clone()
-    }
-
-    /// The PDF, if one was asked for and could be made.
-    #[wasm_bindgen(getter)]
-    pub fn pdf(&self) -> Option<Vec<u8>> {
-        self.pdf.clone()
-    }
+pub fn markdown_to_typst(body: String) -> String {
+    let result = crate::markdown::to_typst(&body);
+    serde_json::to_string(&result).expect("result is serializable")
 }
 
-/// Paths to file bytes, with `null` for a file that does not exist.
-fn files_from(map: &Map) -> BTreeMap<String, Option<Vec<u8>>> {
-    let mut files = BTreeMap::new();
-    map.for_each(&mut |bytes, path| {
-        if let Some(path) = path.as_string() {
-            let bytes = (!bytes.is_null()).then(|| Uint8Array::new(&bytes).to_vec());
-            files.insert(path, bytes);
-        }
-    });
-    files
-}
+// ----- Layouts -----------------------------------------------------------------
 
+/// IDs of the built-in layouts.
 #[wasm_bindgen]
-impl Engine {
-    /// `fonts` are the bundled font files in the order of `BUNDLED`.
-    #[wasm_bindgen(constructor)]
-    pub fn new(fonts: Vec<Uint8Array>) -> Result<Engine, String> {
-        let files = BUNDLED
-            .iter()
-            .zip(fonts)
-            .map(|(name, bytes)| ((*name).to_owned(), bytes.to_vec()))
-            .collect();
-        Compiler::new(&files)
-            .map(|compiler| Engine { compiler })
-            .map_err(|e| e.to_string())
-    }
-
-    /// Check a document and, with `render`, typeset it to PDF, even with
-    /// problems, like the preview. `paths` lists the workspace's files.
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(
-        &self,
-        paths: Vec<String>,
-        files: &Map,
-        path: &str,
-        source: &str,
-        locale: &str,
-        today: &str,
-        render: bool,
-    ) -> Result<Output, String> {
-        let workspace = Requested::new(files_from(files));
-        let input = Input {
-            workspace: &workspace,
-            files: &paths,
-            path,
-            source,
-            browser_locale: locale,
-            today,
-        };
-        let analysis = pipeline::analyze(&input).map_err(|e| e.to_string())?;
-        let missing = workspace.missing();
-        if !missing.is_empty() {
-            return Ok(Output::report_only(&json!({ "missing": missing })));
-        }
-        let mut report = report_of(&analysis, workspace.read_paths());
-        let mut output = None;
-        if render {
-            // A typesetting failure still returns the problems found before it.
-            match self.compiler.compile(&pipeline::compose(&analysis), today) {
-                Ok(pdf) => {
-                    report["pageCount"] = json!(pdf.pages);
-                    output = Some(pdf.bytes);
-                }
-                Err(error) => report["error"] = json!(error.to_string()),
-            }
-        }
-        Ok(Output {
-            report: report.to_string(),
-            pdf: output,
-        })
-    }
+pub fn builtin_layout_ids() -> String {
+    serde_json::to_string(&crate::layouts::BUILTIN_IDS).expect("layout IDs are serializable")
 }
 
-fn report_of(analysis: &Analysis, read: Vec<String>) -> Value {
-    let gate = diagnostics::can_export(&analysis.diagnostics);
-    let blocking = gate.get("blocking").cloned();
-    json!({
-        "missing": [],
-        "read": read,
-        "diagnostics": analysis.diagnostics,
-        "blocking": blocking.unwrap_or_else(|| Value::Array(Vec::new())),
-        "canExport": analysis.can_export,
-        "settings": analysis.settings,
-        "layout": {"declaration": analysis.declaration},
-        "body": analysis.body,
-        "bodyStartLine": analysis.body_start,
-        "markdown": analysis.markdown,
-        "lineMap": analysis.line_map,
-    })
+/// Typst source of a built-in layout, or null if the ID is unknown.
+#[wasm_bindgen]
+pub fn builtin_layout_source(id: String) -> Option<String> {
+    crate::layouts::builtin_source(&id).map(str::to_owned)
+}
+
+/// Parse a layout field declaration from Typst source.
+///
+/// Mirrors `crates/wisch-core/src/layouts/fields.rs::parse`.
+/// `source` is Typst source; the result is JSON of `{declaration, diagnostics}`.
+#[wasm_bindgen]
+pub fn parse_layout_fields(source: String) -> String {
+    let result = crate::layouts::parse(&source);
+    serde_json::to_string(&result).expect("result is serializable")
+}
+
+/// Validate document data against a layout declaration.
+///
+/// Mirrors `crates/wisch-core/src/layouts/fields.rs::validate`.
+/// Returns JSON of the diagnostics array.
+#[wasm_bindgen]
+pub fn validate_layout_fields(declaration: String, data: String, profile: String) -> String {
+    let declaration: serde_json::Value =
+        serde_json::from_str(&declaration).expect("declaration is not valid JSON");
+    let data: serde_json::Value = serde_json::from_str(&data).expect("data is not valid JSON");
+    let profile: serde_json::Value =
+        serde_json::from_str(&profile).expect("profile is not valid JSON");
+    let result = crate::layouts::validate(&declaration, &data, &profile);
+    serde_json::to_string(&result).expect("result is serializable")
+}
+
+// ----- Theme -------------------------------------------------------------------
+
+/// Escape a string as a Typst string literal.
+#[wasm_bindgen]
+pub fn typst_string(value: String) -> String {
+    crate::theme::string(&value)
+}
+
+/// IDs of the built-in themes.
+#[wasm_bindgen]
+pub fn builtin_theme_ids() -> String {
+    serde_json::to_string(&crate::theme::BUILTIN_IDS).expect("theme IDs are serializable")
+}
+
+/// The default theme as theme JSON.
+#[wasm_bindgen]
+pub fn default_theme() -> String {
+    let result = crate::theme::default_theme();
+    serde_json::to_string(&result).expect("result is serializable")
+}
+
+/// Parse theme JSON, returning `{theme, diagnostics}`.
+#[wasm_bindgen]
+pub fn parse_theme(source: String) -> String {
+    let source: serde_json::Value =
+        serde_json::from_str(&source).expect("source is not valid JSON");
+    let result = crate::theme::parse(&source);
+    serde_json::to_string(&result).expect("result is serializable")
+}
+
+/// Whether `id` names a built-in theme.
+#[wasm_bindgen]
+pub fn is_builtin_theme(id: String) -> bool {
+    crate::theme::is_builtin(&id)
+}
+
+/// Lookup a built-in theme by id; returns theme JSON or null.
+#[wasm_bindgen]
+pub fn builtin_theme(id: String) -> Option<String> {
+    crate::theme::builtin_theme(&id)
+        .map(|t| serde_json::to_string(&t).expect("builtin theme serializes"))
+}
+
+// ----- Date ----------------------------------------------------------------------
+
+/// Check if a string is a real calendar date (`YYYY-MM-DD`).
+#[wasm_bindgen]
+pub fn is_calendar_date(value: String) -> bool {
+    crate::pipeline::is_calendar_date(&value)
+}
+
+/// Check if a value is blank (null or empty string).
+#[wasm_bindgen]
+pub fn is_blank_date(value: String) -> bool {
+    value.trim().is_empty()
+}
+
+/// Add / update `currentDate` and `date` fields from an optional `now` date string.
+///
+/// `data` is JSON; `now` is a `YYYY-MM-DD` string. Mirrors
+/// `crates/wisch-core/src/pipeline.rs::with_document_dates` and
+/// `the retired TypeScript core::withDocumentDates`.
+#[wasm_bindgen]
+pub fn with_document_dates(data: String, now: String) -> String {
+    let data: serde_json::Value = serde_json::from_str(&data).expect("data is not valid JSON");
+    serde_json::to_string(&crate::pipeline::with_document_dates(&data, &now))
+        .expect("must be serializable")
+}
+
+// ----- Paper ---------------------------------------------------------------------
+
+/// Default paper format.
+#[wasm_bindgen]
+pub fn default_paper_format() -> String {
+    crate::paper::DEFAULT_PAPER_FORMAT.to_owned()
+}
+
+/// Paper formats as JSON array: `["a4", "letter"]`.
+#[wasm_bindgen]
+pub fn paper_formats() -> String {
+    serde_json::to_string(&crate::paper::PAPER_FORMATS).expect("must be serializable")
+}
+
+/// Whether a value is a valid paper format (`a4` or `letter`).
+#[wasm_bindgen]
+pub fn is_paper_format(value: String) -> bool {
+    crate::paper::is_paper_format(&value)
+}
+
+/// Typst name for a paper format (`a4` -> `"a4"`, `letter` -> `"us-letter"`).
+#[wasm_bindgen]
+pub fn typst_paper(format: String) -> String {
+    crate::paper::typst_paper(&format).to_owned()
 }

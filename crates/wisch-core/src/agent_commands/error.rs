@@ -1,4 +1,4 @@
-//! Command errors. Mirrors `AgentError` in src/core/agent-commands/types.ts
+//! Command errors. Mirrors `AgentError` in the retired TypeScript core
 //! and `storageError` in analyze.ts.
 use crate::storage::{Error as StorageError, Tag};
 use serde_json::{Map, Value, json};

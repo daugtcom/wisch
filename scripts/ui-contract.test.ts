@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describeStorageProvider } from '../src/core/storage/contract'
+import { describeStorageProvider } from '../src/storage/contract'
 import { openHttpWorkspace } from '../src/storage/http'
 import { startUi } from './ui-server'
 

@@ -1,4 +1,4 @@
-//! Layouts and their field declarations. Mirrors src/core/layouts.
+//! Layouts and their field declarations. Mirrors the retired TypeScript core
 mod builtin;
 mod fields;
 
