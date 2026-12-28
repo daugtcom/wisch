@@ -47,6 +47,17 @@ export and lists every blocking error.
 | `qr-invalid-size` | markdown | error | yes | A `::qr` size is not a number of millimetres between 20 and 100. |
 | `qr-value-too-long` | markdown | error | yes | A `::qr` value does not fit in a QR code. |
 | `qr-invalid-value` | markdown | error | yes | A `::qr` value could not be encoded as a QR code. |
+| `payment-qr-unsupported-currency` | markdown, layout | warning | no | A payment QR code was skipped because the document currency is not EUR. |
+| `payment-qr-missing-name` | markdown, layout | error | yes | A payment QR code needs an account holder name (`profile.account_holder` or `profile.name`). |
+| `payment-qr-name-too-long` | markdown, layout | error | yes | The account holder name for a payment QR code is over 70 characters. |
+| `payment-qr-missing-iban` | markdown | error | yes | A `::payment-qr` directive has no `profile.iban`. |
+| `payment-qr-invalid-iban` | markdown, layout | error | yes | The profile IBAN for a payment QR code is invalid. |
+| `payment-qr-invalid-bic` | markdown, layout | error | yes | The profile BIC for a payment QR code is invalid (missing BIC is allowed). |
+| `payment-qr-missing-amount` | markdown, layout | error | yes | A payment QR code has no amount (no `total` and no `amount` attribute). |
+| `payment-qr-invalid-amount` | markdown, layout | error | yes | A payment QR code amount is not a number. |
+| `payment-qr-amount-range` | markdown, layout | error | yes | A payment QR code amount is zero, negative or above 999999999.99 EUR. |
+| `payment-qr-reference-too-long` | markdown, layout | error | yes | The payment QR code reference is over 140 characters. |
+| `payment-qr-value-too-long` | markdown, layout | error | yes | The payment QR data does not fit in QR version 13. |
 | `blank-placeholder` | placeholder | error | yes | A placeholder resolves to a blank value. |
 | `unknown-placeholder` | placeholder | error | yes | A placeholder references a field that does not exist. |
 | `formula-syntax` | formula | error | yes | A formula has invalid syntax. |

@@ -59,6 +59,7 @@ These use the generic Markdown directive syntax. Unknown directives produce a wa
 | `:::signatures` … `:::` | A signature block that is never split across pages. |
 | `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
 | `::qr{value label size}` | A QR code generated locally and drawn as vector graphics. `value` is required and may contain placeholders. `label` is printed under the code. `size` is the width in millimetres (default 35, minimum 20, maximum 100). A link value (`http://`, `https://`, `mailto:` or `tel:`) prints its address under the code too. The code is always dark on light with a quiet zone, whatever the theme colours. A missing or blank value, an invalid size, an unresolved placeholder or a value too long for a QR code blocks export. "Copy as formatted text" keeps the label and value as readable text. |
+| `::payment-qr{amount reference}` | An EPC QR code ("Zahlen mit Code", GiroCode) for a SEPA credit transfer, generated locally. Account holder (`profile.account_holder`, defaulting to `profile.name`), IBAN and optional BIC come from the profile and cannot be overridden. `amount` defaults to `total`; `reference` defaults to the invoice `number`; both may contain placeholders. Prints the account holder, IBAN, amount and reference as text beside the code. Euro only: other currencies print no code and give a warning. The payload follows EPC069-12 version 002 (UTF-8, SCT, BIC optional, amount `EUR123.45`, reference as unstructured remittance text, error correction M, QR version 13 at most). A missing or invalid IBAN or BIC, missing account holder name, name over 70 characters, missing, invalid, zero, negative or out-of-range amount (0.01 to 999999999.99), reference over 140 characters or data that needs a larger QR version blocks export. "Copy as formatted text" shows the amount and reference as readable text. The built-in invoice prints the code next to the payment terms automatically when the profile has an IBAN, unless `payment_qr: false` or the body has its own `::payment-qr`. |
 
 ```md
 :::signatures
@@ -69,6 +70,10 @@ These use the generic Markdown directive syntax. Unknown directives produce a wa
 
 ```md
 ::qr{value="{{ profile.website }}" label="Book a call"}
+```
+
+```md
+::payment-qr{amount="50" reference="Deposit for invoice {{ number }}"}
 ```
 
 ## References

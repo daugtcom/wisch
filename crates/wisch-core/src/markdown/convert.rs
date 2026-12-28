@@ -3,6 +3,7 @@ use super::directives::{self, Directive};
 use super::line_map::{line_mark, mark_lines};
 use super::tree::{Block, Tree};
 use super::typst_escape::{escape_text, raw_block, raw_inline, string};
+use crate::payment_qr;
 use markdown::mdast::{self, AlignKind, Node};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -15,6 +16,9 @@ pub struct Converter<'a> {
     footnotes: HashMap<String, &'a mdast::FootnoteDefinition>,
     definitions: HashMap<String, &'a mdast::Definition>,
     active_footnotes: HashSet<String>,
+    payment: payment_qr::Context,
+    /// Whether the body contains a `::payment-qr` directive, valid or not.
+    pub has_payment_qr: bool,
 }
 
 fn line_of(node: &Node) -> usize {
@@ -68,7 +72,7 @@ fn walk<'a>(node: &'a Node, visit: &mut impl FnMut(&'a Node)) {
 }
 
 impl<'a> Converter<'a> {
-    pub fn new(root: &'a Node, tree: Tree<'a>) -> Self {
+    pub fn new(root: &'a Node, tree: Tree<'a>, payment: payment_qr::Context) -> Self {
         let mut converter = Converter {
             tree,
             diagnostics: Vec::new(),
@@ -77,6 +81,8 @@ impl<'a> Converter<'a> {
             footnotes: HashMap::new(),
             definitions: HashMap::new(),
             active_footnotes: HashSet::new(),
+            payment,
+            has_payment_qr: false,
         };
         walk(root, &mut |node| match node {
             Node::Heading(heading) => {
@@ -332,6 +338,7 @@ impl<'a> Converter<'a> {
         match directive.name.as_str() {
             "pagebreak" => "#pagebreak()".into(),
             "qr" => self.render_qr(directive),
+            "payment-qr" => self.render_payment_qr(directive),
             "signature" => {
                 let message = "Directive \"::signature\" is only valid inside \":::signatures\"; content kept as text.";
                 self.report("warning", "unknown-directive", message, directive.line);
@@ -409,6 +416,42 @@ impl<'a> Converter<'a> {
         format!("#wisch-qr({})", arguments.join(", "))
     }
 
+    /// An EPC payment QR code ("Zahlen mit Code"). Account and defaults come
+    /// from the document profile and data; `amount` and `reference` override
+    /// them. The matrix is generated locally and drawn by `wisch-payment-qr`.
+    fn render_payment_qr(&mut self, directive: &Directive) -> String {
+        self.has_payment_qr = true;
+        let attribute = |name: &str| {
+            directive
+                .attributes
+                .get(name)
+                .map(|value| directives::unescape_attribute(value))
+        };
+        let amount = attribute("amount");
+        let reference = attribute("reference");
+        let result = payment_qr::resolve(&self.payment, amount.as_deref(), reference.as_deref());
+        for problem in &result.problems {
+            self.report(
+                problem.severity.as_str(),
+                problem.code,
+                &problem.message,
+                directive.line,
+            );
+        }
+        match result.code {
+            Some(code) => payment_qr_typst(&code),
+            None if result
+                .problems
+                .iter()
+                .all(|p| p.severity != payment_qr::Severity::Error) =>
+            {
+                // An unsupported currency is a warning; no code is printed.
+                String::new()
+            }
+            None => escape_text("⟨payment-qr: not generated⟩", false),
+        }
+    }
+
     /// The label of a directive, as inline Markdown.
     fn render_label(&mut self, directive: &Directive) -> String {
         let Some(label) = &directive.label else {
@@ -429,6 +472,8 @@ impl<'a> Converter<'a> {
             footnotes: HashMap::new(),
             definitions: HashMap::new(),
             active_footnotes: HashSet::new(),
+            payment: self.payment.clone(),
+            has_payment_qr: false,
         };
         let rendered = nested.render_inline(&children, false);
         for mut diagnostic in nested.diagnostics {
@@ -630,6 +675,21 @@ fn is_link(value: &str) -> bool {
     ["http://", "https://", "mailto:", "tel:"]
         .iter()
         .any(|prefix| lower.starts_with(prefix))
+}
+
+fn payment_qr_typst(code: &payment_qr::PaymentQr) -> String {
+    let rows: Vec<String> = code.matrix.rows().iter().map(|row| string(row)).collect();
+    let details: Vec<String> = code
+        .details
+        .iter()
+        .map(|(label, value)| format!("({}, {},)", string(label), string(value)))
+        .collect();
+    format!(
+        "#wisch-payment-qr((rows: ({}), title: {}, details: ({})))",
+        rows.join(", "),
+        string(&code.title),
+        details.join(", ")
+    )
 }
 
 fn signature(directive: &Directive) -> String {

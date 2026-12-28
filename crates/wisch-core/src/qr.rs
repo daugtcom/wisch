@@ -1,5 +1,5 @@
-//! Local QR code generation, shared by `::qr` and future directives such as
-//! `::payment-qr`. Encoding is pure Rust and makes no network request.
+//! Local QR code generation, shared by `::qr` and `::payment-qr`. Encoding is
+//! pure Rust and makes no network request.
 use qrcode::{Color, EcLevel, QrCode};
 use std::fmt;
 

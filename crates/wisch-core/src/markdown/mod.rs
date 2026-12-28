@@ -83,6 +83,13 @@ fn parse_inline(text: &str) -> Vec<markdown::mdast::Node> {
 
 /// Convert a Markdown body. Returns `{typst, diagnostics, lineMap}`.
 pub fn to_typst(body: &str) -> Value {
+    to_typst_with_payment(body, &crate::payment_qr::Context::default()).0
+}
+
+/// Convert a Markdown body with the document's profile and defaults for
+/// `::payment-qr`. Returns the same `{typst, diagnostics, lineMap}` value as
+/// [`to_typst`] and whether the body contains any `::payment-qr` directive.
+pub fn to_typst_with_payment(body: &str, payment: &crate::payment_qr::Context) -> (Value, bool) {
     let parsed = parse(body);
     if let Some(line) = parsed.too_deep {
         let message = format!(
@@ -91,16 +98,23 @@ pub fn to_typst(body: &str) -> Value {
         );
         let problem = json!({"severity": "error", "code": "nesting-too-deep", "message": message, "line": line});
         let typst = typst_escape::escape_text(body, true);
-        return json!({"typst": typst, "diagnostics": [problem], "lineMap": {}});
+        return (
+            json!({"typst": typst, "diagnostics": [problem], "lineMap": {}}),
+            false,
+        );
     }
-    let mut converter = convert::Converter::new(&parsed.root, parsed.tree());
+    let mut converter = convert::Converter::new(&parsed.root, parsed.tree(), payment.clone());
     let marked = converter.render_blocks(parsed.children());
+    let has_payment_qr = converter.has_payment_qr;
     let (typst, lines) = line_map::extract(&marked);
     let line_map: Map<String, Value> = lines
         .into_iter()
         .map(|(k, v)| (k.to_string(), json!(v)))
         .collect();
-    json!({"typst": typst, "diagnostics": converter.diagnostics, "lineMap": line_map})
+    (
+        json!({"typst": typst, "diagnostics": converter.diagnostics, "lineMap": line_map}),
+        has_payment_qr,
+    )
 }
 
 /// Images in a body as (path as written, 1-based line), including

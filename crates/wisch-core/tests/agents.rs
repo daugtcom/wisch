@@ -272,6 +272,8 @@ mod format_guide {
             ":::signatures",
             "::signature{",
             "::qr{",
+            "::payment-qr{",
+            "payment_qr",
             "money",
             "{{ currentDate | date }}",
             "date",

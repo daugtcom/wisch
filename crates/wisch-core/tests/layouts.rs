@@ -128,6 +128,7 @@ fn builtin_layouts() {
                 "subtotal",
                 "tax",
                 "total",
+                "payment_qr",
                 "payment_terms",
             ],
         ),
@@ -167,6 +168,8 @@ fn builtin_layouts() {
             );
             assert_eq!(declaration["profile"]["vat_id"]["required"], true);
             assert_eq!(declaration["profile"]["address"]["required"], true);
+            assert_eq!(declaration["fields"]["payment_qr"]["type"], "boolean");
+            assert_eq!(declaration["fields"]["payment_qr"]["default"], true);
         }
     }
 }

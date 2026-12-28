@@ -30,6 +30,7 @@
 //   subtotal: { type: number, label: Subtotal, help: "Calculated from the items; if set, it must match." }
 //   tax: { type: number, label: VAT, help: "Calculated from the items; if set, it must match." }
 //   total: { type: number, label: Total, help: "Calculated from the items; if set, it must match." }
+//   payment_qr: { type: boolean, default: true, label: Payment QR code, help: "Print an EPC payment QR code next to the payment terms when the profile has an IBAN." }
 //   payment_terms: { type: text, label: Payment terms }
 // profile:
 //   name: { type: string, required: true, label: Name }
@@ -44,8 +45,9 @@
 // a fine accent rule, the billing address with any recipient VAT ID, the
 // document body, an items table from the frontmatter `items` with a VAT rate
 // and line amount per item, totals per VAT rate (net, VAT, gross) or a net
-// total and reverse charge note, and optional payment terms and bank details.
-// All amounts come from the shared core calculation (crates/wisch-core/src/
+// total and reverse charge note, optional payment terms with an EPC payment
+// QR code (unless the body has its own `::payment-qr` or `payment_qr: false`)
+// and bank details. All amounts come from the shared core calculation (crates/wisch-core/src/
 // invoice.rs) or document formulas; this layout only formats them and never
 // calculates tax or totals itself.
 // Input convention: the pipeline defines `doc` and `profile` dictionaries and
@@ -79,6 +81,8 @@
 #let _tax = doc.at("tax", default: none)
 #let _total = doc.at("total", default: none)
 #let _payment-terms = doc.at("payment_terms", default: "")
+#let _payment-qr-enabled = doc.at("payment_qr", default: true) != false
+#let _payment-qr-code = doc.at("payment_qr_code", default: none)
 
 // Layout labels follow the document language; English is the fallback.
 #let _locale = lower(str(doc.at("locale", default: "en")))
@@ -369,13 +373,33 @@
   block(breakable: false, text(size: 0.9em, _reverse-charge-note))
 }
 
-#if _payment-terms != "" {
+// Payment terms with the automatic EPC payment QR code beside them. Skipped
+// when the body has its own `::payment-qr`, so there is never a second code.
+#let _show-payment-qr = _payment-qr-enabled and _payment-qr-code != none and not read("body.typ").contains("#wisch-payment-qr(")
+#if _payment-terms != "" and _show-payment-qr {
+  v(12mm, weak: true)
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 10mm,
+    align: (left + top, right + top),
+    block(breakable: false, stack(
+      spacing: 2mm,
+      _label(_t("Payment terms", "Zahlungsbedingungen", "Conditions de paiement", "Condiciones de pago", "Condizioni di pagamento")),
+      _multiline(_payment-terms),
+    )),
+    wisch-payment-qr(_payment-qr-code),
+  )
+} else if _payment-terms != "" {
   v(12mm, weak: true)
   block(breakable: false, stack(
     spacing: 2mm,
     _label(_t("Payment terms", "Zahlungsbedingungen", "Conditions de paiement", "Condiciones de pago", "Condizioni di pagamento")),
     _multiline(_payment-terms),
   ))
+}
+#if _payment-terms == "" and _show-payment-qr {
+  v(12mm, weak: true)
+  block(breakable: false, wisch-payment-qr(_payment-qr-code))
 }
 
 #if _bank-rows.len() > 0 {
