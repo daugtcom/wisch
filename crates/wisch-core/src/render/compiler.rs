@@ -367,6 +367,66 @@ mod tests {
         );
         Ok(())
     }
+
+    fn frame_text(frame: &typst::layout::Frame, texts: &mut Vec<String>) {
+        for (_, item) in frame.items() {
+            match item {
+                typst::layout::FrameItem::Text(text) => texts.push(text.text.to_string()),
+                typst::layout::FrameItem::Group(group) => frame_text(&group.frame, texts),
+                _ => {}
+            }
+        }
+    }
+
+    /// A fractional unit price keeps every decimal it has in the table, so
+    /// the printed unit price times the quantity matches the printed amount
+    /// (3 × 0.335 = 1.005, rounded to 1.01).
+    #[test]
+    fn printed_unit_prices_keep_their_precision() -> Result<(), Box<dyn std::error::Error>> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut fonts = BTreeMap::new();
+        for name in BUNDLED {
+            fonts.insert(
+                name.to_owned(),
+                std::fs::read(root.join("src/render/fonts").join(name))?,
+            );
+        }
+        let compiler = Compiler::new(&fonts)?;
+        let source = "---\nprofile: daugt\nlayout: invoice\nlocale: en-GB\ntitle: Invoice\nnumber: \"2026-020\"\ndate: 2026-12-21\nservice_date: 2026-12-15\ndue_date: 2027-01-04\ncurrency: EUR\nrecipient:\n  name: Orchard & Co.\n  address: 1 Orchard Lane, Bristol\nitems:\n  - { description: Fine work, quantity: 3, unit_price: 0.335, vat_rate: 20 }\n  - { description: Half day, quantity: 2, unit_price: 99.5, vat_rate: 20 }\n---\nBody.\n";
+        let mut workspace = BTreeMap::new();
+        workspace.insert(
+            "profiles/daugt.json".to_owned(),
+            r#"{"name":"Daugt","address":"Hauptstraße 1\n1010 Wien","vat_id":"ATU12345678"}"#
+                .as_bytes()
+                .to_vec(),
+        );
+        workspace.insert("invoice.md".to_owned(), source.as_bytes().to_vec());
+        let files: Vec<String> = workspace.keys().cloned().collect();
+        let analysis = pipeline::analyze(&Input {
+            workspace: &workspace,
+            files: &files,
+            path: "invoice.md",
+            source,
+            browser_locale: "en-GB",
+            today: "2026-12-21",
+        })?;
+        assert!(analysis.can_export, "{:?}", analysis.diagnostics);
+        let project = pipeline::compose(&analysis);
+        let document = compiler
+            .layout(&project, "2026-12-21")
+            .map_err(|error| error.to_string())?;
+        let mut texts = Vec::new();
+        for page in &document.pages {
+            frame_text(&page.frame, &mut texts);
+        }
+        let joined = texts.join(" | ");
+        assert!(joined.contains("0.335 EUR"), "{joined}");
+        assert!(!joined.contains("0.34 EUR"), "{joined}");
+        assert!(joined.contains("1.01 EUR"), "{joined}");
+        assert!(joined.contains("99.50 EUR"), "{joined}");
+        assert!(joined.contains("199.00 EUR"), "{joined}");
+        Ok(())
+    }
 }
 
 /// Page images for previews.

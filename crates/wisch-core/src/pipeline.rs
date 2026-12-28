@@ -402,6 +402,85 @@ fn theme_files(id: &str, theme: &Value) -> assets::ThemeFiles {
     }
 }
 
+/// Whether the document left a derived invoice field out (missing, null or
+/// blank), so the shared calculation can supply it to formulas.
+fn omitted(value: Option<&Value>) -> bool {
+    value.is_none_or(is_blank)
+}
+
+/// Copy derived invoice values (`subtotal`, `tax`, `total`, item `amount`)
+/// into formula input where the document did not set those fields itself.
+/// Returns whether anything changed.
+fn inject_invoice_values(base: &Value, derived: &Value, target: &mut Value) -> bool {
+    let mut changed = false;
+    for field in ["subtotal", "tax", "total"] {
+        if omitted(base.get(field))
+            && let (Some(value), Some(object)) = (derived.get(field), target.as_object_mut())
+            && object.get(field) != Some(value)
+        {
+            object.insert(field.to_owned(), value.clone());
+            changed = true;
+        }
+    }
+    if let (Some(base_items), Some(derived_items), Some(target_items)) = (
+        base.get("items").and_then(Value::as_array),
+        derived.get("items").and_then(Value::as_array),
+        target.get_mut("items").and_then(Value::as_array_mut),
+    ) {
+        for ((base_item, derived_item), target_item) in base_items
+            .iter()
+            .zip(derived_items)
+            .zip(target_items.iter_mut())
+        {
+            if omitted(base_item.get("amount"))
+                && let (Some(value), Some(object)) =
+                    (derived_item.get("amount"), target_item.as_object_mut())
+                && object.get("amount") != Some(value)
+            {
+                object.insert("amount".into(), value.clone());
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+
+fn formula_diagnostics(result: &Value) -> Vec<Value> {
+    result["diagnostics"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|d| {
+            json!({
+                "severity": d["severity"],
+                "code": d["code"],
+                "message": d["message"],
+                "source": "formula",
+                "location": {"field": d["path"]}
+            })
+        })
+        .collect()
+}
+
+fn invoice_diagnostics(result: &Value) -> Vec<Value> {
+    result["diagnostics"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|d| {
+            json!({
+                "severity": d["severity"],
+                "code": d["code"],
+                "message": d["message"],
+                "source": "layout",
+                "location": {"field": d["path"]}
+            })
+        })
+        .collect()
+}
+
 /// Run every check and conversion for a document.
 pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let path = document_path(input.path)?;
@@ -485,37 +564,41 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let theme_id = settings["theme"].as_str().unwrap_or("classic").to_owned();
     let loaded_theme = load_theme(input, &entries, &theme_id);
 
-    let formula_result = formulas::compute(&with_document_dates(data, input.today));
-    let mut computed = formula_result["data"].clone();
-    let formula_problems: Vec<Value> = formula_result["diagnostics"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .map(|d| json!({"severity": d["severity"], "code": d["code"], "message": d["message"], "source": "formula", "location": {"field": d["path"]}}))
-        .collect();
-
     // The invoice layout uses one shared core calculation for line amounts,
     // per-VAT-rate totals and the reverse charge checks (see invoice.rs).
+    // Calculate it from the items first, inject the derived totals into data
+    // where the document omits them, then evaluate formulas so formulas can
+    // reference `subtotal`, `tax`, `total` and item `amount`. Explicit totals
+    // or total formulas stay in place, are evaluated with the rest, and are
+    // checked against the shared calculation afterwards; a formula that
+    // defines `total` in terms of itself is a normal `formula-cycle`. If item
+    // formulas change the items, repeat once with the new derived totals.
+    let base = with_document_dates(data, input.today);
+    let applies_invoice = invoice::applies(&declaration);
+    let mut computed = base.clone();
+    let mut formula_problems: Vec<Value> = Vec::new();
     let mut invoice_problems: Vec<Value> = Vec::new();
-    if invoice::applies(&declaration) {
-        let result = invoice::apply(&computed);
-        invoice_problems = result["diagnostics"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .map(|d| {
-                json!({
-                    "severity": d["severity"],
-                    "code": d["code"],
-                    "message": d["message"],
-                    "source": "layout",
-                    "location": {"field": d["path"]}
-                })
-            })
-            .collect();
-        computed = result["data"].clone();
+    if applies_invoice {
+        let mut current = base.clone();
+        for _ in 0..3 {
+            let seed = invoice::apply(&current);
+            let mut seeded = current.clone();
+            inject_invoice_values(&base, &seed["data"], &mut seeded);
+            let formula_result = formulas::compute(&seeded);
+            formula_problems = formula_diagnostics(&formula_result);
+            let result = invoice::apply(&formula_result["data"]);
+            invoice_problems = invoice_diagnostics(&result);
+            computed = result["data"].clone();
+            let mut probe = seeded;
+            if !inject_invoice_values(&base, &computed, &mut probe) {
+                break;
+            }
+            current = computed.clone();
+        }
+    } else {
+        let formula_result = formulas::compute(&base);
+        formula_problems = formula_diagnostics(&formula_result);
+        computed = formula_result["data"].clone();
     }
 
     let document_currency = effective_currency(&declaration, &computed, &profile_data);

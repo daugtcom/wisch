@@ -343,7 +343,11 @@ export interface LayoutField {
   fields?: Record<string, LayoutField>;
 }
 
+export type LayoutCapability = 'invoice'
+
 export type LayoutDeclaration = {
+  /** Core behaviour the layout opts into in its declaration header. */
+  capabilities?: LayoutCapability[];
   fields: Record<string, LayoutField>;
   profile: Record<string, LayoutField>;
 }

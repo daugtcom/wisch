@@ -9,15 +9,32 @@ fn calculate(data: Value) -> Value {
 }
 
 fn appliable() -> Value {
-    json!({"fields": {"items": {"type": "list", "of": {"vat_rate": {"type": "number"}}}}})
+    json!({
+        "capabilities": ["invoice"],
+        "fields": {"items": {"type": "list", "of": {"vat_rate": {"type": "number"}}}}
+    })
 }
 
 fn analyze_with(source: &str, profile: Value) -> pipeline::Analysis {
+    analyze_with_layout(None, source, profile)
+}
+
+fn analyze_with_layout(
+    layout: Option<(&str, &str)>,
+    source: &str,
+    profile: Value,
+) -> pipeline::Analysis {
     let mut workspace = BTreeMap::new();
     workspace.insert(
         "profiles/daugt.json".to_owned(),
         serde_json::to_vec(&profile).unwrap(),
     );
+    if let Some((id, layout_source)) = layout {
+        workspace.insert(
+            format!("layouts/{id}.typ"),
+            layout_source.as_bytes().to_vec(),
+        );
+    }
     workspace.insert("invoice.md".to_owned(), source.as_bytes().to_vec());
     let files: Vec<String> = workspace.keys().cloned().collect();
     let input = Input {
@@ -48,11 +65,75 @@ fn valid_source() -> String {
 }
 
 #[test]
-fn declaration_opens_the_shared_invoice_checks() {
+fn declaration_opens_the_shared_invoice_checks_only_with_the_capability() {
     assert!(invoice::applies(&appliable()));
+    assert!(!invoice::applies(
+        &json!({"fields": {"items": {"type": "list", "of": {"vat_rate": {"type": "number"}}}}})
+    ));
     assert!(!invoice::applies(
         &json!({"fields": {"items": {"type": "list", "of": {}}}})
     ));
+    let builtin = wisch_core::layouts::parse(
+        wisch_core::layouts::builtin_source("invoice").unwrap_or_default(),
+    );
+    assert!(invoice::applies(&builtin["declaration"]));
+}
+
+const CUSTOM_INVOICE_FIELDS: &str = "// ---\n// capabilities: [invoice]\n// fields:\n//   items:\n//     type: list\n//     of:\n//       description: { type: string }\n//       quantity: { type: number }\n//       unit_price: { type: number }\n//       vat_rate: { type: number }\n//   subtotal: { type: number }\n//   tax: { type: number }\n//   total: { type: number }\n// ---\n";
+const CUSTOM_PROPOSAL_FIELDS: &str = "// ---\n// fields:\n//   items:\n//     type: list\n//     of:\n//       description: { type: string }\n//       quantity: { type: number }\n//       unit_price: { type: number }\n//       vat_rate: { type: number }\n//   subtotal: { type: number }\n//   tax: { type: number }\n//   total: { type: number }\n// ---\n";
+
+fn custom_layout(fields: &str) -> String {
+    format!("{fields}#include \"body.typ\"\n")
+}
+
+#[test]
+fn custom_layout_with_vat_rate_fields_is_not_an_invoice_without_opt_in() {
+    let layout = custom_layout(CUSTOM_PROPOSAL_FIELDS);
+    let source = "---\nprofile: daugt\nlayout: custom\nnumber: \"2026-001\"\ndate: 2026-12-21\nrecipient:\n  name: Customer\n  address: Street 1\nitems:\n  - { description: Work, quantity: 1, unit_price: 100, vat_rate: 999 }\nsubtotal: 100\ntax: 20\ntotal: 999\n---\nProposal body.\n";
+    let analysis = analyze_with_layout(
+        Some(("custom", &layout)),
+        source,
+        serde_json::from_str(PROFILE).unwrap(),
+    );
+    assert!(
+        analysis.can_export,
+        "which invoice rules must not run: {:?}",
+        analysis.diagnostics
+    );
+    let found = codes(&analysis);
+    for absent in [
+        "missing-service-date",
+        "invoice-vat-rate",
+        "invoice-total-mismatch",
+        "invoice-tax-rate-mismatch",
+    ] {
+        assert!(!found.contains(&absent.to_owned()), "{found:?}");
+    }
+    assert!(analysis.computed.get("vat_breakdown").is_none());
+    assert!(analysis.computed.get("payment_qr_code").is_none());
+    assert_eq!(analysis.computed["total"], 999);
+}
+
+#[test]
+fn custom_layout_opts_into_invoice_checks_with_the_capability() {
+    let layout = custom_layout(CUSTOM_INVOICE_FIELDS);
+    let source = "---\nprofile: daugt\nlayout: custom\nnumber: \"2026-001\"\ndate: 2026-12-21\nrecipient:\n  name: Customer\n  address: Street 1\nitems:\n  - { description: Work, quantity: 1, unit_price: 100, vat_rate: 20 }\nsubtotal: 100\ntax: 20\ntotal: 999\n---\nInvoice body.\n";
+    let analysis = analyze_with_layout(
+        Some(("custom", &layout)),
+        source,
+        serde_json::from_str(PROFILE).unwrap(),
+    );
+    assert!(!analysis.can_export);
+    let found = codes(&analysis);
+    for expected in ["missing-service-date", "invoice-total-mismatch"] {
+        assert!(found.contains(&expected.to_owned()), "{found:?}");
+    }
+    assert_eq!(analysis.computed["total"], 120);
+    assert_eq!(
+        analysis.computed["vat_breakdown"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert!(analysis.computed.get("payment_qr_code").is_some());
 }
 
 #[test]
@@ -360,6 +441,110 @@ fn valid_invoice_exports_and_passes_totals_to_body_and_layout() {
     );
     assert!(project.main.contains("\"rate\": 10"), "{}", project.main);
     assert!(project.body.contains("Total €295.00."), "{}", project.body);
+}
+
+#[test]
+fn formulas_can_reference_calculated_invoice_totals_and_item_amounts() {
+    let source = valid_source().replace(
+        "---\nInvoice body.\n",
+        "deposit: =round(total / 2, 2)\nitem_total: =sum(items, amount)\n---\nDeposit {{ deposit | money }}. Total {{ total | money }}. Items {{ item_total | money }}.\n",
+    );
+    let analysis = analyze_with(&source, serde_json::from_str(PROFILE).unwrap());
+    assert!(analysis.can_export, "{:?}", analysis.diagnostics);
+    assert_eq!(analysis.diagnostics, json!([]));
+    assert_eq!(analysis.computed["subtotal"], 250);
+    assert_eq!(analysis.computed["tax"], 45);
+    assert_eq!(analysis.computed["total"], 295);
+    assert_eq!(analysis.computed["deposit"], 147.5);
+    assert_eq!(analysis.computed["item_total"], 250);
+    let project = pipeline::compose(&analysis);
+    assert!(
+        project.body.contains("Deposit €147.50."),
+        "{}",
+        project.body
+    );
+    assert!(project.body.contains("Total €295.00."), "{}", project.body);
+    assert!(project.body.contains("Items €250.00."), "{}", project.body);
+}
+
+#[test]
+fn explicit_total_formulas_are_checked_and_circular_ones_are_reported() {
+    let profile: Value = serde_json::from_str(PROFILE).unwrap();
+    let mismatch =
+        valid_source().replace("---\nInvoice body.\n", "total: =subtotal * 2\n---\nBody.\n");
+    let analysis = analyze_with(&mismatch, profile.clone());
+    assert!(!analysis.can_export);
+    assert!(codes(&analysis).contains(&"invoice-total-mismatch".to_owned()));
+    let diagnostic = analysis
+        .diagnostics
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|d| d["code"] == "invoice-total-mismatch")
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(diagnostic["location"]["field"], "total");
+    assert_eq!(analysis.computed["total"], 295);
+
+    let circular =
+        valid_source().replace("---\nInvoice body.\n", "total: =total / 2\n---\nBody.\n");
+    let analysis = analyze_with(&circular, profile);
+    assert!(!analysis.can_export);
+    let found = codes(&analysis);
+    assert!(found.contains(&"formula-cycle".to_owned()), "{found:?}");
+    assert_eq!(analysis.computed["total"], 295);
+}
+
+#[test]
+fn unrepresentable_amounts_block_export_instead_of_becoming_zero() {
+    let huge_line = calculate(json!({
+        "service_date": "2026-12-15",
+        "items": [{"description": "Huge", "quantity": 10, "unit_price": 1e308, "vat_rate": 20}]
+    }));
+    let diagnostics = huge_line["diagnostics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| { d["code"] == "invoice-amount-range" && d["path"] == "items.0.amount" }),
+        "{diagnostics:?}"
+    );
+    assert!(huge_line["data"]["items"][0].get("amount").is_none());
+    assert!(huge_line["data"].get("total").is_none());
+
+    let huge_total = calculate(json!({
+        "service_date": "2026-12-15",
+        "items": [
+            {"description": "A", "quantity": 1, "unit_price": 1e308, "vat_rate": 0},
+            {"description": "B", "quantity": 1, "unit_price": 1e308, "vat_rate": 0}
+        ]
+    }));
+    let diagnostics = huge_total["diagnostics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for field in ["subtotal", "total"] {
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d["code"] == "invoice-amount-range" && d["path"] == field),
+            "{field}: {diagnostics:?}"
+        );
+        assert!(
+            huge_total["data"].get(field).is_none(),
+            "{field} became a value"
+        );
+    }
+    assert_eq!(huge_total["data"]["items"][0]["amount"], 1e308);
+    assert_eq!(huge_total["data"]["tax"], 0);
+    assert!(huge_total["data"].get("vat_breakdown").is_none());
+
+    let source = valid_source().replace("unit_price: 100", "unit_price: 1e308");
+    let analysis = analyze_with(&source, serde_json::from_str(PROFILE).unwrap());
+    assert!(!analysis.can_export);
+    assert!(codes(&analysis).contains(&"invoice-amount-range".to_owned()));
 }
 
 #[test]

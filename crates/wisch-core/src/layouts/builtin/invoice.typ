@@ -1,4 +1,5 @@
 // ---
+// capabilities: [invoice]
 // fields:
 //   title: { type: string, label: Title }
 //   number: { type: string, required: true, label: Number }
@@ -126,6 +127,30 @@
 #let _cents(value) = {
   let scaled = float(value) * 100
   int(calc.round(scaled + if scaled < 0 { -1e-6 } else { 1e-6 }))
+}
+
+// Formats a unit price with at least two decimals and as many more as the
+// value itself has, so the printed unit price times the printed quantity
+// matches the printed line amount: 0.335 prints 0.335, not 0.34, and 99.5
+// prints 99.50 like other money amounts.
+#let _unit-price(value) = {
+  if value == none { return "" }
+  let raw = if type(value) == float and calc.fract(value) == 0 { str(int(value)) } else { str(value) }
+  let negative = raw.starts-with("-")
+  let unsigned = if negative { raw.slice(1) } else { raw }
+  let parts = unsigned.split(".")
+  let whole = parts.at(0)
+  let fraction = if parts.len() > 1 { parts.at(1) } else { "" }
+  while fraction.len() < 2 { fraction = fraction + "0" }
+  let group-sep = if _decimal-comma { "." } else { "," }
+  let decimal-sep = if _decimal-comma { "," } else { "." }
+  let grouped = ""
+  for index in range(whole.len()) {
+    if index > 0 and calc.rem(whole.len() - index, 3) == 0 { grouped += group-sep }
+    grouped += whole.at(index)
+  }
+  let formatted = (if negative { "-" } else { "" }) + grouped + decimal-sep + fraction
+  if _currency != "" { formatted + " " + _currency } else { formatted }
 }
 
 // Formats a number in a money style using `currency`, with a comma or point
@@ -267,7 +292,7 @@
 #for item in _items {
   _cells.push([#item.at("description", default: "")])
   _cells.push(_plain-number(item.at("quantity", default: none)))
-  _cells.push(_money(item.at("unit_price", default: none)))
+  _cells.push(_unit-price(item.at("unit_price", default: none)))
   _cells.push(_vat-rate-label(item.at("vat_rate", default: none)))
   _cells.push(_money(_line-amount(item)))
 }

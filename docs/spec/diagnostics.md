@@ -76,6 +76,7 @@ export and lists every blocking error.
 | `invoice-no-items` | layout | error | yes | An invoice needs at least one item. |
 | `invoice-vat-rate` | layout | error | yes | An item VAT rate is outside 0 to 100. |
 | `invoice-line-amount-mismatch` | layout | error | yes | An explicit item `amount` disagrees with quantity × unit price. |
+| `invoice-amount-range` | layout | error | yes | A calculated item amount, VAT breakdown or total is too large to represent as a finite number. |
 | `invoice-total-mismatch` | layout | error | yes | A document `subtotal`, `tax` or `total` disagrees with the shared invoice calculation. |
 | `invoice-tax-rate-mismatch` | layout | error | yes | The legacy document `tax_rate` disagrees with the item VAT rate or is ambiguous with several rates. |
 | `invoice-reverse-charge-vat` | layout | error | yes | A reverse charge invoice has an item with a non-zero VAT rate. |
