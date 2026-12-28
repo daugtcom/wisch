@@ -163,6 +163,29 @@ describe('core-wasm facade', () => {
     })
   })
 
+  describe('validateProfile', () => {
+    it('returns no problems for missing optional fields and valid values', () => {
+      expect(core.validateProfile({ name: 'Daugt', bank: 'old text' })).toEqual([])
+      expect(core.validateProfile({
+        vat_id: 'ATU12345678',
+        iban: 'AT61 1904 3002 3457 3201',
+        bic: 'DEUTDEFF500',
+      })).toEqual([])
+    })
+
+    it('reports invalid IBAN, BIC and VAT ID with clear messages', () => {
+      const problems = core.validateProfile({
+        iban: 'AT611904300234573202',
+        bic: 'BAD',
+        vat_id: 'ATU123',
+      })
+      expect(problems.map(problem => problem.path).sort()).toEqual(['bic', 'iban', 'vat_id'])
+      expect(problems.find(problem => problem.path === 'iban')?.message).toContain('Invalid IBAN')
+      expect(problems.find(problem => problem.path === 'bic')?.message).toContain('Invalid BIC')
+      expect(problems.find(problem => problem.path === 'vat_id')?.message).toContain('Invalid VAT ID')
+    })
+  })
+
   describe('isCalendarDate', () => {
     it('accepts valid dates', () => {
       expect(core.isCalendarDate('2024-01-01')).toBe(true)

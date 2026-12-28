@@ -73,6 +73,14 @@ pub fn validate_layout_fields(declaration: String, data: String, profile: String
     crate::json_api::validate_layout_fields(&declaration, &data, &profile)
 }
 
+// ----- Profiles ----------------------------------------------------------------
+
+/// Validate the structured sender fields of a profile JSON object.
+#[wasm_bindgen]
+pub fn validate_profile(profile: String) -> String {
+    crate::json_api::validate_profile(&profile)
+}
+
 // ----- Theme -------------------------------------------------------------------
 
 /// Escape a string as a Typst string literal.

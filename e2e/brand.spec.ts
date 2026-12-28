@@ -224,6 +224,34 @@ test('creating a profile opens its form and writes profiles/<id>.json', async ({
   await expect.poll(async () => editorText(json)).toContain('"email": "hello@acme.test"')
 })
 
+test('profile form shows clear messages for invalid IBAN, BIC and VAT ID', async ({ page }) => {
+  const profile = {
+    name: 'Daugt GmbH',
+    vat_id: 'ATU12345678',
+    iban: 'AT61 1904 3002 3457 3201',
+    bic: 'DEUTDEFF',
+  }
+  await seedWorkspace(page, { 'profiles/daugt.json': JSON.stringify(profile) })
+  await page.goto('/settings?ws=browser&tab=profiles&id=daugt')
+  await waitForPreview(page)
+
+  const iban = page.getByLabel('IBAN', { exact: true })
+  await iban.fill('AT61 1904 3002 3457 3202')
+  await expect(page.getByText('Invalid IBAN: check digits do not match.')).toBeVisible()
+  // Profiles stay free-form: the invalid draft is still saved for the export gate.
+  await expect.poll(async () => (await readWorkspaceJson(page, 'profiles/daugt.json')).iban, {
+    timeout: 4000,
+  }).toBe('AT61 1904 3002 3457 3202')
+
+  await page.getByLabel('BIC', { exact: true }).fill('BAD')
+  await expect(page.getByText(/Invalid BIC: must be 8 or 11 characters/)).toBeVisible()
+  await page.getByLabel('VAT ID', { exact: true }).fill('ATU123')
+  await expect(page.getByText(/Invalid VAT ID: Austrian VAT IDs are ATU followed by 8 digits/)).toBeVisible()
+
+  await iban.fill('AT61 1904 3002 3457 3201')
+  await expect(page.getByText('Invalid IBAN: check digits do not match.')).toHaveCount(0)
+})
+
 test('signatories are editable as a list in the profile form', async ({ page }) => {
   const profile = {
     name: 'Daugt GmbH',

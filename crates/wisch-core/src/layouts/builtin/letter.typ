@@ -7,6 +7,10 @@
 // profile:
 //   name: { type: string, label: Name }
 //   address: { type: text, label: Address }
+//   vat_id: { type: string, label: VAT ID }
+//   iban: { type: string, label: IBAN }
+//   bic: { type: string, label: BIC }
+//   account_holder: { type: string, label: Account holder, help: Defaults to the profile name. }
 // ---
 // Letter layout: letterhead with the theme logo, the profile name and the
 // sender address, a fine accent rule, the recipient block, the date set right,
@@ -17,6 +21,10 @@
 #let _profile = profile
 #let _name = _profile.at("name", default: "")
 #let _address = _profile.at("address", default: "")
+#let _vat-id = _profile.at("vat_id", default: "")
+#let _iban = _profile.at("iban", default: "")
+#let _bic = _profile.at("bic", default: "")
+#let _account-holder = _profile.at("account_holder", default: "")
 #let _recipient = doc.at("recipient", default: (:))
 #let _recipient-name = _recipient.at("name", default: "")
 #let _recipient-address = _recipient.at("address", default: "")
@@ -47,6 +55,19 @@
 
 #let _label(body) = text(size: 0.75em, weight: "bold", tracking: 0.06em, fill: wisch-theme.muted, upper(body))
 
+// Sender legal and bank details, printed only when present.
+#let _sender-details = {
+  let rows = ()
+  if _vat-id != "" { rows.push((_t("VAT ID", "USt-IdNr.", "N° TVA", "NIF-IVA", "Partita IVA"), _vat-id)) }
+  if _iban != "" { rows.push(("IBAN", _iban)) }
+  if _bic != "" { rows.push(("BIC", _bic)) }
+  if _iban != "" or _bic != "" {
+    let holder = if _account-holder != "" { _account-holder } else { _name }
+    if holder != "" { rows.push((_t("Account holder", "Kontoinhaber", "Titulaire du compte", "Titular de la cuenta", "Intestatario"), holder)) }
+  }
+  rows
+}
+
 #set page(footer: context {
   let total = counter(page).final().first()
   if total > 1 {
@@ -56,7 +77,7 @@
 })
 
 // Letterhead: mark and name on the left, sender address set right.
-#if wisch-theme.logo != none or _name != "" or _address != "" {
+#if wisch-theme.logo != none or _name != "" or _address != "" or _sender-details.len() > 0 {
   grid(
     columns: (1fr, auto),
     column-gutter: 10mm,
@@ -68,7 +89,22 @@
       }
       if _name != "" { text(size: 1.3em, weight: "bold", fill: wisch-theme.accent, _name) }
     },
-    text(size: 0.85em, fill: wisch-theme.muted, _multiline(_address)),
+    {
+      if _sender-details.len() == 0 {
+        text(size: 0.85em, fill: wisch-theme.muted, _multiline(_address))
+      } else {
+        text(size: 0.85em, fill: wisch-theme.muted, {
+          if _address != "" {
+            _multiline(_address)
+            linebreak()
+          }
+          for (index, row) in _sender-details.enumerate() {
+            if index > 0 { linebreak() }
+            [#row.at(0): #row.at(1)]
+          }
+        })
+      }
+    },
   )
   v(4mm)
 }

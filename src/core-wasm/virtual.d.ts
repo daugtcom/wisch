@@ -77,6 +77,7 @@ declare module 'virtual:wisch-light-engine-glue' {
   export function builtin_layout_ids(): string
   export function builtin_layout_source(id: string): string | undefined
   export function validate_layout_fields(declaration: string, data: string, profile: string): string
+  export function validate_profile(profile: string): string
   export function default_theme(): string
   export function typst_string(value: string): string
   export function builtin_theme_ids(): string

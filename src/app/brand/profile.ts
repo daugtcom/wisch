@@ -5,6 +5,7 @@
  * allowed. The known suggestions only provide labels and sensible starting
  * values when a field is added.
  */
+import { validateProfile, type Awaitable, type ProfileValidationProblem } from '../../core-wasm'
 import { isRecord, parseJson, serializeJson, type JsonProblem } from './json'
 
 export type ProfileData = Record<string, unknown>
@@ -25,6 +26,9 @@ export const PROFILE_SUGGESTIONS: readonly ProfileSuggestion[] = [
   { key: 'website', label: 'Website', kind: 'text' },
   { key: 'registration', label: 'Registration', kind: 'text' },
   { key: 'vat_id', label: 'VAT ID', kind: 'text' },
+  { key: 'iban', label: 'IBAN', kind: 'text' },
+  { key: 'bic', label: 'BIC', kind: 'text' },
+  { key: 'account_holder', label: 'Account holder', kind: 'text' },
   { key: 'bank', label: 'Bank details', kind: 'text' },
   { key: 'signatories', label: 'Signatories', kind: 'signatories' },
 ]
@@ -79,6 +83,24 @@ export function inspectProfileText(text: string): ProfileInspection {
 
 export function isValidProfileText(text: string): boolean {
   return inspectProfileText(text).ok
+}
+
+/** Format-checks the structured sender fields (IBAN, BIC, VAT ID) in the core. */
+export function validateProfileData(data: ProfileData): Awaitable<ProfileValidationProblem[]> {
+  return validateProfile(data)
+}
+
+/** Groups profile validation problems by field name for inline field errors. */
+export function profileProblemsByPath(
+  diagnostics: readonly ProfileValidationProblem[],
+): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const diagnostic of diagnostics) {
+    const list = map.get(diagnostic.path) ?? []
+    list.push(diagnostic.message)
+    map.set(diagnostic.path, list)
+  }
+  return map
 }
 
 export function serializeProfile(data: ProfileData): string {
