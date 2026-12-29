@@ -41,6 +41,7 @@ import { useDocument, type ReplaceResult } from './useDocument'
 import { useMediaQuery } from './useMediaQuery'
 import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
+import { LoadingScreen } from './LoadingScreen'
 import { WischMark } from './WischMark'
 import { WorkspaceStorage } from './workspace-storage'
 import { BROWSER_WORKSPACE } from './workspaces'
@@ -90,10 +91,7 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
   if (workspace.status === 'loading') {
     return (
       <Frame>
-        <div className="loading-screen" role="status" aria-live="polite">
-          <span className="loading-mark" aria-hidden="true"><WischMark /></span>
-          <p className="loading-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>
-        </div>
+        <LoadingScreen label={t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')} />
       </Frame>
     )
   }

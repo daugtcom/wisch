@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { isCoreLoaded, loadCore } from '../core-wasm'
+import { LoadingScreen } from './LoadingScreen'
 import { WischMark } from './WischMark'
 
 /** For screens that call the core while rendering: shows them once it is there. */
@@ -13,14 +14,7 @@ export function CoreGate({ children }: { children: ReactNode }) {
     )
     return () => { mounted = false }
   }, [])
-  if (state === 'loading') {
-    return (
-      <div className="loading-screen" role="status" aria-live="polite">
-        <span className="loading-mark" aria-hidden="true"><WischMark /></span>
-        <p className="loading-text">Loading Wisch…</p>
-      </div>
-    )
-  }
+  if (state === 'loading') return <LoadingScreen />
   if (state === 'error') {
     return (
       <div className="loading-screen" role="alert">

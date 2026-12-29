@@ -1,5 +1,6 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { LoadingScreen } from '../app/LoadingScreen'
 import { lastDocument } from '../app/recents'
 import { Start } from '../app/Start'
 import { browserStorageScope } from '../app/workspaces'
@@ -16,7 +17,7 @@ function Home() {
     void browserStorageScope().then(scope => { if (active) setLast(lastDocument(scope)) })
     return () => { active = false }
   }, [])
-  if (last === null) return null
+  if (last === null) return <LoadingScreen />
   if (last) return <Navigate to="/edit" search={{ ws: last.workspace, doc: last.path }} replace />
   return <Start />
 }

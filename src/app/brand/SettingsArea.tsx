@@ -16,6 +16,7 @@ import {
 } from '../documents'
 import { copyBuiltinLayout, type BrandKind } from '../settings-actions'
 import { DefaultsIcon, LayoutIcon, ProfileIcon, TemplateIcon, ThemeIcon } from '../icons'
+import { LoadingScreen } from '../LoadingScreen'
 import { PickerSelect } from '../PickerSelect'
 import { useT } from '../preferences'
 import { WischMark } from '../WischMark'
@@ -124,10 +125,7 @@ export function SettingsArea({ ws, tab, id, builtin }: { ws: string; tab?: Setti
   if (workspace.status === 'loading') {
     return (
       <SettingsFrame>
-        <div className="loading-screen" role="status" aria-live="polite">
-          <span className="loading-mark" aria-hidden="true"><WischMark /></span>
-          <p className="loading-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>
-        </div>
+        <LoadingScreen label={t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')} />
       </SettingsFrame>
     )
   }
