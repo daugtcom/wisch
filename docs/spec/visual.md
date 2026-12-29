@@ -53,7 +53,7 @@ Built in, all fonts open-licensed and bundled offline. These are document fonts 
 
 ## Credit
 
-Quiet but persistent: "Provided by daugt" in the start screen footer and in the editor's status bar (with `daugt` set in Hanken Grotesk ExtraBold 800 as a lowercase wordmark), linking to https://daugt.com. The start footer pairs it with "Local. No account."
+Quiet but persistent: "provided by daugt" in the start screen footer and in the editor's status bar (with `daugt` set in Hanken Grotesk ExtraBold 800 as a lowercase wordmark), linking to https://daugt.com. The start footer pairs it with "Local. No account."
 
 ## Components
 

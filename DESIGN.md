@@ -155,7 +155,7 @@ Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, 
 
 The system is restrained: neutrals tinted from the world plus one accent, Draft Blue, which belongs to focus and agent edits. Colour beyond that carries meaning only: daugt green marks fields and placeholders, red marks errors, amber marks warnings. It must not feel like an IDE, a Word clone, a generic AI app, or a toy; clear text labels win over mystery icons.
 
-The signature is **paper on the desk**, not a badge. The "passt" stamp was rejected on review (2026-12-21) and removed; nothing replaces it as a mark. Instead the brand lives in how paper is staged: the "Wisch" wordmark, the letterhead rule and gloss on the start screen ("Austrian, for a piece of paperwork."), the paste box as a sheet with a soft shadow, the ledger-like Recent list, the preview as white paper on a tinted desk with a slim "Preview" header and a sheet skeleton, one authored moment when the first page settles onto the desk, and the quiet "Provided by daugt" credit.
+The signature is **paper on the desk**, not a badge. The "passt" stamp was rejected on review (2026-12-21) and removed; nothing replaces it as a mark. Instead the brand lives in how paper is staged: the "Wisch" wordmark, the letterhead rule and gloss on the start screen ("Austrian, for a piece of paperwork."), the paste box as a sheet with a soft shadow, the ledger-like Recent list, the preview as white paper on a tinted desk with a slim "Preview" header and a sheet skeleton, one authored moment when the first page settles onto the desk, and the quiet "provided by daugt" credit.
 
 **Key Characteristics:**
 - Hanken Grotesk everywhere: ExtraBold (800) for display, the wordmark and empty-state titles, Bold (700) for headings, SemiBold (600) for quiet label-like lines; JetBrains Mono only for source text.
@@ -210,7 +210,7 @@ The shared daugt scales — neutral for surfaces and chrome, primary for daugt g
 - **Gloss** (600 italic, 0.8125rem, muted): "Austrian, for a piece of paperwork." at the right of the start header.
 - **Body** (400, 0.875rem, 1.5): controls and lists; the start lead runs at 1.0625rem/1.68 with a 35rem measure.
 - **Label** (600, 0.8125rem): buttons, tabs, field keys, file tree.
-- **Status** (500, 0.75rem): the status bar and "Provided by" in the credit; the word `daugt` is Hanken Grotesk ExtraBold (800).
+- **Status** (500, 0.75rem): the status bar and "provided by" in the credit; the word `daugt` is Hanken Grotesk ExtraBold (800).
 
 ### Named Rules
 **The One Grotesque Names and Operates Rule.** Titles, the wordmark, the gloss and empty states all use Hanken Grotesk: ExtraBold (800) for display, the wordmark and empty-state titles, Bold (700) for pane and section headings, SemiBold (600) for quiet label-like lines and the gloss. Every control uses Hanken Grotesk as well; JetBrains Mono is reserved for source text.
@@ -221,7 +221,7 @@ The shared daugt scales — neutral for surfaces and chrome, primary for daugt g
 
 Desktop main screen: a 52px top bar ("Wisch" wordmark linking to the start screen, hairline divider, document title, actions right), then three panes in a grid (files 248px | fields over editor, min 340px | preview, min 380px, slightly wider), then a 32px status bar. Panes are separated by 1px hairlines, not gaps. The Fields area takes its content height up to 38vh above the editor. The preview pane has a slim header row ("Preview" at left, page count at right) over the scrollable desk; pages are at most 720px wide with 28/32/48px padding and a 24px gap.
 
-Start screen: a single centred column, max 760px wide (as on daugt.com). An 88px letterhead header holds the wordmark left and the gloss right over a bottom hairline; the main area has 60px top padding and a 3rem two-line headline; the footer is a hairline rule pairing "Provided by daugt" with "Local. No account.". Spacing steps are 4, 8, 16, 24 and 48px.
+Start screen: a single centred column, max 760px wide (as on daugt.com). An 88px letterhead header holds the wordmark left and the gloss right over a bottom hairline; the main area has 60px top padding and a 3rem two-line headline; the footer is a hairline rule pairing "provided by daugt" with "Local. No account.". Spacing steps are 4, 8, 16, 24 and 48px.
 
 At 760px and below the main screen becomes tabs (Edit / Fields / Preview) under the top bar; files move into a left sheet opened from a "Files" button; the Download label shortens to "Download"; the preview header is hidden because the active tab already names it. At 520px and below the status bar hides the agent state so save state and credit fit.
 
@@ -266,7 +266,7 @@ Gently rounded: 6px for buttons, 5px for file tree rows, 8px for the paste box a
 - **Lead and paste sheet:** two-line display headline, one plain paragraph, then the paste box as paper.
 - **Starts row:** New from template, Open folder (where supported), Try an example as secondary buttons.
 - **Recent:** Hanken Grotesk heading; empty state is one quiet line; items are ledger rows separated by hairlines that tint on hover.
-- **Footer:** hairline rule, "Provided by daugt" left, "Local. No account." right.
+- **Footer:** hairline rule, "provided by daugt" left, "Local. No account." right.
 
 ### Preview
 - **Header:** "Preview" in Hanken Grotesk 700 and the page count in tabular small type, on the desk colour with a hairline below.
@@ -282,7 +282,7 @@ Workspace and document notices are centred columns with Hanken Grotesk ExtraBold
 Save state at left ("Saved", "Saving…", "Changed outside Wisch, not saved" in red); problems appear beside it only when there are any, as a dot and "N problem(s)" in amber or red. At right: the agent state with a hollow ring, a 1px hairline divider, and the credit. The bar is 32px, pane wash, 0.75rem Hanken Grotesk.
 
 ### Credit
-"Provided by daugt" in faint ink, with "daugt" set in Hanken Grotesk ExtraBold (800) as a lowercase wordmark. It links to https://daugt.com and appears in the start footer (at 0.8125rem) and at the right of the status bar (at 0.75rem), persisting on every editor view. Hover eases both parts to ink and underlines the wordmark.
+"provided by daugt" in faint ink, with "daugt" set in Hanken Grotesk ExtraBold (800) as a lowercase wordmark. It links to https://daugt.com and appears in the start footer (at 0.8125rem) and at the right of the status bar (at 0.75rem), persisting on every editor view. Hover eases both parts to ink and underlines the wordmark.
 
 ## Do's and Don'ts
 

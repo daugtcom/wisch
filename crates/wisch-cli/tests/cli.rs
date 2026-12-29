@@ -116,7 +116,7 @@ mod overview {
         assert_eq!(run.code(), 0);
         let out = run.stdout();
         assert!(out.starts_with(&format!("Wisch {}\n", env!("CARGO_PKG_VERSION"))));
-        assert!(out.contains("Provided by daugt"));
+        assert!(out.contains("provided by daugt"));
         for command in [
             "wisch init",
             "wisch validate <file>",
