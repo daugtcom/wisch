@@ -4,6 +4,20 @@
 //! can answer them.
 use std::io::IsTerminal;
 
+/// Whether `COLORTERM` advertises 24-bit colour, as in `truecolor` or
+/// `24bit`.
+pub fn truecolor_from(colorterm: Option<&str>) -> bool {
+    colorterm.is_some_and(|value| {
+        let value = value.to_ascii_lowercase();
+        value == "truecolor" || value == "24bit"
+    })
+}
+
+/// Whether this process is talking to a truecolour terminal.
+pub fn truecolor() -> bool {
+    truecolor_from(std::env::var("COLORTERM").ok().as_deref())
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Terminal {
     /// Logo and colour on stdout.
@@ -78,5 +92,20 @@ pub fn yellow(text: &str, stderr: bool) -> String {
         styled.for_stderr().to_string()
     } else {
         styled.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::truecolor_from;
+
+    #[test]
+    fn truecolor_needs_colorterm_advertisement() {
+        assert!(truecolor_from(Some("truecolor")));
+        assert!(truecolor_from(Some("24bit")));
+        assert!(truecolor_from(Some("TrueColor")));
+        assert!(!truecolor_from(None));
+        assert!(!truecolor_from(Some("")));
+        assert!(!truecolor_from(Some("yes")));
     }
 }
