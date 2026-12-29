@@ -39,7 +39,7 @@ Autosave everywhere, about a second after typing stops. There is no save button.
 
 ## Panels
 
-- **History:** compare, restore, mark as sent.
+- **History:** save numbered or named versions with an optional note, compare, restore, and generate a changelog.
 - **Agent activity:** the agent's actions and "Undo agent edit"; see [Agents](agents.md).
 - **Conflict view:** both versions side by side when a file changed outside Wisch; see [Workspace](workspace.md).
 

@@ -15,7 +15,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio_util::{io::InspectReader, sync::CancellationToken};
-use wisch_core::agent_commands::{AgentCommands, tool_schemas};
+use wisch_core::agent_commands::{AgentCommands, tool_schemas, version_tool_schemas};
 
 const MAX_RESULT: usize = 4 * 1024 * 1024;
 const MAX_INPUT: usize = 1024 * 1024;
@@ -71,10 +71,16 @@ pub fn run(context: &Context, read_only: bool) -> Result<ExitCode> {
 }
 
 fn tools(read_only: bool) -> Result<Vec<Tool>> {
-    let mut schemas = tool_schemas();
-    let list = schemas
-        .as_array_mut()
+    let mut list = tool_schemas()
+        .as_array()
+        .cloned()
         .ok_or_else(|| Failure::new("Missing tool schemas."))?;
+    list.extend(
+        version_tool_schemas()
+            .as_array()
+            .cloned()
+            .ok_or_else(|| Failure::new("Missing version tool schemas."))?,
+    );
     list.retain(|schema| {
         !read_only
             || matches!(
@@ -85,10 +91,13 @@ fn tools(read_only: bool) -> Result<Vec<Tool>> {
                         | "get_layout_fields"
                         | "validate"
                         | "render_preview"
+                        | "list_versions"
+                        | "get_changelog"
+                        | "compare_versions"
                 )
             )
     });
-    for schema in list {
+    for schema in &mut list {
         // Older clients require an explicit object type even with anyOf.
         schema["outputSchema"]["type"] = json!("object");
         if schema["name"] == "render_preview" {
@@ -117,7 +126,8 @@ fn tools(read_only: bool) -> Result<Vec<Tool>> {
                 json!({"type":"string","description":"How to save the PDF locally."});
         }
     }
-    serde_json::from_value(schemas).map_err(|e| Failure::new(format!("Invalid tool schema: {e}")))
+    serde_json::from_value(Value::Array(list))
+        .map_err(|e| Failure::new(format!("Invalid tool schema: {e}")))
 }
 
 impl ServerHandler for Server {
@@ -207,6 +217,19 @@ impl Session {
                     "path":input["path"]
                 }})),
                 Err(e) => failure(e.to_json()),
+            };
+        }
+        let version_result = match name {
+            "list_versions" => Some(block_on(commands.list_versions(input))),
+            "get_changelog" => Some(block_on(commands.changelog(input))),
+            "compare_versions" => Some(block_on(commands.compare_versions(input))),
+            "restore_version" => Some(block_on(commands.restore_version(input))),
+            _ => None,
+        };
+        if let Some(result) = version_result {
+            return match result {
+                Ok(value) => CallToolResult::structured(json!({"ok": true, "value": value})),
+                Err(error) => failure(error.to_json()),
             };
         }
         let mut output = block_on(commands.call(name, input));

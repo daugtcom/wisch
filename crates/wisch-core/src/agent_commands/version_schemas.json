@@ -1,0 +1,266 @@
+[
+  {
+    "name": "list_versions",
+    "description": "List the saved versions of a document, newest first, and the next suggested simple version name (v1, v2, ...).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Workspace-relative path of a Markdown document, for example bids/response.md."
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "value": {
+              "type": "object",
+              "properties": {
+                "path": {"type": "string"},
+                "suggestedName": {"type": "string"},
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "createdAt": {"type": "string", "format": "date-time"},
+                      "kind": {"type": "string", "enum": ["named", "sent"]},
+                      "name": {"type": "string"},
+                      "note": {"type": "string"},
+                      "file": {"type": "string"}
+                    },
+                    "required": ["id", "createdAt", "kind", "file"]
+                  }
+                }
+              },
+              "required": ["path", "suggestedName", "versions"]
+            }
+          },
+          "required": ["ok", "value"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": false},
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "path": {"type": "string"}
+              },
+              "required": ["code"]
+            }
+          },
+          "required": ["ok", "error"]
+        }
+      ]
+    }
+  },
+  {
+    "name": "get_changelog",
+    "description": "Generate a Markdown changelog of a document's saved versions from their diffs and notes. Deterministic, local, no AI call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Workspace-relative path of a Markdown document, for example bids/response.md."
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "value": {
+              "type": "object",
+              "properties": {
+                "path": {"type": "string"},
+                "markdown": {"type": "string"},
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "name": {"type": "string"},
+                      "note": {"type": "string"},
+                      "createdAt": {"type": "string", "format": "date-time"},
+                      "kind": {"type": "string"},
+                      "initial": {"type": "boolean"},
+                      "fields": {"type": "array", "items": {"type": "object"}},
+                      "fieldsUnavailable": {"type": "boolean"},
+                      "textAdded": {"type": "number"},
+                      "textRemoved": {"type": "number"}
+                    },
+                    "required": ["id", "name", "createdAt", "initial", "fields", "fieldsUnavailable", "textAdded", "textRemoved"]
+                  }
+                }
+              },
+              "required": ["path", "markdown", "versions"]
+            }
+          },
+          "required": ["ok", "value"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": false},
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "path": {"type": "string"}
+              },
+              "required": ["code"]
+            }
+          },
+          "required": ["ok", "error"]
+        }
+      ]
+    }
+  },
+  {
+    "name": "compare_versions",
+    "description": "Compare a saved version with another saved version or with the current document. Returns changed frontmatter fields and a word-level body diff.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Workspace-relative path of a Markdown document, for example bids/response.md."
+        },
+        "from": {
+          "type": "string",
+          "description": "Saved version id or name to compare from."
+        },
+        "to": {
+          "type": "string",
+          "description": "Saved version id or name to compare with, or \"current\". Defaults to \"current\"."
+        }
+      },
+      "required": ["path", "from"],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "value": {
+              "type": "object",
+              "properties": {
+                "path": {"type": "string"},
+                "from": {"type": "object"},
+                "to": {"anyOf": [{"type": "string"}, {"type": "object"}]},
+                "fields": {"type": "array", "items": {"type": "object"}},
+                "text": {"type": "array", "items": {"type": "object"}},
+                "fieldsUnavailable": {"type": "boolean"}
+              },
+              "required": ["path", "from", "to", "fields", "text"]
+            }
+          },
+          "required": ["ok", "value"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": false},
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "path": {"type": "string"}
+              },
+              "required": ["code"]
+            }
+          },
+          "required": ["ok", "error"]
+        }
+      ]
+    }
+  },
+  {
+    "name": "restore_version",
+    "description": "Restore a document from a saved version. Requires the current version tag; stale tags are rejected and nothing is overwritten. Records a new named version and never deletes history.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Workspace-relative path of a Markdown document, for example bids/response.md."
+        },
+        "baseVersionTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "Opaque version tag from read_file or a previous write."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Version tag the edit is based on, or null to create only when absent. A mismatch returns a stale error and never overwrites."
+        },
+        "version": {
+          "type": "string",
+          "description": "Saved version id or name to restore."
+        }
+      },
+      "required": ["path", "baseVersionTag", "version"],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "value": {
+              "type": "object",
+              "properties": {
+                "path": {"type": "string"},
+                "versionTag": {"type": "string"},
+                "entry": {"type": "object"}
+              },
+              "required": ["path", "versionTag", "entry"]
+            }
+          },
+          "required": ["ok", "value"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": false},
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "path": {"type": "string"},
+                "currentVersionTag": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+              },
+              "required": ["code"]
+            }
+          },
+          "required": ["ok", "error"]
+        }
+      ]
+    }
+  }
+]

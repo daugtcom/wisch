@@ -25,11 +25,25 @@ const MARK: [&str; 10] = [
 /// looked nicer but failed on light terminals.
 const MARK_COLOR: (u8, u8, u8) = (30, 140, 36);
 
-const COMMANDS: [(&str, &str); 6] = [
+const COMMANDS: [(&str, &str); 11] = [
     ("wisch init", "Set up this folder"),
     ("wisch validate <file>", "List problems and how to fix them"),
     ("wisch render <file>", "Create the PDF"),
     ("wisch ui [file]", "Edit this folder in your web browser"),
+    ("wisch versions <file>", "List saved versions"),
+    (
+        "wisch save-version <file>",
+        "Save a version with an optional note",
+    ),
+    ("wisch changelog <file>", "Print the generated changelog"),
+    (
+        "wisch diff <file> <from> [<to>]",
+        "Compare versions or current",
+    ),
+    (
+        "wisch restore <file> <version>",
+        "Restore from a saved version",
+    ),
     ("wisch fields <layout>", "Show the fields a layout reads"),
     (
         "wisch guide",

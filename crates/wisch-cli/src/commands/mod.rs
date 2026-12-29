@@ -7,6 +7,7 @@ mod mcp;
 mod render;
 mod ui;
 mod validate;
+mod versions;
 
 use crate::cli::{Cli, Command};
 use crate::failure::Result;
@@ -65,6 +66,11 @@ pub fn run(cli: Cli, context: &Context) -> Result<ExitCode> {
         Some(Command::Fields { layout }) => fields::run(context, &layout),
         Some(Command::Guide) => guide::run(context),
         Some(Command::Ui(args)) => ui::run(context, &args),
+        Some(Command::Versions { file }) => versions::list(context, &file),
+        Some(Command::SaveVersion(args)) => versions::save(context, &args),
+        Some(Command::Changelog { file }) => versions::changelog(context, &file),
+        Some(Command::Diff(args)) => versions::diff(context, &args),
+        Some(Command::Restore(args)) => versions::restore(context, &args),
         Some(Command::Mcp { read_only }) => mcp::run(context, read_only),
         Some(Command::McpRenderWorker) => mcp::worker::run(),
     }

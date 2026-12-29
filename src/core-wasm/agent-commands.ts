@@ -299,7 +299,10 @@ export interface DocumentPathInput {
 export interface SaveVersionInput {
   path: string
   baseVersionTag: VersionTag | null
-  name: string
+  /** Omit to use the next simple version name (v1, v2, ...). */
+  name?: string
+  /** Optional note describing what changed. */
+  note?: string
 }
 
 export interface AgentCommands {

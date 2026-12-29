@@ -69,7 +69,7 @@ its own output into `target/interop/`.
 ## In the web app
 
 The web app checks and typesets with this engine only: the editor preview and
-problems list, Download PDF, Mark as sent, the settings previews, pasted AI
+problems list, Download PDF, saved versions and generated changelogs, the settings previews, pasted AI
 answers and the agent tools. `src/render/engine/` runs `Engine.run` in a
 worker. It asks for the workspace files it reads and is called again with
 them, so no other file is read, and a PDF is typeset from exactly the files
@@ -177,14 +177,14 @@ Each tool is also a method (`commands.validate(&input)`, …), and
 `render_preview` and `prepare_export` return the bytes directly.
 `tool_schemas()` is `schemas.json` in this folder, the single source of truth
 (checked against the recorded fixture).
-There is no tool for "Mark as sent": it is a human action.
+Sending and payment status belong to bookkeeping outside Wisch; agents save document versions with `save_version`. The MCP server adds the `list_versions`, `get_changelog`, `compare_versions` and `restore_version` tools from `version_schemas.json`.
 
 The other modules, for the app and the command line:
 
 | Module | Main functions |
 |---|---|
 | `workspace` | `classify_file`, `WorkspaceIndex::load`, `apply(events)`, `resolve` |
-| `history` | `record_entry`, `list_entries`, `read_entry`, `rename_document_history`, `prune_entries`, `compare_sources`, `compare_entries`, `latest_sent_entry`, `restore_entry`, `restore_field`, `restore_text_changes` |
+| `history` | `record_entry`, `list_entries`, `read_entry`, `rename_document_history`, `prune_entries`, `compare_sources`, `compare_entries`, `latest_sent_entry`, `next_version_name`, `changelog`, `changelog_markdown`, `find_version`, `restore_entry`, `restore_field`, `restore_text_changes` |
 | `sync` | `DocumentTracker` (`open`, `edit`, `apply(events)`, `save`, `resolve_conflict`), `recover_after_reconnect` |
 | `move_files` | `rename_entity`, `move_document` |
 | `templates` | `create_from_template`, `duplicate_document`, `save_as_template` |

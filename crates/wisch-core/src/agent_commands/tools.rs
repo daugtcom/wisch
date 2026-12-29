@@ -359,14 +359,29 @@ impl<S: Storage> AgentCommands<'_, S> {
         let input = input::object(input)?;
         let path = input::document_path(input)?;
         let base = input::base_version_tag(input)?;
-        let name = input
-            .get("name")
-            .and_then(Value::as_str)
-            .filter(|name| !name.trim().is_empty())
-            .ok_or_else(|| AgentError::invalid_input("name must be a non-empty string."))?;
+        let name = input::optional_string(
+            input,
+            "name",
+            true,
+            "name must be a non-empty string when given.",
+        )?;
+        let note =
+            input::optional_string(input, "note", false, "note must be a string when given.")?
+                .map(str::trim)
+                .filter(|note| !note.is_empty());
         let (source, tag) = self.read_for_edit(&path, base).await?;
+        let default_name;
+        let name = match name {
+            Some(name) => name.trim(),
+            None => {
+                let entries = crate::history::list_entries(&self.storage, &path).await?;
+                default_name = crate::history::next_version_name(&entries);
+                &default_name
+            }
+        };
         let record = Record {
             name: Some(name),
+            note,
             ..Record::new(EntryKind::Named, self.clock.now())
         };
         let (entry, changes) = plan_entry(&self.storage, &path, &source, &record).await?;

@@ -2110,7 +2110,7 @@
   },
   {
     "name": "save_version",
-    "description": "Create a named history entry (\"Save version\") for the current document source. Requires the current version tag.",
+    "description": "Create a named history entry (\"Save version\") for the current document source. Requires the current version tag. Without a name, the next simple version name (v1, v2, ...) is used.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2133,13 +2133,16 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "Name the user chooses for this version."
+          "description": "Optional name for this version. Omit to use the next simple name (v1, v2, ...)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note for this version, such as what changed."
         }
       },
       "required": [
         "path",
-        "baseVersionTag",
-        "name"
+        "baseVersionTag"
       ],
       "additionalProperties": false
     },

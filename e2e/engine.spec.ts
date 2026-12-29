@@ -154,47 +154,6 @@ test('renders an image without an extension from a dot folder', async ({ page })
   await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled({ timeout: 30_000 })
 })
 
-test('Mark as sent saves the previewed bytes', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Folder workspaces are Chromium-only')
-  // The native picker cannot be automated, so a private folder stands in for the one the user picks.
-  await page.addInitScript(() => {
-    window.showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
-  })
-  await page.goto('/')
-  await page.evaluate(async () => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder', { create: true })
-    const write = async (folder: FileSystemDirectoryHandle, name: string, data: string) => {
-      const writable = await (await folder.getFileHandle(name, { create: true })).createWritable()
-      await writable.write(data)
-      await writable.close()
-    }
-    await write(root, 'Letter.md', '---\ndate: 2026-03-04\n---\n# Letter\n')
-  })
-  await page.getByRole('button', { name: 'Open local folder' }).click()
-  await page.getByRole('link', { name: 'Letter.md' }).click()
-
-  const download = page.getByRole('button', { name: 'Download PDF' })
-  await expect(download).toBeEnabled({ timeout: 30_000 })
-  const saved = page.waitForEvent('download')
-  await download.click()
-  const downloaded = await readFile(await (await saved).path())
-
-  await page.getByRole('button', { name: 'Mark as sent' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Mark as sent' })
-  await dialog.getByLabel('Date sent').fill('2026-03-04')
-  await dialog.getByLabel('Also save the PDF next to the document').check()
-  await dialog.getByRole('button', { name: 'Mark as sent' }).click()
-  await expect(dialog).toBeHidden()
-
-  const sent = await page.evaluate(async () => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked-folder')
-    const file = await (await root.getFileHandle('Letter.2026-03-04.pdf')).getFile()
-    return Array.from(new Uint8Array(await file.arrayBuffer()))
-  })
-  expect(Buffer.from(sent).equals(downloaded)).toBe(true)
-})
-
 test('still renders offline after the app was updated', async ({ context, page }) => {
   await page.goto('/')
   await fillPasteBox(page, '# Kept\n\nAcross an update.\n')

@@ -16,6 +16,7 @@ mod restore;
 mod retention;
 mod supplied;
 mod time;
+mod versions;
 mod word_diff;
 
 pub use compare::{
@@ -28,6 +29,9 @@ pub use retention::{
 };
 pub use supplied::{Step, with_files};
 pub use time::Timestamp;
+pub use versions::{
+    ChangelogEntry, changelog, changelog_markdown, find_version, is_version, next_version_name,
+};
 
 use crate::storage::{self, Error as StorageError, Storage, Tag};
 use filekit::Change;
@@ -87,9 +91,9 @@ pub struct Entry {
     /// ISO 8601 timestamp in UTC.
     pub created_at: String,
     pub kind: Kind,
-    /// The name of a `named` entry.
+    /// The name of a `named` version (or a legacy `sent` entry).
     pub name: Option<String>,
-    /// The note of a `sent` entry, for example "Sent to Stadt Wien".
+    /// An optional note on a saved version, for example "Sent to Stadt Wien".
     pub note: Option<String>,
     /// File name inside the document's history folder.
     pub file: String,

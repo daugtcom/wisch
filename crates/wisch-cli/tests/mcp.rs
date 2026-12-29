@@ -5,7 +5,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
-use wisch_core::agent_commands::tool_schemas;
+use wisch_core::agent_commands::{tool_schemas, version_tool_schemas};
+
+fn all_schemas() -> Vec<Value> {
+    let mut schemas = tool_schemas().as_array().unwrap().clone();
+    schemas.extend(version_tool_schemas().as_array().unwrap().clone());
+    schemas
+}
 
 struct Client {
     child: Child,
@@ -173,7 +179,7 @@ fn history_failure_does_not_publish_a_document() {
 fn rejects_unknown_keys_before_dispatch() {
     let mut c = Client::start(false, false);
     c.initialize();
-    for schema in tool_schemas().as_array().unwrap() {
+    for schema in &all_schemas() {
         let name = schema["name"].as_str().unwrap();
         let result = c.call(name, json!({"unexpected":1}));
         assert_eq!(
@@ -330,7 +336,7 @@ fn current_protocol_can_list_without_initialize() {
     );
     assert_eq!(
         reply["result"]["tools"].as_array().map(Vec::len),
-        Some(12),
+        Some(16),
         "{reply}"
     );
     client.close();
@@ -342,8 +348,8 @@ fn all_tools_and_recovery_from_bad_calls() {
     c.initialize();
     let list = c.request("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 12);
-    for (tool, schema) in tools.iter().zip(tool_schemas().as_array().unwrap()) {
+    assert_eq!(tools.len(), 16);
+    for (tool, schema) in tools.iter().zip(all_schemas().iter()) {
         assert_eq!(tool["name"], schema["name"]);
         assert_eq!(tool["inputSchema"], schema["inputSchema"]);
         assert_eq!(tool["outputSchema"]["type"], "object");
@@ -391,10 +397,52 @@ fn all_tools_and_recovery_from_bad_calls() {
             .len(),
         2
     );
-    c.ok(
+    let v1 = c.ok(
         "save_version",
-        json!({"path":"a.md","baseVersionTag":last["versionTag"],"name":"Draft"}),
+        json!({"path":"a.md","baseVersionTag":last["versionTag"],"note":"First draft"}),
     );
+    assert_eq!(v1["entry"]["name"], "v1");
+    assert_eq!(v1["entry"]["note"], "First draft");
+    let listed = c.ok("list_versions", json!({"path":"a.md"}));
+    assert_eq!(listed["suggestedName"], "v2");
+    assert_eq!(listed["versions"].as_array().unwrap().len(), 1);
+    let second = c.ok(
+        "write_document",
+        json!({"path":"a.md","baseVersionTag":last["versionTag"],"content":"---\ntitle: Offer\n---\nHello again\n"}),
+    );
+    let v2 = c.ok(
+        "save_version",
+        json!({"path":"a.md","baseVersionTag":second["versionTag"],"name":"v2","note":"Second draft"}),
+    );
+    assert_eq!(v2["entry"]["name"], "v2");
+    let changelog = c.ok("get_changelog", json!({"path":"a.md"}));
+    let markdown = changelog["markdown"].as_str().unwrap();
+    assert!(markdown.contains("## v1 ("), "{markdown}");
+    assert!(markdown.contains("Note: First draft"), "{markdown}");
+    assert!(markdown.contains("## v2 ("), "{markdown}");
+    assert!(markdown.contains("Note: Second draft"), "{markdown}");
+    assert!(markdown.contains("`title` added"), "{markdown}");
+    assert!(markdown.contains("Text: +"), "{markdown}");
+    let compared = c.ok("compare_versions", json!({"path":"a.md","from":"v1"}));
+    assert_eq!(compared["to"], "current");
+    assert!(
+        compared["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "title")
+    );
+    let restored = c.ok(
+        "restore_version",
+        json!({"path":"a.md","baseVersionTag":second["versionTag"],"version":"v1"}),
+    );
+    assert!(
+        restored["entry"]["name"]
+            .as_str()
+            .unwrap()
+            .starts_with("Restored from")
+    );
+    assert_eq!(c.ok("read_file", doc.clone())["content"], "Bye\n");
     assert_eq!(c.ok("validate", doc.clone())["canExport"], true);
     let preview = c.call("render_preview", doc.clone());
     assert_eq!(preview["content"][1]["mimeType"], "image/jpeg", "{preview}");
@@ -424,7 +472,7 @@ fn read_only_hides_and_refuses_every_write_including_history() {
     c.initialize();
     let list = c.request("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 8);
     for name in [
         "write_file",
         "create_document",
@@ -433,6 +481,7 @@ fn read_only_hides_and_refuses_every_write_including_history() {
         "replace_text",
         "save_version",
         "prepare_export",
+        "restore_version",
     ] {
         assert!(!tools.iter().any(|t| t["name"] == name));
         let reply = c.request(

@@ -1,14 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import { useState } from 'react'
-import type { HistoryEntry } from '../core-wasm/history'
 import { AgentActivityList } from './agent/AgentControls'
 import type { AgentActivityEntry } from './agent/bridge'
 import { Credit } from './Credit'
 import { HistoryIcon } from './icons'
 import { ProblemsPopover } from './ProblemsPopover'
 import type { Problem } from './problems'
-import { sentEntryDate } from './sent'
 import type { SaveState } from './useDocument'
 import { Preferences, useT } from './preferences'
 
@@ -118,12 +116,10 @@ function AgentRunStats({ activity }: { activity: NonNullable<AgentStatus['activi
   )
 }
 
-export function StatusBar({ workspace, problems, save, sent, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem, onOpenHistory }: {
+export function StatusBar({ workspace, problems, save, agent, problemsOpen = false, onProblemsOpenChange, onSelectProblem, onOpenHistory }: {
   workspace?: string
   problems?: readonly Problem[]
   save?: SaveState
-  /** Latest `sent` history entry, shown as "Sent <date>". */
-  sent?: HistoryEntry | null
   agent?: AgentStatus
   problemsOpen?: boolean
   onProblemsOpenChange?: (open: boolean) => void
@@ -158,11 +154,6 @@ export function StatusBar({ workspace, problems, save, sent, agent, problemsOpen
               align="start"
             />
           </Popover.Root>
-        )}
-        {sent && (
-          <span className="status-sent" title={sent.note ?? sent.name}>
-            {sentEntryDate(sent) ? t(`Sent ${sentEntryDate(sent)}`, `Gesendet am ${sentEntryDate(sent)}`) : t('Sent', 'Gesendet')}
-          </span>
         )}
         {onOpenHistory && (
           <button
