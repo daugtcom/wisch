@@ -13,7 +13,6 @@
   ],
   "optionalDependencies": {
     "@daugt/wisch-darwin-arm64": "0.1.0",
-    "@daugt/wisch-darwin-x64": "0.1.0",
     "@daugt/wisch-linux-arm64": "0.1.0",
     "@daugt/wisch-linux-x64": "0.1.0",
     "@daugt/wisch-windows-x64": "0.1.0"

@@ -1,4 +1,4 @@
-//! Generic Markdown directives (`::pagebreak`, `:::signatures` … `:::`,
+//! Generic Markdown directives (`::pagebreak`, `::qr`, `:::signatures` … `:::`,
 //! `:name[label]`), which the `markdown` crate does not parse.
 //!
 //! Before parsing, each block directive line is replaced by a token made of

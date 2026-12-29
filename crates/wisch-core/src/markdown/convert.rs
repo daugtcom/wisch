@@ -331,6 +331,7 @@ impl<'a> Converter<'a> {
     fn render_leaf(&mut self, directive: &Directive) -> String {
         match directive.name.as_str() {
             "pagebreak" => "#pagebreak()".into(),
+            "qr" => self.render_qr(directive),
             "signature" => {
                 let message = "Directive \"::signature\" is only valid inside \":::signatures\"; content kept as text.";
                 self.report("warning", "unknown-directive", message, directive.line);
@@ -342,6 +343,70 @@ impl<'a> Converter<'a> {
                 self.render_label(directive)
             }
         }
+    }
+
+    /// A QR code directive. The matrix is generated on this machine and drawn
+    /// as vector rectangles by `#wisch-qr`, which the pipeline provides.
+    fn render_qr(&mut self, directive: &Directive) -> String {
+        let attribute = |name: &str| {
+            directive
+                .attributes
+                .get(name)
+                .map(|value| directives::unescape_attribute(value))
+        };
+        let value = attribute("value").unwrap_or_default();
+        if value.trim().is_empty() {
+            let message = "Directive \"::qr\" requires a non-empty \"value\".";
+            self.report("error", "qr-missing-value", message, directive.line);
+            return escape_text("⟨qr: missing value⟩", false);
+        }
+        let size = match crate::qr::parse_size(attribute("size").as_deref()) {
+            Ok(size) => size,
+            Err(error) => {
+                self.report(
+                    "error",
+                    "qr-invalid-size",
+                    &format!("Directive \"::qr\": {error}"),
+                    directive.line,
+                );
+                crate::qr::DEFAULT_SIZE_MM
+            }
+        };
+        let matrix = match crate::qr::encode(&value) {
+            Ok(matrix) => matrix,
+            Err(error) => {
+                let (code, marker) = match &error {
+                    crate::qr::EncodeError::TooLong { .. } => {
+                        ("qr-value-too-long", "⟨qr: value too long⟩")
+                    }
+                    _ => ("qr-invalid-value", "⟨qr: invalid value⟩"),
+                };
+                self.report(
+                    "error",
+                    code,
+                    &format!("Directive \"::qr\": {error}"),
+                    directive.line,
+                );
+                return escape_text(marker, false);
+            }
+        };
+        let rows: Vec<String> = matrix
+            .rows()
+            .iter()
+            .map(|row| crate::theme::string(row))
+            .collect();
+        let mut arguments = vec![
+            format!("({})", rows.join(", ")),
+            format!("width: {}", crate::qr::typst_length(size)),
+        ];
+        let label = attribute("label");
+        if let Some(label) = label.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+            arguments.push(format!("label: {}", crate::theme::string(label)));
+        }
+        if is_link(&value) {
+            arguments.push(format!("address: {}", crate::theme::string(&value)));
+        }
+        format!("#wisch-qr({})", arguments.join(", "))
     }
 
     /// The label of a directive, as inline Markdown.
@@ -557,6 +622,14 @@ fn indent_lines(text: &str, prefix: &str) -> String {
 
 fn render_image(path: &str) -> String {
     format!("#image({}, width: 100%)", string(path))
+}
+
+/// Whether a `::qr` value is a link whose address is printed below the code.
+fn is_link(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    ["http://", "https://", "mailto:", "tel:"]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
 }
 
 fn signature(directive: &Directive) -> String {

@@ -7,7 +7,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 
 const PLATFORMS = {
-  darwin: { arm64: '@daugt/wisch-darwin-arm64', x64: '@daugt/wisch-darwin-x64' },
+  darwin: { arm64: '@daugt/wisch-darwin-arm64' },
   linux: { arm64: '@daugt/wisch-linux-arm64', x64: '@daugt/wisch-linux-x64' },
   win32: { x64: '@daugt/wisch-windows-x64' },
 };

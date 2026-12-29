@@ -14,7 +14,6 @@ import path from 'node:path';
 const PLATFORMS = {
   darwin: {
     arm64: '@daugt/wisch-darwin-arm64',
-    x64: '@daugt/wisch-darwin-x64',
   },
   linux: {
     arm64: '@daugt/wisch-linux-arm64',
@@ -32,7 +31,7 @@ const pkgName = PLATFORMS[system]?.[cpu];
 if (!pkgName) {
   process.stderr.write(
     `wisch: unsupported platform ${system}/${cpu}\n` +
-      'wisch supports macOS (arm64/x64), Linux (x64/arm64) and Windows (x64).\n',
+      'wisch supports macOS (arm64), Linux (x64/arm64) and Windows (x64).\n',
   );
   process.exit(1);
 }

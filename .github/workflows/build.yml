@@ -48,8 +48,6 @@ jobs:
         include:
           - os: macos-latest
             triplet: aarch64-apple-darwin
-          - os: macos-15-intel
-            triplet: x86_64-apple-darwin
           - os: ubuntu-22.04
             triplet: x86_64-unknown-linux-gnu
           - os: ubuntu-22.04-arm
@@ -91,7 +89,6 @@ jobs:
         run: |
           case "${{ matrix.triplet }}" in
             aarch64-apple-darwin) asset="wisch-darwin-arm64" ;;
-            x86_64-apple-darwin) asset="wisch-darwin-x64" ;;
             x86_64-unknown-linux-gnu) asset="wisch-linux-x64" ;;
             aarch64-unknown-linux-gnu) asset="wisch-linux-arm64" ;;
             x86_64-pc-windows-msvc) asset="wisch-windows-x64" ;;
@@ -152,9 +149,9 @@ jobs:
           find "$RUNNER_TEMP/wisch-artifacts" -type f -name 'daugt-wisch-*.tgz' -exec cp {} dist/npm/ \;
           cp "$RUNNER_TEMP/wisch-artifacts/wisch-x86_64-unknown-linux-gnu-ubuntu-22.04/wisch-${WISCH_VERSION}.tgz" dist/npm/
           find "$RUNNER_TEMP/wisch-artifacts" -type f -name SHA256SUMS -exec cat {} + | sort -k2 > dist/SHA256SUMS
-          test "$(find dist/direct -type f | wc -l)" -eq 5
-          test "$(find dist/npm -type f -name '*.tgz' | wc -l)" -eq 6
-          test "$(wc -l < dist/SHA256SUMS)" -eq 5
+          test "$(find dist/direct -type f | wc -l)" -eq 4
+          test "$(find dist/npm -type f -name '*.tgz' | wc -l)" -eq 5
+          test "$(wc -l < dist/SHA256SUMS)" -eq 4
           (cd dist/direct && sha256sum -c ../SHA256SUMS)
       - name: Upload assembled release folder
         uses: actions/upload-artifact@v7
@@ -169,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel, ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
+        os: [macos-latest, ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -205,7 +202,6 @@ jobs:
             macOS)
               case "$(uname -m)" in
                 arm64) native="$root/npm/daugt-wisch-darwin-arm64-${WISCH_VERSION}.tgz" ;;
-                x86_64) native="$root/npm/daugt-wisch-darwin-x64-${WISCH_VERSION}.tgz" ;;
                 *) echo "Unsupported macOS architecture: $(uname -m)"; exit 1 ;;
               esac
               ;;

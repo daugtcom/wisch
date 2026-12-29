@@ -30,7 +30,6 @@ node packaging/npm/stage-packages.js --version "$VERSION" --out "$WORK/dist"
 
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) native="daugt-wisch-darwin-arm64-$VERSION.tgz"; native_pkg="@daugt/wisch-darwin-arm64" ;;
-  Darwin-x86_64) native="daugt-wisch-darwin-x64-$VERSION.tgz"; native_pkg="@daugt/wisch-darwin-x64" ;;
   Linux-x86_64) native="daugt-wisch-linux-x64-$VERSION.tgz"; native_pkg="@daugt/wisch-linux-x64" ;;
   Linux-aarch64|Linux-arm64) native="daugt-wisch-linux-arm64-$VERSION.tgz"; native_pkg="@daugt/wisch-linux-arm64" ;;
   MINGW*|MSYS*|CYGWIN*) native="daugt-wisch-windows-x64-$VERSION.tgz"; native_pkg="@daugt/wisch-windows-x64" ;;

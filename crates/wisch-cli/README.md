@@ -191,8 +191,8 @@ The npm starter package `wisch@<version>` is a pure JavaScript starter with
 optional dependencies for the native binary per platform. On installation,
 npm picks only the matching optional dependency. The native packages are
 scoped as `@daugt/wisch-<platform>` (`@daugt/wisch-darwin-arm64`,
-`@daugt/wisch-darwin-x64`, `@daugt/wisch-linux-arm64`,
-`@daugt/wisch-linux-x64`, `@daugt/wisch-windows-x64`); the `@daugt` npm
+`@daugt/wisch-linux-arm64`, `@daugt/wisch-linux-x64`,
+`@daugt/wisch-windows-x64`); the `@daugt` npm
 scope and the `wisch` starter name must be verified and owned before
 publication.
 
