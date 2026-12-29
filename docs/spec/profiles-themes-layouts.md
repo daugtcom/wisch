@@ -31,7 +31,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/5#issuecomm
 
 ## Layout
 
-- A Typst file. Built-in: `plain`, `letter`, `proposal`, `agreement`, `invoice`. Custom layouts live in the workspace and can be written and previewed by agents.
+- A Typst file. Built-in: `plain`, `letter`, `proposal`, `agreement`, `invoice`. Custom layouts live in the workspace and can be written and previewed by agents. A custom layout opts into the invoice calculation and checks with `capabilities: [invoice]` in its field declaration header; declaring `items[].vat_rate` alone does not.
 - Each layout declares the document fields and profile fields it reads, with types and whether each is required.
 - Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing.
 - Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes.
@@ -56,6 +56,7 @@ The built-in `invoice` layout prints an invoice from document fields and the sel
 | `items[]` | Required, at least one item. Each item has `description`, `quantity`, `unit_price` and `vat_rate` (all required); `amount` is optional and, when set, must equal the calculated rounded line amount. |
 | `reverse_charge` | Boolean, default `false`. See [Reverse charge](#reverse-charge). |
 | `payment_terms` | Optional free text below the totals. |
+| `payment_qr` | Boolean, default `true`. Print the automatic EPC payment QR code next to the payment terms when the profile has an IBAN. |
 | `currency` | Default `EUR`; printed with every amount. |
 | `subtotal`, `tax`, `total` | Optional numeric or formula fields. The shared calculation supplies them; if the document sets them too, they must match exactly or export is blocked. |
 | `tax_rate` | Optional legacy document-level rate. It must match the single item VAT rate, and is an error when items have several rates. |
@@ -67,10 +68,11 @@ The built-in `invoice` layout prints an invoice from document fields and the sel
 One shared calculation in `crates/wisch-core/src/invoice.rs` computes every amount from the items. The layout only formats the results; it never calculates tax or totals itself. The computed values are also available to document placeholders: each item's `amount`, `vat_breakdown` (rows of `rate`, `net`, `tax`, `gross`), `subtotal`, `tax` and `total`.
 
 - Exact decimal arithmetic throughout.
-- Each line net is `quantity × unit_price` rounded to whole cents, half away from zero (same rule as formula `round`). An explicit item `amount` must round to the same cents.
+- Each line net is `quantity × unit_price` rounded to whole cents, half away from zero (same rule as formula `round`). An explicit item `amount` must round to the same cents. Unit prices keep at least two decimals and every decimal the value has (0.335 prints as `0.335`, not `0.34`), so the printed unit price times the printed quantity matches the printed line amount.
+- Calculated amounts must be representable as finite JSON numbers. A value that overflows that range blocks export with `invoice-amount-range` instead of silently printing zero.
 - Net amounts are grouped by VAT rate. VAT is calculated once per rate on the rate's net sum and rounded to whole cents, half away from zero. Gross is net plus VAT. Rates with the same value share a group; groups print in ascending rate order.
 - Totals are the sums of the per-rate net, VAT and gross amounts.
-- The `vat_breakdown` is derived and not written back to the document. If a document sets `subtotal`, `tax` or `total` (for example with frontmatter formulas), a mismatch blocks export with an `invoice-total-mismatch` error and the layout uses the calculated values for preview.
+- The `vat_breakdown` is derived and not written back to the document. Before frontmatter formulas run, the shared calculation derives the item amounts and totals and injects them where the document leaves `items[].amount`, `subtotal`, `tax` or `total` out. Formulas can therefore use them directly, for example `deposit: =total / 2`. If the document sets `subtotal`, `tax` or `total` itself (as a number or formula), its value stays in place for formula evaluation and a mismatch with the shared calculation blocks export with an `invoice-total-mismatch` error; the layout uses the calculated values for preview. A formula that defines `total` in terms of itself is reported as a `formula-cycle` and also blocks export.
 - If an older document has no `items[].vat_rate`, the shared calculation is incomplete and export is blocked by `missing-required-field`. The preview still shows the item amounts and falls back to the document's own `subtotal`, `tax`, `total` values so existing invoices do not crash.
 
 ### Reverse charge
@@ -82,16 +84,26 @@ Set `reverse_charge: true` for supplies where the EU business recipient owes the
 - VAT is always zero and the layout prints a single net total without a VAT line or VAT amount.
 - The layout prints the note in the document language: German "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge) …" or English "Reverse charge: VAT is accounted for by the recipient …", with the Directive and § 11(1a) UStG reference. French, Spanish and Italian have matching translations; other languages fall back to English.
 
+### Payment QR code
+
+When the profile has an IBAN and `payment_qr` is not `false`, the invoice layout prints an EPC QR code ("Zahlen mit Code", GiroCode) beside the payment terms, with the account holder, IBAN, amount and reference as text. A `::payment-qr` directive in the body replaces the automatic code (never a second code), and overrides `amount` and `reference`; the account (`profile.account_holder` or `profile.name`, `profile.iban`, `profile.bic`) cannot be overridden in the document. `payment_qr: false` turns the automatic code off; an explicit directive still prints.
+
+The payload follows EPC069-12 version 002: service tag `BCD`, version `002`, character set `1` (UTF-8, so umlauts round-trip), `SCT`, BIC (optional, empty when the profile has none), account holder, IBAN without spaces, amount `EUR` with two decimals, empty purpose and structured reference, and the reference as unstructured remittance information (invoice numbers are generally not ISO 11649 creditor references). Lines are separated by LF and the payload ends with the last non-empty line. The code uses error correction level M and at most QR version 13.
+
+Euro only: another currency such as `currency: USD` gets no code and a warning (`payment-qr-unsupported-currency`), without blocking export. Export is blocked when the account holder is missing or over 70 characters, the IBAN is missing or invalid, the BIC is present but invalid, the amount is missing, not a number, zero, negative or outside 0.01 to 999999999.99, the reference is over 140 characters, or the text needs a QR code beyond version 13 (`payment-qr-*` errors; automatic code problems have `source: layout` and a field path, directive problems have the directive line).
+
 ### Export checks
 
-With the built-in invoice layout (or a workspace copy that declares `items[].vat_rate`), export is blocked when:
+With the built-in invoice layout (or a workspace layout that opts in with `capabilities: [invoice]` in its declaration header), export is blocked when:
 
 - `number`, a required recipient/profile field, or a needed VAT ID is missing or blank (including `profile.name`, `profile.address`, `profile.vat_id`, `recipient.name`, `recipient.address`, and `recipient.vat_id` on reverse charge);
 - `date` is invalid or `due_date` is missing, invalid or before `date`;
 - neither `service_date` nor a complete `service_period` (`start` and `end`) is given, the period has only one end, or the end is before the start (`missing-service-date`, `invoice-service-period`);
 - an item is missing, has no `vat_rate`, has a VAT rate outside 0–100, or an explicit `amount` disagrees with quantity × unit price (`invoice-no-items`, `invoice-vat-rate`, `invoice-line-amount-mismatch`);
+- a calculated item amount, VAT breakdown entry or total is too large to represent as a finite number (`invoice-amount-range`);
 - document totals or legacy `tax_rate` disagree with the shared calculation (`invoice-total-mismatch`, `invoice-tax-rate-mismatch`);
-- `recipient.vat_id` has an invalid format (`invalid-recipient-vat-id`), or reverse charge is inconsistent (see above).
+- `recipient.vat_id` has an invalid format (`invalid-recipient-vat-id`), or reverse charge is inconsistent (see above);
+- the automatic payment QR code cannot be built from the profile or invoice (see [Payment QR code](#payment-qr-code)).
 
 All are errors with `source: layout` and a `location.field` path, so they block export and appear in the Problems list.
 

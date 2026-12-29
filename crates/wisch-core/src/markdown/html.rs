@@ -88,6 +88,29 @@ impl<'a> Html<'a> {
                         out
                     }
                 }
+                "payment-qr" => {
+                    let attribute = |name: &str| {
+                        directive
+                            .attributes
+                            .get(name)
+                            .map(|value| super::directives::unescape_attribute(value))
+                            .unwrap_or_default()
+                    };
+                    let mut out =
+                        String::from("<div class=\"payment-qr\"><strong>Payment QR code</strong>");
+                    for (label, key) in [("Amount", "amount"), ("Reference", "reference")] {
+                        let value = attribute(key);
+                        let value = value.trim();
+                        if !value.is_empty() {
+                            out.push_str("<br>\n");
+                            out.push_str(label);
+                            out.push_str(": ");
+                            out.push_str(&escape(value));
+                        }
+                    }
+                    out.push_str("</div>\n");
+                    out
+                }
                 "signature" => {
                     let lines: String = ["name", "role", "party"]
                         .iter()

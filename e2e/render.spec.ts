@@ -153,7 +153,41 @@ test('an invoice renders per-rate VAT, sender details and bank details', async (
     '739.90 EUR',
     '4,439.40 EUR',
     'IBAN: AT61 1904 3002 3457 3201',
+    'PAY WITH CODE',
+    'Account holder: Daugt GmbH',
+    'IBAN: AT611904300234573201',
+    'Amount: 4,439.40 EUR',
+    'Reference: 2026-014',
   ]) expect(invoice).toContain(part)
+})
+
+test('the automatic payment QR code can be turned off with payment_qr: false', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const source = SPEC_EXAMPLES['invoice.md'].replace(
+    'payment_terms:',
+    'payment_qr: false\npayment_terms:',
+  )
+  await pasteDocument(page, source)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const invoice = await pdfText(await downloadPdf(page))
+  expect(invoice).not.toContain('PAY WITH CODE')
+  expect(invoice).not.toContain('Reference: 2026-014')
+  expect(invoice).toContain('BANK DETAILS')
+})
+
+test('a ::payment-qr directive replaces the automatic code and overrides its fields', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const source = SPEC_EXAMPLES['invoice.md'].replace(
+    'Total: {{ total | money }}\n',
+    'Total: {{ total | money }}\n\n::payment-qr{amount="100" reference="Deposit"}\n',
+  )
+  await pasteDocument(page, source)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const invoice = await pdfText(await downloadPdf(page))
+  expect(invoice.match(/PAY WITH CODE/g)).toHaveLength(1)
+  expect(invoice).toContain('Amount: 100.00 EUR')
+  expect(invoice).toContain('Reference: Deposit')
+  expect(invoice).not.toContain('Reference: 2026-014')
 })
 
 test('a German reverse charge invoice prints both VAT IDs and no VAT total', async ({ page }) => {

@@ -18,6 +18,7 @@ pub mod markdown;
 pub mod move_files;
 pub mod paper;
 mod paths;
+pub mod payment_qr;
 pub mod pipeline;
 pub mod placeholders;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]

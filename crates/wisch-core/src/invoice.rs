@@ -24,15 +24,37 @@ fn decimal(value: &Value) -> Option<Decimal> {
 }
 
 /// A Decimal as a JSON number in the same shape formulas store results:
-/// whole numbers as integers, everything else as a finite float.
-fn json_number(value: &Decimal) -> Value {
+/// whole numbers as integers, everything else as a finite float. `None` when
+/// the amount cannot be represented as a finite number, so callers report a
+/// blocking diagnostic instead of silently writing zero.
+fn json_number(value: &Decimal) -> Option<Value> {
     let text = value.normalized().to_plain_string();
-    let float: f64 = text.parse().unwrap_or(0.0);
-    if float.fract() == 0.0 && float.abs() < 9_007_199_254_740_992.0 {
-        json!(float as i64)
-    } else {
-        Value::Number(serde_json::Number::from_f64(float).unwrap_or_else(|| 0.into()))
+    let float: f64 = text.parse().ok()?;
+    if !float.is_finite() {
+        return None;
     }
+    if float.fract() == 0.0 && float.abs() < 9_007_199_254_740_992.0 {
+        Some(json!(float as i64))
+    } else {
+        serde_json::Number::from_f64(float).map(Value::Number)
+    }
+}
+
+fn number_or_problem(
+    value: &Decimal,
+    path: &str,
+    what: &str,
+    diagnostics: &mut Vec<Value>,
+) -> Option<Value> {
+    let number = json_number(value);
+    if number.is_none() {
+        diagnostics.push(problem(
+            "invoice-amount-range",
+            format!("{what} is too large to represent as a number."),
+            path,
+        ));
+    }
+    number
 }
 
 /// Formats a Decimal for a human-readable diagnostic.
@@ -63,10 +85,12 @@ fn date_string(value: Option<&Value>) -> Option<&str> {
         .filter(|text| is_calendar_date(text))
 }
 
-/// Whether a layout declaration asks for the invoice calculation. The
-/// built-in invoice layout (and copies of it) declare `items[].vat_rate`.
+/// Whether a layout declaration opts into the invoice calculation by listing
+/// the `invoice` capability (`capabilities: [invoice]` in its comment header).
+/// Declaring `items[].vat_rate` alone is not enough; proposal or other custom
+/// layouts can have a VAT rate without becoming invoices.
 pub fn applies(declaration: &Value) -> bool {
-    declaration.pointer("/fields/items/of/vat_rate").is_some()
+    crate::layouts::has_capability(declaration, "invoice")
 }
 
 struct Group {
@@ -123,13 +147,22 @@ pub fn apply(data: &Value) -> Value {
                             &path("amount"),
                         ));
                     }
-                    if let Some(slot) = output
-                        .pointer_mut(&format!("/items/{index}"))
-                        .and_then(Value::as_object_mut)
+                    match number_or_problem(&line, &path("amount"), "Item amount", &mut diagnostics)
                     {
-                        slot.insert("amount".into(), json_number(&line));
+                        Some(number) => {
+                            if let Some(slot) = output
+                                .pointer_mut(&format!("/items/{index}"))
+                                .and_then(Value::as_object_mut)
+                            {
+                                slot.insert("amount".into(), number);
+                            }
+                            Some(line)
+                        }
+                        None => {
+                            complete = false;
+                            None
+                        }
                     }
-                    Some(line)
                 }
                 _ => {
                     complete = false;
@@ -197,6 +230,7 @@ pub fn apply(data: &Value) -> Value {
                     .unwrap_or(std::cmp::Ordering::Equal)
             });
             let mut breakdown = Vec::new();
+            let mut breakdown_ok = true;
             let mut subtotal = Decimal::zero();
             let mut tax = Decimal::zero();
             for group in &groups {
@@ -206,12 +240,32 @@ pub fn apply(data: &Value) -> Value {
                 let gross = net.clone() + group_tax.clone();
                 subtotal += net.clone();
                 tax += group_tax.clone();
-                breakdown.push(json!({
-                    "rate": json_number(&group.rate),
-                    "net": json_number(&net),
-                    "tax": json_number(&group_tax),
-                    "gross": json_number(&gross),
-                }));
+                match (
+                    json_number(&group.rate),
+                    json_number(&net),
+                    json_number(&group_tax),
+                    json_number(&gross),
+                ) {
+                    (Some(rate), Some(net), Some(group_tax), Some(gross)) => {
+                        breakdown.push(json!({
+                            "rate": rate,
+                            "net": net,
+                            "tax": group_tax,
+                            "gross": gross,
+                        }));
+                    }
+                    _ => {
+                        breakdown_ok = false;
+                        diagnostics.push(problem(
+                            "invoice-amount-range",
+                            format!(
+                                "The VAT breakdown for rate {} is too large to represent as a number.",
+                                shown(&group.rate)
+                            ),
+                            "vat_breakdown",
+                        ));
+                    }
+                }
             }
             let subtotal = round_cents(&subtotal);
             let tax = round_cents(&tax);
@@ -220,11 +274,29 @@ pub fn apply(data: &Value) -> Value {
             check_total(data, "tax", &tax, "VAT total", &mut diagnostics);
             check_total(data, "total", &total, "gross total", &mut diagnostics);
             check_tax_rate(data, &groups, &mut diagnostics);
+            let subtotal_number = number_or_problem(
+                &subtotal,
+                "subtotal",
+                "The invoice net total",
+                &mut diagnostics,
+            );
+            let tax_number =
+                number_or_problem(&tax, "tax", "The invoice VAT total", &mut diagnostics);
+            let total_number =
+                number_or_problem(&total, "total", "The invoice gross total", &mut diagnostics);
             if let Some(object) = output.as_object_mut() {
-                object.insert("vat_breakdown".into(), Value::Array(breakdown));
-                object.insert("subtotal".into(), json_number(&subtotal));
-                object.insert("tax".into(), json_number(&tax));
-                object.insert("total".into(), json_number(&total));
+                if breakdown_ok {
+                    object.insert("vat_breakdown".into(), Value::Array(breakdown));
+                }
+                if let Some(number) = subtotal_number {
+                    object.insert("subtotal".into(), number);
+                }
+                if let Some(number) = tax_number {
+                    object.insert("tax".into(), number);
+                }
+                if let Some(number) = total_number {
+                    object.insert("total".into(), number);
+                }
                 if reverse_charge {
                     object.insert("reverse_charge".into(), json!(true));
                 }

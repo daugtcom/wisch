@@ -11,8 +11,8 @@ use crate::assets::{self, Assets, ReadError, Workspace};
 use crate::render::Project;
 use crate::workspace::{self, Entry, Kind};
 use crate::{
-    diagnostics, document, formulas, invoice, layouts, markdown, placeholders, profile, settings,
-    theme,
+    diagnostics, document, formulas, invoice, layouts, markdown, payment_qr, placeholders, profile,
+    settings, theme,
 };
 use serde_json::{Map, Value, json};
 
@@ -72,6 +72,70 @@ const QR: &str = r##"#let wisch-qr(rows, width: 35mm, label: none, address: none
   })
 )
 "##;
+
+/// EPC payment QR code with its printed account, amount and reference text.
+/// Account holder, IBAN, amount and reference are always printed beside the
+/// code, which stays black on white with a quiet zone in every theme.
+const PAYMENT_QR: &str = r##"#let wisch-payment-qr(data, width: 35mm) = block(
+  breakable: false,
+  grid(
+    columns: (width, 1fr),
+    column-gutter: 6mm,
+    align: (left + top, left + top),
+    wisch-qr(data.rows, width: width),
+    {
+      text(size: 0.75em, weight: "bold", tracking: 0.06em, upper(data.title))
+      v(2mm)
+      set text(size: 0.9em)
+      for row in data.details {
+        text([#row.at(0): #row.at(1)])
+        linebreak()
+      }
+    },
+  ),
+)
+"##;
+
+fn value_text(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+fn payment_qr_context(
+    computed: &Value,
+    profile: &Value,
+    locale: &str,
+    currency: &Value,
+) -> payment_qr::Context {
+    payment_qr::Context {
+        locale: locale.to_owned(),
+        name: profile
+            .get("account_holder")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        iban: profile
+            .get("iban")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        bic: profile
+            .get("bic")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        currency: currency
+            .as_str()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned),
+        amount: value_text(computed.get("total")),
+        reference: value_text(computed.get("number")),
+    }
+}
 
 pub struct Input<'a> {
     pub workspace: &'a dyn Workspace,
@@ -338,6 +402,85 @@ fn theme_files(id: &str, theme: &Value) -> assets::ThemeFiles {
     }
 }
 
+/// Whether the document left a derived invoice field out (missing, null or
+/// blank), so the shared calculation can supply it to formulas.
+fn omitted(value: Option<&Value>) -> bool {
+    value.is_none_or(is_blank)
+}
+
+/// Copy derived invoice values (`subtotal`, `tax`, `total`, item `amount`)
+/// into formula input where the document did not set those fields itself.
+/// Returns whether anything changed.
+fn inject_invoice_values(base: &Value, derived: &Value, target: &mut Value) -> bool {
+    let mut changed = false;
+    for field in ["subtotal", "tax", "total"] {
+        if omitted(base.get(field))
+            && let (Some(value), Some(object)) = (derived.get(field), target.as_object_mut())
+            && object.get(field) != Some(value)
+        {
+            object.insert(field.to_owned(), value.clone());
+            changed = true;
+        }
+    }
+    if let (Some(base_items), Some(derived_items), Some(target_items)) = (
+        base.get("items").and_then(Value::as_array),
+        derived.get("items").and_then(Value::as_array),
+        target.get_mut("items").and_then(Value::as_array_mut),
+    ) {
+        for ((base_item, derived_item), target_item) in base_items
+            .iter()
+            .zip(derived_items)
+            .zip(target_items.iter_mut())
+        {
+            if omitted(base_item.get("amount"))
+                && let (Some(value), Some(object)) =
+                    (derived_item.get("amount"), target_item.as_object_mut())
+                && object.get("amount") != Some(value)
+            {
+                object.insert("amount".into(), value.clone());
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+
+fn formula_diagnostics(result: &Value) -> Vec<Value> {
+    result["diagnostics"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|d| {
+            json!({
+                "severity": d["severity"],
+                "code": d["code"],
+                "message": d["message"],
+                "source": "formula",
+                "location": {"field": d["path"]}
+            })
+        })
+        .collect()
+}
+
+fn invoice_diagnostics(result: &Value) -> Vec<Value> {
+    result["diagnostics"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|d| {
+            json!({
+                "severity": d["severity"],
+                "code": d["code"],
+                "message": d["message"],
+                "source": "layout",
+                "location": {"field": d["path"]}
+            })
+        })
+        .collect()
+}
+
 /// Run every check and conversion for a document.
 pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let path = document_path(input.path)?;
@@ -421,52 +564,61 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let theme_id = settings["theme"].as_str().unwrap_or("classic").to_owned();
     let loaded_theme = load_theme(input, &entries, &theme_id);
 
-    let formula_result = formulas::compute(&with_document_dates(data, input.today));
-    let mut computed = formula_result["data"].clone();
-    let formula_problems: Vec<Value> = formula_result["diagnostics"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .map(|d| json!({"severity": d["severity"], "code": d["code"], "message": d["message"], "source": "formula", "location": {"field": d["path"]}}))
-        .collect();
-
     // The invoice layout uses one shared core calculation for line amounts,
     // per-VAT-rate totals and the reverse charge checks (see invoice.rs).
+    // Calculate it from the items first, inject the derived totals into data
+    // where the document omits them, then evaluate formulas so formulas can
+    // reference `subtotal`, `tax`, `total` and item `amount`. Explicit totals
+    // or total formulas stay in place, are evaluated with the rest, and are
+    // checked against the shared calculation afterwards; a formula that
+    // defines `total` in terms of itself is a normal `formula-cycle`. If item
+    // formulas change the items, repeat once with the new derived totals.
+    let base = with_document_dates(data, input.today);
+    let applies_invoice = invoice::applies(&declaration);
+    let mut computed = base.clone();
+    let mut formula_problems: Vec<Value> = Vec::new();
     let mut invoice_problems: Vec<Value> = Vec::new();
-    if invoice::applies(&declaration) {
-        let result = invoice::apply(&computed);
-        invoice_problems = result["diagnostics"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .map(|d| {
-                json!({
-                    "severity": d["severity"],
-                    "code": d["code"],
-                    "message": d["message"],
-                    "source": "layout",
-                    "location": {"field": d["path"]}
-                })
-            })
-            .collect();
-        computed = result["data"].clone();
+    if applies_invoice {
+        let mut current = base.clone();
+        for _ in 0..3 {
+            let seed = invoice::apply(&current);
+            let mut seeded = current.clone();
+            inject_invoice_values(&base, &seed["data"], &mut seeded);
+            let formula_result = formulas::compute(&seeded);
+            formula_problems = formula_diagnostics(&formula_result);
+            let result = invoice::apply(&formula_result["data"]);
+            invoice_problems = invoice_diagnostics(&result);
+            computed = result["data"].clone();
+            let mut probe = seeded;
+            if !inject_invoice_values(&base, &computed, &mut probe) {
+                break;
+            }
+            current = computed.clone();
+        }
+    } else {
+        let formula_result = formulas::compute(&base);
+        formula_problems = formula_diagnostics(&formula_result);
+        computed = formula_result["data"].clone();
     }
 
+    let document_currency = effective_currency(&declaration, &computed, &profile_data);
+    let locale = settings["locale"].as_str().unwrap_or("en-GB").to_owned();
+    let payment_context =
+        payment_qr_context(&computed, &render_profile, &locale, &document_currency);
     let fill = placeholders::fill(
         body,
         &json!({
             "data": computed,
             "profile": render_profile,
             "locale": settings["locale"],
-            "currency": effective_currency(&declaration, &computed, &profile_data)
+            "currency": document_currency
         }),
     );
     let markdown_text = fill["markdown"].as_str().unwrap_or_default().to_owned();
     let placeholder_problems = shift_lines(&fill["diagnostics"], body_start - 1);
 
-    let converted = markdown::to_typst(&markdown_text);
+    let (converted, has_explicit_payment_qr) =
+        markdown::to_typst_with_payment(&markdown_text, &payment_context);
     let markdown_problems =
         diagnostics::adapt("markdown", &converted["diagnostics"], body_start, "");
     let field_problems = layouts::validate(&declaration, &computed, &render_profile);
@@ -493,6 +645,41 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         })
         .collect();
 
+    // The built-in invoice layout gets its payment QR code automatically when
+    // the profile has an IBAN, unless the document turns it off or brings its
+    // own `::payment-qr` directive.
+    let mut payment_qr_problems: Vec<Value> = Vec::new();
+    let payment_qr_enabled = !matches!(computed.get("payment_qr"), Some(Value::Bool(false)));
+    let profile_has_iban = render_profile
+        .get("iban")
+        .and_then(Value::as_str)
+        .is_some_and(|iban| !iban.trim().is_empty());
+    if invoice::applies(&declaration)
+        && payment_qr_enabled
+        && !has_explicit_payment_qr
+        && profile_has_iban
+    {
+        let result = payment_qr::resolve(&payment_context, None, None);
+        payment_qr_problems = result
+            .problems
+            .iter()
+            .map(|problem| {
+                json!({
+                    "severity": problem.severity.as_str(),
+                    "code": problem.code,
+                    "message": problem.message,
+                    "source": "layout",
+                    "location": {"field": problem.field}
+                })
+            })
+            .collect();
+        if let Some(code) = &result.code
+            && let Some(object) = computed.as_object_mut()
+        {
+            object.insert("payment_qr_code".into(), code.data());
+        }
+    }
+
     let theme_assets = loaded_theme
         .theme
         .as_ref()
@@ -512,6 +699,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         layout_problems,
         field_problems,
         json!(profile_problems),
+        json!(payment_qr_problems),
         loaded_theme.problems,
         media_problems,
     ]);
@@ -640,22 +828,32 @@ pub fn compose(analysis: &Analysis) -> Project {
         .or(layouts::builtin_source("plain"))
         .unwrap_or_default();
     let paper = analysis.settings["paper"].as_str().unwrap_or("a4");
+    // Layouts that draw a payment QR code call the helper from the main file
+    // scope, where it is available before and after the body include.
+    let main_helpers = if layout.contains("wisch-payment-qr(") {
+        format!("{QR}{PAYMENT_QR}")
+    } else {
+        String::new()
+    };
     let main = [
         theme::preamble(&theme, paper),
         format!("#let doc = {}\n", typst_value(&doc)),
         format!("#let profile = {}\n", typst_value(&profile)),
+        main_helpers,
         layout.to_owned(),
     ]
     .concat();
     let body = crate::assets::rewrite_image_paths(&analysis.typst, &analysis.assets.path_map);
-    let qr = if analysis.typst.contains("#wisch-qr(") {
+    let body_payment_qr = analysis.typst.contains("#wisch-payment-qr(");
+    let qr = if analysis.typst.contains("#wisch-qr(") || body_payment_qr {
         QR
     } else {
         ""
     };
+    let payment = if body_payment_qr { PAYMENT_QR } else { "" };
     Project {
         main,
-        body: format!("{SIGNATURES}{qr}{body}\n"),
+        body: format!("{SIGNATURES}{qr}{payment}{body}\n"),
         files,
         fonts: analysis.assets.fonts.clone(),
     }
