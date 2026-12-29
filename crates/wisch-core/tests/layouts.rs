@@ -117,8 +117,12 @@ fn builtin_layouts() {
                 "title",
                 "number",
                 "date",
+                "service_date",
+                "service_period.*",
+                "due_date",
                 "recipient.*",
                 "currency",
+                "reverse_charge",
                 "items",
                 "tax_rate",
                 "subtotal",
@@ -151,6 +155,18 @@ fn builtin_layouts() {
             let items = &declaration["fields"]["items"]["of"];
             assert_eq!(items["description"]["required"], true);
             assert_eq!(items["amount"]["required"], false);
+        }
+        if id == "invoice" {
+            let items = &declaration["fields"]["items"]["of"];
+            assert_eq!(items["vat_rate"]["required"], true);
+            assert_eq!(declaration["fields"]["number"]["required"], true);
+            assert_eq!(declaration["fields"]["due_date"]["required"], true);
+            assert_eq!(
+                declaration["fields"]["recipient"]["fields"]["address"]["required"],
+                true
+            );
+            assert_eq!(declaration["profile"]["vat_id"]["required"], true);
+            assert_eq!(declaration["profile"]["address"]["required"], true);
         }
     }
 }

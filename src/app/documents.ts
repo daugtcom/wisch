@@ -1,6 +1,7 @@
 import { readText, writeText, type StorageProvider } from '../storage'
 import { loadCore } from '../core-wasm'
 import exampleLetter from './starters/example-letter.md?raw'
+import invoice from './starters/invoice.md?raw'
 import letter from './starters/letter.md?raw'
 import nda from './starters/nda.md?raw'
 import { fileNameFor } from './preview-source'
@@ -15,6 +16,7 @@ export const EXAMPLE_PATH = 'Example letter.md'
 export const STARTER_TEMPLATES = [
   { id: 'letter', label: 'Letter', source: letter },
   { id: 'nda', label: 'Mutual NDA', source: nda },
+  { id: 'invoice', label: 'Invoice', source: invoice },
 ] as const
 
 export type StarterTemplate = typeof STARTER_TEMPLATES[number]

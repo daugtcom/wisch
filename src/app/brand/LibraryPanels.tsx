@@ -28,7 +28,7 @@ export function layoutDescription(id: BuiltinLayoutId, t: T): string {
     case 'letter': return t('Letterhead with logo and sender address, the recipient block, date, an optional subject and the body.', 'Briefkopf mit Logo und Absenderadresse, Empfängerblock, Datum, optionalem Betreff und dem Text.')
     case 'proposal': return t('Title over an accent rule, “Prepared for” and date, the body with pricing tables and a signature line.', 'Titel über einer Akzentlinie, „Erstellt für“ und Datum, der Text mit Preistabellen und eine Unterschriftszeile.')
     case 'agreement': return t('Centred title, both parties side by side, the term, numbered sections and two signature lines.', 'Zentrierter Titel, beide Parteien nebeneinander, die Laufzeit, nummerierte Abschnitte und zwei Unterschriftszeilen.')
-    case 'invoice': return t('Sender, number and date, the billing address, an items table with subtotal, tax and total, and payment terms.', 'Absender, Nummer und Datum, Rechnungsadresse, eine Positionstabelle mit Zwischensumme, Steuer und Gesamtbetrag sowie Zahlungsbedingungen.')
+    case 'invoice': return t('Sender with VAT ID, number, invoice and service dates, due date, billing address, items with VAT rates, VAT totals per rate or reverse charge, payment terms and bank details.', 'Absender mit USt-IdNr., Nummer, Rechnungs- und Leistungsdatum, Fälligkeitsdatum, Rechnungsadresse, Positionen mit Steuersätzen, Steuerbeträge je Satz oder Reverse Charge, Zahlungsbedingungen und Bankverbindung.')
   }
 }
 

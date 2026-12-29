@@ -26,6 +26,7 @@ export function layoutSampleSource(options: SampleLetterOptions, draft: string):
         : '# Project overview\n\nThe Orchard spring collection opens in April.\n\n## Deliverables\n\n- Visual identity\n- Printed stationery'
   return [
     '---', `title: ${title}`, 'date: 2026-03-12',
+    'service_date: 2026-03-10', 'due_date: 2026-03-26',
     options.profile && `profile: ${JSON.stringify(options.profile)}`,
     options.theme && `theme: ${JSON.stringify(options.theme)}`,
     options.layout && `layout: ${JSON.stringify(options.layout)}`,
@@ -35,9 +36,8 @@ export function layoutSampleSource(options: SampleLetterOptions, draft: string):
     'number: "2026-042"',
     'currency: EUR',
     'items:',
-    '  - { description: Visual identity, quantity: 1, unit_price: 800, amount: 800 }',
-    '  - { description: Stationery, quantity: 2, unit_price: 100, amount: 200 }',
-    'subtotal: 1000', 'tax_rate: 20', 'tax: 200', 'total: 1200',
+    '  - { description: Visual identity, quantity: 1, unit_price: 800, vat_rate: 20 }',
+    '  - { description: Stationery, quantity: 2, unit_price: 100, vat_rate: 20 }',
     'payment_terms: Payment due within 14 days.',
     '---', body,
   ].filter(Boolean).join('\n')

@@ -41,7 +41,7 @@ test('built-in layouts are listed, previewed read-only and copied into the works
   await expect(page.getByText('layout: invoice')).toBeVisible()
   const source = page.getByRole('textbox', { name: 'Layout source' })
   await expect(source).toHaveAttribute('aria-readonly', 'true')
-  await expect.poll(() => editorText(source)).toContain('payment_terms')
+  await expect.poll(() => editorText(source)).toContain('due_date')
   await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
 
   await page.getByRole('button', { name: 'Copy to workspace' }).click()

@@ -11,7 +11,8 @@ use crate::assets::{self, Assets, ReadError, Workspace};
 use crate::render::Project;
 use crate::workspace::{self, Entry, Kind};
 use crate::{
-    diagnostics, document, formulas, layouts, markdown, placeholders, profile, settings, theme,
+    diagnostics, document, formulas, invoice, layouts, markdown, placeholders, profile, settings,
+    theme,
 };
 use serde_json::{Map, Value, json};
 
@@ -421,7 +422,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let loaded_theme = load_theme(input, &entries, &theme_id);
 
     let formula_result = formulas::compute(&with_document_dates(data, input.today));
-    let computed = formula_result["data"].clone();
+    let mut computed = formula_result["data"].clone();
     let formula_problems: Vec<Value> = formula_result["diagnostics"]
         .as_array()
         .map(Vec::as_slice)
@@ -430,13 +431,36 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         .map(|d| json!({"severity": d["severity"], "code": d["code"], "message": d["message"], "source": "formula", "location": {"field": d["path"]}}))
         .collect();
 
+    // The invoice layout uses one shared core calculation for line amounts,
+    // per-VAT-rate totals and the reverse charge checks (see invoice.rs).
+    let mut invoice_problems: Vec<Value> = Vec::new();
+    if invoice::applies(&declaration) {
+        let result = invoice::apply(&computed);
+        invoice_problems = result["diagnostics"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .map(|d| {
+                json!({
+                    "severity": d["severity"],
+                    "code": d["code"],
+                    "message": d["message"],
+                    "source": "layout",
+                    "location": {"field": d["path"]}
+                })
+            })
+            .collect();
+        computed = result["data"].clone();
+    }
+
     let fill = placeholders::fill(
         body,
         &json!({
             "data": computed,
             "profile": render_profile,
             "locale": settings["locale"],
-            "currency": currency(&computed, &profile_data)
+            "currency": effective_currency(&declaration, &computed, &profile_data)
         }),
     );
     let markdown_text = fill["markdown"].as_str().unwrap_or_default().to_owned();
@@ -482,6 +506,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         json!(workspace_problems),
         settings_problems,
         json!(formula_problems),
+        json!(invoice_problems),
         placeholder_problems,
         markdown_problems,
         layout_problems,
@@ -556,6 +581,22 @@ fn currency(data: &Value, profile: &Value) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// The document's or profile's currency. Invoice layouts also honour their
+/// declared `currency` default (EUR), so amounts always print a currency.
+fn effective_currency(declaration: &Value, data: &Value, profile: &Value) -> Value {
+    let chosen = currency(data, profile);
+    if !is_blank(&chosen) {
+        return chosen;
+    }
+    if invoice::applies(declaration) {
+        return declaration
+            .pointer("/fields/currency/default")
+            .cloned()
+            .unwrap_or(Value::Null);
+    }
+    Value::Null
+}
+
 /// The Typst project for an analysed document: `main.typ` holds the theme
 /// preamble, `doc`, `profile` and the layout; `body.typ` the converted body,
 /// which the layout includes.
@@ -587,8 +628,11 @@ pub fn compose(analysis: &Analysis) -> Project {
     let profile = analysis.profile.clone().unwrap_or_else(|| json!({}));
     let profile = profile::with_defaults(&profile);
     // Layouts read the currency from `doc`, like `money` does.
-    if doc["currency"].is_null() && doc.is_object() {
-        doc["currency"] = currency(&doc, &profile);
+    if doc.is_object() {
+        let chosen = effective_currency(&analysis.declaration, &doc, &profile);
+        if !is_blank(&chosen) {
+            doc["currency"] = chosen;
+        }
     }
     let layout = analysis
         .layout_source

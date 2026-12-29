@@ -77,3 +77,5 @@ The reserved top-level `date` uses today's local date when missing, null or blan
 - A string value starting with `=` is a formula. Formula computation runs first; a string that still starts with `=` after computation is a failed formula, reported by the formula module and skipped here. A layout can therefore require a computed field such as `total`.
 
 Every validation diagnostic has `source: 'layout'` and `location: { field: "recipient.name" }` (or `profile.name`). Both codes are errors and block export (see [Diagnostics](diagnostics.md)).
+
+The built-in `invoice` layout also opts into the shared invoice calculation in `crates/wisch-core/src/invoice.rs` by declaring `items[].vat_rate`. For those layouts the pipeline adds the computed `items[].amount`, `vat_breakdown`, `subtotal`, `tax` and `total` to the document data before placeholder filling and rendering, and reports additional `source: 'layout'` diagnostics for missing service dates, reverse charge rules, VAT rates, line amounts and mismatched totals (see [Invoices](profiles-themes-layouts.md#invoices)). The layout formats these computed values and never recalculates them.

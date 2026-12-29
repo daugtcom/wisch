@@ -8,6 +8,7 @@ pub mod diagnostics;
 pub mod document;
 pub mod formulas;
 pub mod history;
+pub mod invoice;
 mod js;
 #[cfg(target_arch = "wasm32")]
 pub mod js_storage;

@@ -191,7 +191,7 @@ fn analyze(
     profile: &Value,
 ) -> Result<pipeline::Analysis, Box<dyn std::error::Error>> {
     let source = format!(
-        "---\nprofile: daugt\nlayout: {layout}\ntitle: Test\ndate: 2026-12-21\nrecipient:\n  name: Customer\ncounterparty:\n  name: Other\nitems:\n  - description: Work\n    quantity: 1\n    unit_price: 100\nsubtotal: 100\ntotal: 100\n---\nHello.\n"
+        "---\nprofile: daugt\nlayout: {layout}\ntitle: Test\nnumber: \"2026-001\"\ndate: 2026-12-21\nservice_date: 2026-12-15\ndue_date: 2027-01-04\nrecipient:\n  name: Customer\n  address: Customer Street 1\ncounterparty:\n  name: Other\nitems:\n  - description: Work\n    quantity: 1\n    unit_price: 100\n    vat_rate: 20\nsubtotal: 100\ntax: 20\ntotal: 120\n---\nHello.\n"
     );
     let mut workspace = BTreeMap::new();
     workspace.insert(
@@ -282,7 +282,7 @@ fn old_profile_with_only_bank_text_still_analyzes_and_renders_unchanged() {
         "theme": "classic",
         "bank": "IBAN AT611904300234573201\nBIC DEUTDEFF"
     });
-    for layout in ["invoice", "letter", "proposal", "plain"] {
+    for layout in ["letter", "proposal", "plain"] {
         let analysis = analyze(layout, &old).expect("analyze");
         assert!(analysis.can_export, "{layout}: {:?}", analysis.diagnostics);
         let diagnostics = analysis.diagnostics.as_array().cloned().unwrap_or_default();
@@ -298,4 +298,25 @@ fn old_profile_with_only_bank_text_still_analyzes_and_renders_unchanged() {
             "{layout}"
         );
     }
+    // The invoice layout now prints sender VAT ID and address, so its clear
+    // missing-field messages block export instead of silently omitting them.
+    let invoice = analyze("invoice", &old).expect("analyze");
+    assert!(!invoice.can_export);
+    let diagnostics = invoice.diagnostics.as_array().cloned().unwrap_or_default();
+    let missing: Vec<&str> = diagnostics
+        .iter()
+        .filter(|d| d["code"] == "missing-required-field")
+        .filter_map(|d| d["location"]["field"].as_str())
+        .collect();
+    assert!(missing.contains(&"profile.vat_id"), "{missing:?}");
+    assert!(
+        !diagnostics.iter().any(|d| d["source"] == "profile"),
+        "the old free-text bank field is not validated"
+    );
+    let project = pipeline::compose(&invoice);
+    assert!(
+        project
+            .main
+            .contains("\"bank\": \"IBAN AT611904300234573201\\nBIC DEUTDEFF\"")
+    );
 }

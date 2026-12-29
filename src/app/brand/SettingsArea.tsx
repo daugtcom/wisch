@@ -405,7 +405,7 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
     name: builtinThemeDefinition(themeId)!.name,
   }))
   const layoutBuiltins = builtinLayoutIds().map(layoutId => ({ id: layoutId, name: layoutLabel(layoutId, t) }))
-  const templateBuiltins = STARTER_TEMPLATES.map(item => ({ id: item.id, name: t(item.label, item.id === 'nda' ? 'Gegenseitige NDA' : 'Brief') }))
+  const templateBuiltins = STARTER_TEMPLATES.map(item => ({ id: item.id, name: t(item.label, item.id === 'nda' ? 'Gegenseitige NDA' : item.id === 'invoice' ? 'Rechnung' : 'Brief') }))
 
   const builtinRows = {
     themes: (
@@ -703,7 +703,9 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
         reference={`templates/${starter.id}.md`}
         description={starter.id === 'nda'
           ? t('A mutual non-disclosure agreement with blanks for the other party and the term. It uses the agreement layout.', 'Eine gegenseitige Geheimhaltungsvereinbarung mit Lücken für die andere Partei und die Laufzeit. Sie nutzt das Layout Vereinbarung.')
-          : t('A short business letter with blanks for the recipient and subject. It uses the letter layout.', 'Ein kurzer Geschäftsbrief mit Lücken für Empfänger und Betreff. Er nutzt das Layout Brief.')}
+          : starter.id === 'invoice'
+            ? t('An invoice with blanks for its number, dates, recipient and items. It uses the invoice layout, VAT calculation and sender details from the profile.', 'Eine Rechnung mit Lücken für Nummer, Daten, Empfänger und Positionen. Sie nutzt das Layout Rechnung, die Umsatzsteuerberechnung und die Absenderdaten aus dem Profil.')
+            : t('A short business letter with blanks for the recipient and subject. It uses the letter layout.', 'Ein kurzer Geschäftsbrief mit Lücken für Empfänger und Betreff. Er nutzt das Layout Brief.')}
         note={t('Starters ship with Wisch. Copy one into templates/ to use it for new documents; the copy is yours to edit, rename or delete.', 'Startvorlagen gehören zu Wisch. Kopiere eine nach templates/, um daraus neue Dokumente zu erstellen; die Kopie kannst du bearbeiten, umbenennen oder löschen.')}
         copyLabel={t('Copy to templates', 'In die Vorlagen kopieren')}
         copying={copying === `template:${starter.id}`}
