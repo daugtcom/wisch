@@ -7,7 +7,7 @@
 // mise.toml on PATH. wasm-opt comes from the binaryen dev dependency, or from
 // WASM_OPT.
 import { execFileSync } from 'node:child_process'
-import { readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -41,16 +41,23 @@ function checkedBindgen() {
 
 export function buildWasmModule(variant) {
   const { out, name, cargo, bindgen } = wasmModules[variant]
-  // Every variant is written to the same file, so bindgen follows each build.
+  // Build into a temporary folder and swap it in at the end, so a dev server
+  // or browser never sees a half-written module while this runs.
+  const temp = `${out}.build-${process.pid}`
+  rmSync(temp, { recursive: true, force: true })
   run('cargo', ['build', '--locked', '-p', 'wisch-core', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm', ...cargo])
-  rmSync(out, { recursive: true, force: true })
-  run(checkedBindgen(), ['--target', 'web', '--out-dir', out, '--out-name', name, ...bindgen,
+  run(checkedBindgen(), ['--target', 'web', '--out-dir', temp, '--out-name', name, ...bindgen,
     'target/wasm32-unknown-unknown/wasm/wisch_core.wasm'])
   // Cargo already optimizes for size. Strip metadata after wasm-bindgen.
-  const binary = `${out}/${name}_bg.wasm`
+  const binary = `${temp}/${name}_bg.wasm`
   run(process.env.WASM_OPT ?? `${root}/node_modules/.bin/wasm-opt`, ['-O0', '--strip-debug', '--strip-producers', '--enable-bulk-memory',
     '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-multivalue', '--enable-reference-types',
     '--enable-mutable-globals', binary, '-o', binary])
+  const old = `${out}.old-${process.pid}`
+  rmSync(old, { recursive: true, force: true })
+  if (existsSync(out)) renameSync(out, old)
+  renameSync(temp, out)
+  rmSync(old, { recursive: true, force: true })
 }
 
 /** Build the modules the app ships. */
