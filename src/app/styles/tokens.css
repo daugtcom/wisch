@@ -1,74 +1,114 @@
-/* Literata (titles) and Manrope (controls), self-hosted. Licenses beside the files. */
+/* Hanken Grotesk (titles and controls) and JetBrains Mono (source text), self-hosted.
+   Licences sit beside the files in src/app/fonts/. */
 @font-face {
-  font-family: 'Literata';
+  font-family: 'Hanken Grotesk';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 900;
-  src: url(../fonts/literata-latin-ext-opsz-normal.woff2) format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 100 900;
+  src: url(../fonts/hanken-grotesk-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1CD-1D4, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237, U+259, U+272, U+2C7, U+2DD, U+2F5-2F6, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E44-1E45, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB, U+20B1, U+20B3-20B4, U+20B8, U+20BD;
 }
 
 @font-face {
-  font-family: 'Literata';
+  font-family: 'Hanken Grotesk';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 900;
-  src: url(../fonts/literata-latin-opsz-normal.woff2) format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 100 900;
+  src: url(../fonts/hanken-grotesk-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
 }
 
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'JetBrains Mono';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url(../fonts/manrope-latin-ext-wght-normal.woff2) format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 100 800;
+  src: url(../fonts/jetbrains-mono-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+134-151, U+154-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+1E6-1E7, U+1EA-1EB, U+1F4-1F5, U+1FC-1FF, U+218-21B, U+232-233, U+237, U+259, U+2B9-2BA, U+2BC, U+2C7, U+2C9, U+2DD, U+2F3, U+2F7, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB, U+20AE, U+20BD, U+20BF, U+2113;
 }
 
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'JetBrains Mono';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url(../fonts/manrope-latin-wght-normal.woff2) format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 100 800;
+  src: url(../fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
 }
 
 :root {
   color-scheme: light;
 
-  --font-title: 'Literata', Georgia, serif;
-  --font-ui: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  --font-code: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-title: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-ui: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-code: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* daugt.com ground and ink, with a second neutral layer for panes. */
-  --ground: #f8f9f5;
-  --pane: #f1f4ed;
+  /* daugt brand scales. Fixed in both themes; light and dark pick opposite ends. */
+  --neutral-50: #f8f9f5;
+  --neutral-100: #e4e7e0;
+  --neutral-200: #d6ddd1;
+  --neutral-300: #c0c6bc;
+  --neutral-400: #acb0a8;
+  --neutral-500: #8b9289;
+  --neutral-600: #70796d;
+  --neutral-700: #575f55;
+  --neutral-800: #3b403a;
+  --neutral-900: #232521;
+  --neutral-950: #161815;
+
+  --primary-50: #f1f9f1;
+  --primary-100: #dbecdc;
+  --primary-200: #bad6bc;
+  --primary-300: #99c09c;
+  --primary-400: #7aa97c;
+  --primary-500: #668f64;
+  --primary-600: #4d7f51;
+  --primary-700: #3e6b45;
+  --primary-800: #325238;
+  --primary-900: #263a2b;
+  --primary-950: #18241a;
+
+  --accent-50: #f3f6ff;
+  --accent-100: #dee8ff;
+  --accent-200: #b8caf7;
+  --accent-300: #93abef;
+  --accent-400: #7292ec;
+  --accent-500: #5278e5;
+  --accent-600: #3960d0;
+  --accent-700: #284daf;
+  --accent-800: #1f3d8c;
+  --accent-900: #172d65;
+  --accent-950: #0f1d40;
+
+  /* Light aliases: Wisch's semantic tokens mapped onto the brand scales. */
+  --ground: var(--neutral-50);
+  /* A quiet step between ground and neutral-100, like the old pane. */
+  --pane: color-mix(in oklab, var(--neutral-50) 62%, var(--neutral-100));
   --raised: #ffffff;
-  --sunken: #e6ebe1;
-  --ink: #263a2b;
-  --muted: #526253;
-  --faint: #627062;
-  --line: #d6ddd1;
-  --line-strong: #b9c4b3;
-  --hover: #e8ede3;
-  --selected: #dde6d7;
-  --selection: #cbdcc4;
+  --sunken: var(--neutral-100);
+  --ink: var(--primary-900);
+  --muted: var(--neutral-700);
+  /* Between neutral-600 and -700 so small faint text still clears 4.5:1 on the pane. */
+  --faint: color-mix(in oklab, var(--neutral-700) 78%, var(--neutral-600));
+  --line: var(--neutral-200);
+  --line-strong: var(--neutral-300);
+  --hover: var(--neutral-100);
+  --selected: var(--neutral-200);
+  --selection: var(--primary-200);
 
   /* The folded-strip mark: front faces in ink, back faces a quieter green. */
   --mark-front: var(--ink);
   --mark-back: #7e957f;
 
-  /* Draft blue stays for agent edits. */
-  --accent: #1f3d8c;
-  --accent-soft: #e3e8f5;
+  /* Draft blue stays for agent edits and focus. */
+  --accent: var(--accent-800);
+  --accent-soft: var(--accent-100);
 
-  /* daugt green: focus rings, placeholders and fields. */
-  --field: #3e6b45;
-  --field-soft: #e4ece0;
-  --focus: var(--field);
-  --focus-soft: var(--field-soft);
+  /* daugt green: fields and placeholders. */
+  --field: var(--primary-700);
+  --field-soft: var(--primary-100);
+  --focus: var(--accent);
+  --focus-soft: var(--accent-soft);
   --stamp-soft: var(--focus-soft);
 
   --error: #b3261e;
@@ -77,7 +117,7 @@
   --warning-soft: #f7ecd4;
 
   /* The preview is white paper on a tinted desk; a sheet in the hand (paste box) sits on it too. */
-  --desk: #e1e7dc;
+  --desk: var(--neutral-100);
   --paper: #ffffff;
   --paper-filter: none;
   --paper-shadow: 0 0 0 1px rgb(38 58 43 / 0.04), 0 1px 2px rgb(38 58 43 / 0.10), 0 10px 26px -8px rgb(38 58 43 / 0.16);
@@ -98,41 +138,45 @@
 }
 
 :root[data-theme='dark'] {
-    color-scheme: dark;
-    --ground: #141a16;
-    --pane: #19201b;
-    --raised: #212a23;
-    --sunken: #0f1411;
-    --ink: #e2e9de;
-    --muted: #a9b6a7;
-    --faint: #8d9b8b;
-    --line: #2d3830;
-    --line-strong: #435146;
-    --hover: #243027;
-    --selected: #2b392e;
-    --selection: #34503b;
+  color-scheme: dark;
+  /* Dark stays quiet: every surface and line is a shade of the neutral scale, so
+     the only hue left is the meaning-bearing --field green and the draft-blue --accent.
+     The scale steps alone are too far apart for the chrome layers, so panes, hovers
+     and hairlines sit between two neighbouring steps. */
+  --ground: var(--neutral-950);
+  --pane: color-mix(in oklab, var(--neutral-950) 70%, var(--neutral-900));
+  --raised: var(--neutral-900);
+  --sunken: color-mix(in srgb, var(--neutral-950) 73%, #000);
+  --ink: var(--neutral-100);
+  --muted: var(--neutral-400);
+  --faint: var(--neutral-500);
+  --line: color-mix(in oklab, var(--neutral-900) 62%, var(--neutral-800));
+  --line-strong: color-mix(in oklab, var(--neutral-800) 70%, var(--neutral-700));
+  --hover: color-mix(in oklab, var(--neutral-900) 84%, var(--neutral-800));
+  --selected: color-mix(in oklab, var(--neutral-900) 62%, var(--neutral-800));
+  --selection: color-mix(in oklab, var(--neutral-900) 48%, var(--neutral-800));
 
-    --mark-back: #6e8470;
+  --mark-back: var(--neutral-600);
 
-    --accent: #93abef;
-    --accent-soft: #1f2840;
+  --accent: var(--accent-300);
+  --accent-soft: var(--accent-950);
 
-    --field: #9cc69f;
-    --field-soft: #1f2e22;
-    --focus: var(--field);
-    --focus-soft: var(--field-soft);
-    --stamp-soft: var(--focus-soft);
+  --field: var(--primary-300);
+  --field-soft: var(--primary-950);
+  --focus: var(--accent);
+  --focus-soft: var(--accent-soft);
+  --stamp-soft: var(--focus-soft);
 
-    --error: #f2948a;
-    --error-soft: #3a1f1c;
-    --warning: #e7bb63;
-    --warning-soft: #352a14;
+  --error: #f2948a;
+  --error-soft: #3a1f1c;
+  --warning: #e7bb63;
+  --warning-soft: #352a14;
 
-    --desk: #0c110e;
-    --paper: #ffffff;
-    --paper-filter: brightness(0.84) contrast(1.03) sepia(0.04);
-    --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.5), 0 14px 32px -8px rgb(0 0 0 / 0.55);
-    --sheet-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.5);
+  --desk: color-mix(in oklab, var(--neutral-950) 78%, #000);
+  --paper: #ffffff;
+  --paper-filter: brightness(0.84) contrast(1.03) sepia(0.04);
+  --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.5), 0 14px 32px -8px rgb(0 0 0 / 0.55);
+  --sheet-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.5);
 
-    --popup-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+  --popup-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
 }

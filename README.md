@@ -6,7 +6,7 @@ Deutsch: **Jeder Wisch ein Meisterwerk.**
 
 Wisch turns plain text into properly typeset PDFs, consistently — by hand or through an AI assistant. Write a letter, proposal or agreement in Markdown, apply a reusable profile and theme, and download a PDF directly in the browser. Files stay plain files in a workspace you own; nothing needs an account.
 
-Provided by [daugt](https://daugt.com) · `wisch.daugt.com`
+provided by [daugt](https://daugt.com) · `wisch.daugt.com`
 
 English is the primary interface language. Document language is independent of it.
 

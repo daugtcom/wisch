@@ -41,6 +41,7 @@ import { useDocument, type ReplaceResult } from './useDocument'
 import { useMediaQuery } from './useMediaQuery'
 import { usePreview, type PreviewDoc } from './usePreview'
 import { useWorkspace } from './useWorkspace'
+import { LoadingScreen } from './LoadingScreen'
 import { WischMark } from './WischMark'
 import { WorkspaceStorage } from './workspace-storage'
 import { BROWSER_WORKSPACE } from './workspaces'
@@ -87,10 +88,16 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
       </WorkspaceStorage>
     )
   }
+  if (workspace.status === 'loading') {
+    return (
+      <Frame>
+        <LoadingScreen label={t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')} />
+      </Frame>
+    )
+  }
   return (
     <Frame>
       <div className="notice">
-        {workspace.status === 'loading' && <p className="notice-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>}
         {workspace.status === 'needs-permission' && (
           <>
             <h1 className="notice-title">{t(`Allow access to “${workspace.name}”`, `Zugriff auf „${workspace.name}“ erlauben`)}</h1>

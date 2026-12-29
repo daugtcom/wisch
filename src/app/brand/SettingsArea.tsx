@@ -16,6 +16,7 @@ import {
 } from '../documents'
 import { copyBuiltinLayout, type BrandKind } from '../settings-actions'
 import { DefaultsIcon, LayoutIcon, ProfileIcon, TemplateIcon, ThemeIcon } from '../icons'
+import { LoadingScreen } from '../LoadingScreen'
 import { PickerSelect } from '../PickerSelect'
 import { useT } from '../preferences'
 import { WischMark } from '../WischMark'
@@ -121,10 +122,16 @@ export function SettingsArea({ ws, tab, id, builtin }: { ws: string; tab?: Setti
       </WorkspaceStorage>
     )
   }
+  if (workspace.status === 'loading') {
+    return (
+      <SettingsFrame>
+        <LoadingScreen label={t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')} />
+      </SettingsFrame>
+    )
+  }
   return (
     <SettingsFrame>
       <div className="notice">
-        {workspace.status === 'loading' && <p className="notice-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>}
         {workspace.status === 'needs-permission' && (
           <>
             <h1 className="notice-title">{t(`Allow access to “${workspace.name}”`, `Zugriff auf „${workspace.name}“ erlauben`)}</h1>

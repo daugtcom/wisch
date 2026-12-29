@@ -38,7 +38,7 @@ const COMMANDS: [(&str, &str); 6] = [
 ];
 
 const TAGLINE: &str = "Plain text. Proper paperwork.";
-const CREDIT: &str = "Provided by daugt";
+const CREDIT: &str = "provided by daugt";
 
 pub fn home(decorated: bool) -> String {
     let version = env!("CARGO_PKG_VERSION");

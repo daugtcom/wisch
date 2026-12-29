@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
   const ui = Boolean(process.env.WISCH_UI)
   return {
     build: ui ? { outDir: 'dist-ui' } : {},
+    // Rebuilding the WASM or the app writes into these folders; watching them
+    // only reloads the page in a loop while the build is running.
+    server: { watch: { ignored: ['**/target/**', '**/dist/**', '**/dist-ui/**', '**/test-results/**'] } },
     worker: {
       format: 'es',
       // The worker is built separately from the app, so it needs the plugin too.

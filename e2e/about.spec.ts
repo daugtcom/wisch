@@ -16,7 +16,7 @@ test('the about page explains Wisch and leads back to the desk', async ({ page }
   }
   await expect(page.getByRole('heading', { level: 2, name: 'Colophon' })).toBeVisible()
   await expect(page.getByText('Jeder Wisch ein Meisterwerk.')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
+  await expect(page.getByRole('link', { name: 'provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
 
   await page.getByRole('link', { name: 'Start a document' }).click()
   await expect(page).toHaveURL(/\/start$/)

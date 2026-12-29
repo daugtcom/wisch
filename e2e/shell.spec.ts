@@ -47,7 +47,7 @@ for (const { name, viewport, phone } of viewports) {
         const folders = await page.evaluate(() => 'showDirectoryPicker' in window)
         await expect(page.getByRole('button', { name: 'Open local folder' })).toHaveCount(folders ? 1 : 0)
         if (folders) await expect(page.getByRole('button', { name: 'Open local folder' })).toBeVisible()
-        await expect(page.getByRole('link', { name: 'Provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
+        await expect(page.getByRole('link', { name: 'provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
 
         await fillPasteBox(page, pasted)
         await page.getByRole('button', { name: 'Create document' }).click()
@@ -58,7 +58,7 @@ for (const { name, viewport, phone } of viewports) {
         await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible({ timeout: 30000 })
         await expect(page.locator('.stamp')).toHaveCount(0)
         await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-        await expect(page.locator('.statusbar').getByRole('link', { name: 'Provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
+        await expect(page.locator('.statusbar').getByRole('link', { name: 'provided by daugt' })).toHaveAttribute('href', 'https://daugt.com')
         // The PDF preview follows the mode: white paper by day, dimmed paper at night.
         const preview = page.getByRole('region', { name: 'PDF preview' })
         await expect(preview).toHaveAttribute('data-paper', colorScheme === 'dark' ? 'dim' : 'paper')

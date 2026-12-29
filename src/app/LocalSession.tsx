@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { LOCAL_UI, startSession } from '../storage/local-ui'
+import { LoadingScreen } from './LoadingScreen'
 import { useT } from './preferences'
 
 /**
@@ -15,7 +16,7 @@ export function LocalSession({ children }: { children: ReactNode }) {
   }, [])
 
   if (access) return children
-  if (access === undefined) return null
+  if (access === undefined) return <LoadingScreen />
   return (
     <main className="notice">
       <h1 className="notice-title">{t('This tab has no access to the folder', 'Dieser Tab hat keinen Zugriff auf den Ordner')}</h1>
