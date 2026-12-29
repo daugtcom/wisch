@@ -3,7 +3,7 @@
  * `wisch.json` and resolves names; this file reads and watches the provider.
  */
 import { readText, type StorageEvent, type StorageProvider, type Unsubscribe } from '../storage/provider'
-import { currentCore, loadCore, type PaperFormat } from './index'
+import { currentCore, loadCore, type Awaitable, type PaperFormat } from './index'
 
 /**
  * A file in a workspace, classified by the workspace index.
@@ -61,7 +61,7 @@ export interface WorkspaceIndex {
   /** Any parse errors found in workspace files, such as invalid `wisch.json`. */
   readonly diagnostics: readonly WorkspaceDiagnostic[]
   /** Returns the entry for `name` of `kind`, or an error diagnostic with a suggestion if similar. */
-  resolve(kind: WorkspaceKind, name: string): WorkspaceEntry | WorkspaceDiagnostic
+  resolve(kind: WorkspaceKind, name: string): Awaitable<WorkspaceEntry | WorkspaceDiagnostic>
   /** Subscribes to index updates; called after the index changes from a watch event. */
   onChange(listener: (index: WorkspaceIndex, changedPath: string) => void): Unsubscribe
   /** Stops watching the provider; the index no longer updates. */
@@ -69,7 +69,7 @@ export interface WorkspaceIndex {
 }
 
 /** Classifies one workspace-relative file path. */
-export function classifyFile(path: string): WorkspaceFile {
+export function classifyFile(path: string): Awaitable<WorkspaceFile> {
   return currentCore().classifyFile(path)
 }
 
@@ -81,8 +81,8 @@ export function classifyFile(path: string): WorkspaceFile {
  * Invalid `wisch.json` produces a diagnostic, not a throw.
  */
 export async function createWorkspaceIndex(provider: StorageProvider): Promise<WorkspaceIndex> {
-  const state = (await loadCore()).createWorkspaceIndexState()
-  let snapshot = state.snapshot()
+  const state = await (await loadCore()).createWorkspaceIndexState()
+  let snapshot = await state.snapshot()
   let disposed = false
   let stopWatch: Unsubscribe | undefined
   const changeListeners = new Set<(index: WorkspaceIndex, changedPath: string) => void>()
@@ -116,9 +116,11 @@ export async function createWorkspaceIndex(provider: StorageProvider): Promise<W
       disposed = true
       stopWatch?.()
       stopWatch = undefined
-      // The WASM state is left to the garbage collector: `resolve` may still
-      // be called on an index that stopped updating.
       changeListeners.clear()
+      // The WASM state is left to the garbage collector; an HTTP handle is
+      // dropped after queued work, so `resolve` can still finish on an index
+      // that stopped updating.
+      void enqueue(async () => { await state.dispose?.() })
     },
   }
 
@@ -130,15 +132,15 @@ export async function createWorkspaceIndex(provider: StorageProvider): Promise<W
   // A missing file is not asked for: over HTTP that logs an error.
   async function readSettings(present: boolean) {
     const result = present ? await readText(provider, 'wisch.json') : undefined
-    state.setSettings(result?.ok ? result.value.text : null)
+    await state.setSettings(result?.ok ? result.value.text : null)
   }
 
   async function loadAll() {
     const result = await provider.list()
     if (!result.ok) return
-    state.load(result.value)
+    await state.load(result.value)
     await readSettings(result.value.some(entry => entry.kind === 'file' && entry.path === 'wisch.json'))
-    snapshot = state.snapshot()
+    snapshot = await state.snapshot()
   }
 
   // Events that arrive while an update runs are applied together: each one
@@ -148,10 +150,10 @@ export async function createWorkspaceIndex(provider: StorageProvider): Promise<W
     const events = pending
     pending = []
     if (disposed || events.length === 0) return
-    if (state.apply(events)) {
+    if (await state.apply(events)) {
       await readSettings(events.filter(event => event.path === 'wisch.json').at(-1)?.type !== 'deleted')
     }
-    snapshot = state.snapshot()
+    snapshot = await state.snapshot()
     for (const path of new Set(events.map(event => event.path))) notify(path)
   }
 

@@ -100,7 +100,7 @@ describe('WebMCP bridge registration', () => {
   it('feature-detects navigator.modelContext and registers all 12 tools with guide pointers', async () => {
     const { fake, bridge } = await setup()
     expect(findModelContext()).toBe(fake)
-    const schemas = agentCommandSchemas()
+    const schemas = await agentCommandSchemas()
     expect([...fake.tools.keys()]).toEqual(schemas.map(schema => schema.name))
 
     for (const schema of schemas) {

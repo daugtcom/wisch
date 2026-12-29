@@ -166,7 +166,7 @@ winget install --id daugt.wisch --version 0.1.0
 build the web app and the host binary, stage the npm packages, install the packed tarballs
 **outside the repo**, then run `--version`, `init`, `validate`, `render`
 the MCP initialize/tools-list and `wisch ui` smoke tests, and print packed download
-sizes and cold start. It needs mise, `mise run setup:wasm` and `npm ci`. Run it
+sizes and cold start. It needs mise (node and rust) and `npm ci`. Run it
 from the repo root:
 
 ```sh

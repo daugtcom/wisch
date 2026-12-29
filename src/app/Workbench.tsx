@@ -36,6 +36,7 @@ import { applySentDate, markSent, renderSentPdf } from './sent'
 import { StatusBar } from './StatusBar'
 import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
 import { useAnalysis } from './useAnalysis'
+import { useCoreQuery } from './core-hooks'
 import { useDocument, type ReplaceResult } from './useDocument'
 import { useMediaQuery } from './useMediaQuery'
 import { usePreview, type PreviewDoc } from './usePreview'
@@ -237,8 +238,8 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
   const t = useT()
   const storageScope = useContext(WorkspaceStorage)
   const { state, edit, replace, flush, resolveConflict, discardDraft } = useDocument(provider, path, tabScope, index)
-  const file = classifyFile(path)
-  const template = file.kind === 'template' ? file : undefined
+  const file = useCoreQuery([path], () => classifyFile(path), { keepPrevious: true })
+  const template = file?.kind === 'template' ? file : undefined
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const text = state.status === 'ready' ? state.text : undefined
@@ -401,7 +402,7 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
 
   const markAsSent = async ({ note, date, savePdf }: MarkSentDialogInput): Promise<MarkSentDialogOutcome> => {
     if (text === undefined) return { ok: false, message: 'The document is not open.' }
-    const dated = applySentDate(text, date)
+    const dated = await applySentDate(text, date)
     if (!dated.ok) return dated
     if (dated.source !== text) edit(dated.source)
     const flushed = await flush()
@@ -411,7 +412,7 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
       const current = previewRef.current
       const rendered = await renderSentPdf(
         engine,
-        { path: previewPathOf(path), source: flushed.source, locale: navigator.language },
+        { path: await previewPathOf(path), source: flushed.source, locale: navigator.language },
         current.status === 'ready' ? current : undefined,
       )
       if (!rendered.ok) return rendered

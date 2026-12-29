@@ -7,9 +7,9 @@ import { readText, type StorageProvider } from '../storage/provider'
 import {
   currentCore,
   loadCore,
+  type Awaitable,
   type HistoryWriteFiles,
   type LayoutDeclaration,
-  type WriteStep,
 } from './index'
 import type { WorkspaceFile } from './workspace'
 import { clean, execute, plan } from './write'
@@ -48,17 +48,17 @@ export function formatGuide(): string {
 }
 
 /** The `AGENTS.md` contents: the format guide marked as Wisch-managed. */
-export function agentsMdContent(guide?: string): string {
+export function agentsMdContent(guide?: string): Awaitable<string> {
   return currentCore().agentsMdContent(guide)
 }
 
 /** A code fence long enough that `content` cannot close it early. */
-export function fenceFor(content: string, language: string): string {
+export function fenceFor(content: string, language: string): Awaitable<string> {
   return currentCore().agentFenceFor(content, language)
 }
 
 /** Builds the plain-text clipboard payload for "Copy for AI". */
-export function buildCopyForAiText(input: CopyForAiInput): string {
+export function buildCopyForAiText(input: CopyForAiInput): Awaitable<string> {
   return currentCore().buildCopyForAiText(input)
 }
 
@@ -75,7 +75,7 @@ export async function collectCopyForAiText(
   const core = await loadCore()
   const supplied: HistoryWriteFiles = {}
   for (;;) {
-    const next = core.collectCopyForAiText(files, documentPath, source, supplied)
+    const next = await core.collectCopyForAiText(files, documentPath, source, supplied)
     if ('need' in next) {
       const read = await readText(provider, next.need)
       supplied[next.need] = read.ok
@@ -95,7 +95,7 @@ export async function writeAgentsMd(
   provider: StorageProvider,
   content: string,
 ): Promise<WriteAgentsMdResult> {
-  const planned = await plan<WriteAgentsMdResult>(provider, (core, files): WriteStep<WriteAgentsMdResult> =>
+  const planned = await plan<WriteAgentsMdResult>(provider, (core, files) =>
     core.writeAgentsMd(content, files))
   if (!planned.ok) return { status: 'failed', message: 'Wisch could not read AGENTS.md in this folder.' }
   const result = clean<WriteAgentsMdResult>(planned.result)
@@ -122,6 +122,6 @@ export async function writeAgentsMd(
 }
 
 /** The document source inside an assistant's answer. */
-export function extractMarkdownFromAiAnswer(answer: string): string {
+export function extractMarkdownFromAiAnswer(answer: string): Awaitable<string> {
   return currentCore().extractMarkdownFromAiAnswer(answer)
 }

@@ -15,9 +15,11 @@ import {
   themeFormToJson,
   themeJsonToForm,
   themeProblemsByPath,
-  themeTextProblems,
+  themeProblemsFor,
   type ThemeForm,
+  type ThemeInspection,
 } from './theme-form'
+import { useCoreQuery } from '../core-hooks'
 import type { BrandFileState } from './useBrandFile'
 import { useT } from '../preferences'
 
@@ -57,16 +59,17 @@ export function ThemeEditor({ themeId, path, state, update, provider, files, act
   }, [state])
 
   const ready = state.status === 'ready' && state.path === path
-  const inspected = useMemo(
-    () => (ready ? inspectThemeText(state.text) : undefined),
+  const inspected = useCoreQuery<ThemeInspection | undefined>(
     [ready, state.text],
+    () => (ready ? inspectThemeText(state.text) : undefined),
+    { keepPrevious: true },
   )
   const jsonOk = inspected?.ok === true
   const diagnostics = inspected?.ok ? inspected.diagnostics : []
   const problemsByPath = useMemo(() => themeProblemsByPath(diagnostics), [diagnostics])
   const problems = useMemo<Problem[]>(
-    () => (ready ? themeTextProblems(state.text) : []),
-    [ready, state.text],
+    () => (ready && inspected ? themeProblemsFor(state.text, inspected) : []),
+    [ready, state.text, inspected],
   )
   const form = useMemo(
     () => (inspected?.ok ? themeJsonToForm(inspected.json) : undefined),
@@ -109,7 +112,7 @@ export function ThemeEditor({ themeId, path, state, update, provider, files, act
       setUploadError(t('The file could not be saved to the workspace.', 'Die Datei konnte nicht im Arbeitsbereich gespeichert werden.'))
       return
     }
-    const latest = inspectThemeText(stateRef.current.text)
+    const latest = await inspectThemeText(stateRef.current.text)
     if (!latest.ok) return
     const draft = themeJsonToForm(latest.json)
     if (kind === 'font') {

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { currentCore, isBlankDate, localDateString, type EditResult, type FieldPath, type LayoutField } from '../core-wasm'
+import { currentCore, localDateString, type EditResult, type FieldPath, type LayoutField } from '../core-wasm'
 import type { WorkspaceFile } from '../core-wasm/workspace'
+import { useCoreQuery } from './core-hooks'
 import { YamlEditor } from './editor/YamlEditor'
 import {
   deriveFormFields,
@@ -50,35 +51,37 @@ export function Fields({
   const documentLanguages = useMemo(() => allDocumentLanguages(customLanguages), [customLanguages])
   const languageId = useId()
   const languageInputId = useId()
-  const parsed = useMemo(() => core.parseDocument(source, filename), [core, source, filename])
-  const data = parsed.data
-  const parseError = parsed.diagnostics.find(diagnostic => diagnostic.severity === 'error')
-  const malformed = parsed.diagnostics.some(({ code }) =>
+  const parsed = useCoreQuery([source, filename], () => core.parseDocument(source, filename), { keepPrevious: true })
+  const data = parsed?.data ?? {}
+  const parseError = parsed?.diagnostics.find(diagnostic => diagnostic.severity === 'error')
+  const malformed = parsed?.diagnostics.some(({ code }) =>
     code === 'malformed-yaml' || code === 'missing-closing-frontmatter' || code === 'frontmatter-not-mapping',
-  )
+  ) ?? false
   const model = useMemo(
     () => (malformed ? [] : deriveFormFields(declared, data)),
     [malformed, declared, data],
   )
-  const problems = useMemo(
-    () => (malformed ? new Map<string, FieldProblem[]>() : problemsByField(declared, data)),
+  const problems = useCoreQuery<Map<string, FieldProblem[]>>(
     [malformed, declared, data],
-  )
+    () => (malformed ? new Map<string, FieldProblem[]>() : problemsByField(declared, data)),
+    { keepPrevious: true },
+  ) ?? new Map<string, FieldProblem[]>()
   const options = useMemo(() => pickerOptions(files), [files])
-  const frontmatter = core.frontmatterRegion(source).text
+  const region = useCoreQuery([source], () => core.frontmatterRegion(source), { keepPrevious: true })
+  const frontmatter = region?.text ?? ''
 
   const applyEdit = (result: EditResult) => {
     setFailedEdit(result.error ? source : undefined)
     if (result.changed) onChange(result.source)
   }
 
-  const updateField = (path: FieldPath, value: unknown) =>
-    applyEdit(core.setFieldValue(source, path, value === undefined ? { remove: true } : { value }))
+  const updateField = async (path: FieldPath, value: unknown) =>
+    applyEdit(await core.setFieldValue(source, path, value === undefined ? { remove: true } : { value }))
 
-  const updateYaml = (text: string) => {
+  const updateYaml = async (text: string) => {
     // CodeMirror emits LF regardless of the incoming line separator.
     const yaml = (frontmatter || source).includes('\r\n') ? text.replaceAll('\n', '\r\n') : text
-    applyEdit(core.replaceFrontmatterText(source, yaml))
+    applyEdit(await core.replaceFrontmatterText(source, yaml))
   }
 
   const applySetting = (key: 'profile' | 'theme' | 'layout' | 'locale', raw: string) => {
@@ -107,6 +110,14 @@ export function Fields({
 
   const declaredFields = model.filter(field => field.declared)
   const extraFields = model.filter(field => !field.declared)
+
+  if (!parsed) return (
+    <section className="fields" aria-labelledby="fields-title">
+      <div className="fields-head">
+        <h2 className="pane-title" id="fields-title">{t('Fields', 'Felder')}</h2>
+      </div>
+    </section>
+  )
 
   return (
     <section className="fields" aria-labelledby="fields-title">
@@ -494,7 +505,8 @@ function ScalarField({ spec, path, value, problems, onChange }: {
       />
     )
   } else if (spec.type === 'date') {
-    const date = field === 'date' && isBlankDate(value) ? localDateString() : shown
+    const blank = value == null || (typeof value === 'string' && value.trim() === '')
+    const date = field === 'date' && blank ? localDateString() : shown
     control = (
       <input
         id={id}

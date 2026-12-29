@@ -4,8 +4,9 @@ import { type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView } from '@codemirror/view'
 import { highlightTree, tags } from '@lezer/highlight'
 import { typst_lezer } from 'codemirror-lang-typst/lezer'
-import { useMemo, type ReactNode } from 'react'
-import { parseLayoutFields } from '../../core-wasm'
+import type { ReactNode } from 'react'
+import { chain, parseLayoutFields } from '../../core-wasm'
+import { useCoreQuery } from '../core-hooks'
 import { CodeEditor } from '../editor/CodeEditor'
 import { wischHighlightStyle } from '../editor/theme'
 import type { Problem } from '../preview-source'
@@ -56,15 +57,16 @@ export interface LayoutEditorProps {
 export function LayoutEditor({ layoutId, path, state, update, action }: LayoutEditorProps) {
   const t = useT()
   const ready = state.status === 'ready' && state.path === path
-  const problems = useMemo<Problem[]>(() => {
-    if (!ready) return []
-    return parseLayoutFields(state.text).diagnostics.map(diagnostic => ({
-      severity: diagnostic.severity,
-      code: diagnostic.code,
-      message: diagnostic.message,
-      ...(diagnostic.location && 'line' in diagnostic.location ? { line: diagnostic.location.line } : {}),
-    }))
-  }, [ready, state.text])
+  const problems = useCoreQuery<Problem[]>([ready, state.text], () => (
+    ready
+      ? chain(parseLayoutFields(state.text), ({ diagnostics }) => diagnostics.map(diagnostic => ({
+          severity: diagnostic.severity,
+          code: diagnostic.code,
+          message: diagnostic.message,
+          ...(diagnostic.location && 'line' in diagnostic.location ? { line: diagnostic.location.line } : {}),
+        })))
+      : []
+  ), { keepPrevious: true }) ?? []
 
   return (
     <section className="brand-editor-pane" aria-label={t('Layout editor', 'Layout-Editor')}>

@@ -194,7 +194,7 @@ function FilesPaneContent({ workspace, workspaceName, provider, files, directori
   }
 
   async function setUpForAgents() {
-    const content = agentsMdContent()
+    const content = await agentsMdContent()
     const result = await writeAgentsMd(provider, content)
     switch (result.status) {
       case 'written':

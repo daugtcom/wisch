@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useEffect, useRef, useState } from 'react'
 import { useT } from './preferences'
 import { isSentDate, localDateString, sentFileName } from './sent'
+import { useCoreQuery } from './core-hooks'
 
 export interface MarkSentDialogInput {
   note: string
@@ -43,7 +44,7 @@ export function MarkSentDialog({ open, onOpenChange, path, canSavePdf, blockingC
     setError(undefined)
   }, [open])
 
-  const validDate = isSentDate(date)
+  const validDate = useCoreQuery([date], () => isSentDate(date)) ?? false
   const blocked = savePdf && canSavePdf && blockingCount > 0
   const canConfirm = validDate && !blocked && !busy
 

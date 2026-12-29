@@ -21,14 +21,14 @@ const SOURCE = '---\ntitle: Offer\n---\n# Offer\n\nHello there.\n'
 const text = (bytes: Uint8Array | undefined) => bytes === undefined ? '' : new TextDecoder().decode(bytes)
 
 describe('sent helpers', () => {
-  it('changes only the sent date, preserving comments, key order and body', () => {
+  it('changes only the sent date, preserving comments, key order and body', async () => {
     const source = '---\ntitle: Offer\n# Agreed date\ndate: 2026-01-01 # keep\nclient: Alex\n---\n{{ currentDate }}'
-    expect(applySentDate(source, '2026-12-19')).toEqual({
+    expect(await applySentDate(source, '2026-12-19')).toEqual({
       ok: true, source: source.replace('2026-01-01', '2026-12-19'),
     })
-    expect(applySentDate('# Offer', '2026-12-19')).toEqual({ ok: true, source: '---\ndate: 2026-12-19\n---\n# Offer' })
-    expect(applySentDate('---\ntitle: unclosed', '2026-12-19').ok).toBe(false)
-    expect(applySentDate(source, '2026-02-30').ok).toBe(false)
+    expect(await applySentDate('# Offer', '2026-12-19')).toEqual({ ok: true, source: '---\ndate: 2026-12-19\n---\n# Offer' })
+    expect((await applySentDate('---\ntitle: unclosed', '2026-12-19')).ok).toBe(false)
+    expect((await applySentDate(source, '2026-02-30')).ok).toBe(false)
   })
 
   it('builds the PDF name next to the document with collision suffixes', () => {
@@ -40,28 +40,28 @@ describe('sent helpers', () => {
     expect(sentFileName('empty.md', '2026-01-02')).toBe('empty.2026-01-02.pdf')
   })
 
-  it('formats local dates and validates calendar dates', () => {
+  it('formats local dates and validates calendar dates', async () => {
     expect(localDateString(new Date(2026, 11, 19, 15, 4, 5))).toBe('2026-12-19')
-    expect(isSentDate('2026-12-19')).toBe(true)
-    expect(isSentDate('2026-02-30')).toBe(false)
-    expect(isSentDate('2026-13-01')).toBe(false)
-    expect(isSentDate('19.12.2026')).toBe(false)
+    expect(await isSentDate('2026-12-19')).toBe(true)
+    expect(await isSentDate('2026-02-30')).toBe(false)
+    expect(await isSentDate('2026-13-01')).toBe(false)
+    expect(await isSentDate('19.12.2026')).toBe(false)
   })
 
-  it('builds sent entry fields with the note as name or a date fallback', () => {
+  it('builds sent entry fields with the note as name or a date fallback', async () => {
     const now = new Date(2026, 11, 21, 10, 30, 15, 250)
-    const withNote = sentEntryFields('  Sent to Stadt Wien  ', '2026-12-19', now)
+    const withNote = await sentEntryFields('  Sent to Stadt Wien  ', '2026-12-19', now)
     expect(withNote.name).toBe('Sent to Stadt Wien')
     expect(withNote.note).toBe('Sent to Stadt Wien')
     expect(localDateString(withNote.now)).toBe('2026-12-19')
     expect(withNote.now.getHours()).toBe(10)
     expect(withNote.now.getMinutes()).toBe(30)
 
-    const withoutNote = sentEntryFields('   ', '2026-12-19', now)
+    const withoutNote = await sentEntryFields('   ', '2026-12-19', now)
     expect(withoutNote.name).toBe('Sent 2026-12-19')
     expect(withoutNote.note).toBeUndefined()
 
-    expect(() => sentEntryFields('', '2026-02-30', now)).toThrow('Choose a valid date.')
+    await expect(sentEntryFields('', '2026-02-30', now)).rejects.toThrow('Choose a valid date.')
   })
 
   it('labels the latest sent entry as "Sent <date>" in local time', () => {
@@ -116,7 +116,7 @@ describe('saving the sent PDF next to the document', () => {
 
 describe('markSent', () => {
   it('records a kept sent entry and saves the PDF next to the document, not in history', async () => {
-    const dated = applySentDate(SOURCE, '2026-12-19')
+    const dated = await applySentDate(SOURCE, '2026-12-19')
     if (!dated.ok) throw new Error(dated.message)
     const workspace = new MemoryWorkspace({ [DOC]: dated.source })
     const provider = workspace.open()

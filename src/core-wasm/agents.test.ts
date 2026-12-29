@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { readText } from '../storage/provider'
 import { parseLayoutFields } from './index'
@@ -15,19 +15,19 @@ import {
 } from './agents'
 
 describe('agentsMdContent', () => {
-  it('uses the path and marker the core writes', () => {
+  it('uses the path and marker the core writes', async () => {
     expect(AGENTS_MD_PATH).toBe('AGENTS.md')
-    expect(agentsMdContent('X\n').startsWith(AGENTS_MD_MARKER)).toBe(true)
+    expect((await agentsMdContent('X\n')).startsWith(AGENTS_MD_MARKER)).toBe(true)
   })
 
-  it('starts with the Wisch marker and contains the static format guide', () => {
-    const content = agentsMdContent()
+  it('starts with the Wisch marker and contains the static format guide', async () => {
+    const content = await agentsMdContent()
     expect(content.startsWith(AGENTS_MD_MARKER)).toBe(true)
     expect(content).toContain(formatGuide().trimEnd())
   })
 
-  it('does not embed a workspace file inventory that would go stale', () => {
-    const content = agentsMdContent()
+  it('does not embed a workspace file inventory that would go stale', async () => {
+    const content = await agentsMdContent()
     expect(content).not.toContain('## This workspace')
     expect(content).not.toContain('- Profiles:')
     expect(content).not.toContain('- Templates:')
@@ -35,7 +35,7 @@ describe('agentsMdContent', () => {
     expect(content).not.toContain('- Themes:')
   })
 
-  it('tells agents to inspect the workspace folders directly', () => {
+  it('tells agents to inspect the workspace folders directly', async () => {
     expect(formatGuide()).toContain('## Read the current workspace first')
     for (const location of ['wisch.json', 'profiles/*.json', 'templates/**/*.md', 'themes/*/theme.json', 'layouts/*.typ']) {
       expect(formatGuide()).toContain(location)
@@ -44,7 +44,8 @@ describe('agentsMdContent', () => {
 })
 
 describe('writeAgentsMd', () => {
-  const content = agentsMdContent('Format guide\n')
+  let content: string
+  beforeAll(async () => { content = await agentsMdContent('Format guide\n') })
 
   it('writes AGENTS.md at the workspace root when absent', async () => {
     const workspace = new MemoryWorkspace()
@@ -64,7 +65,7 @@ describe('writeAgentsMd', () => {
   })
 
   it('refreshes a Wisch-managed AGENTS.md when the format guide changes', async () => {
-    const old = agentsMdContent('Old guide\n')
+    const old = await agentsMdContent('Old guide\n')
     const workspace = new MemoryWorkspace({ 'AGENTS.md': old })
     const provider = workspace.open()
     expect(await writeAgentsMd(provider, content)).toEqual({ status: 'updated' })
@@ -112,8 +113,8 @@ const DECLARATION = {
 }
 
 describe('buildCopyForAiText', () => {
-  it('puts the guide, document, declaration and profile on one plain-text payload', () => {
-    const text = buildCopyForAiText({
+  it('puts the guide, document, declaration and profile on one plain-text payload', async () => {
+    const text = await buildCopyForAiText({
       documentPath: 'bids/offer.md',
       source: SOURCE,
       layout: { id: 'tender-response', declaration: DECLARATION },
@@ -131,8 +132,8 @@ describe('buildCopyForAiText', () => {
     expect(text).toContain('```markdown')
   })
 
-  it('omits empty layout declarations and missing profiles', () => {
-    const text = buildCopyForAiText({
+  it('omits empty layout declarations and missing profiles', async () => {
+    const text = await buildCopyForAiText({
       documentPath: 'notes.md',
       source: '# Notes\n',
       layout: { id: 'plain', declaration: { fields: {}, profile: {} } },
@@ -143,9 +144,9 @@ describe('buildCopyForAiText', () => {
     expect(text).not.toContain('## Selected profile')
   })
 
-  it('uses a longer fence when the document contains a code fence', () => {
+  it('uses a longer fence when the document contains a code fence', async () => {
     const source = '# Doc\n\n```js\nconst x = 1\n```\n'
-    const text = buildCopyForAiText({ documentPath: 'doc.md', source })
+    const text = await buildCopyForAiText({ documentPath: 'doc.md', source })
     expect(text).toContain(`\`\`\`\`markdown\n${source}\`\`\`\``)
   })
 })
@@ -203,7 +204,7 @@ describe('collectCopyForAiText', () => {
 })
 
 describe('extractMarkdownFromAiAnswer', () => {
-  it('extracts the document from a ```markdown fence with surrounding prose', () => {
+  it('extracts the document from a ```markdown fence with surrounding prose', async () => {
     const answer = `Here is the updated document:
 
 \`\`\`markdown
@@ -216,31 +217,31 @@ Dear Ms Berger,
 \`\`\`
 
 Let me know if you want changes.`
-    expect(extractMarkdownFromAiAnswer(answer)).toBe('---\ntitle: Offer\n---\n# Offer\n\nDear Ms Berger,\n')
+    expect(await extractMarkdownFromAiAnswer(answer)).toBe('---\ntitle: Offer\n---\n# Offer\n\nDear Ms Berger,\n')
   })
 
-  it('accepts an ```md fence and fence info trailing spaces', () => {
-    expect(extractMarkdownFromAiAnswer('```md  \r\n# Hi\r\n\r\nBody\r\n```')).toBe('# Hi\n\nBody\n')
+  it('accepts an ```md fence and fence info trailing spaces', async () => {
+    expect(await extractMarkdownFromAiAnswer('```md  \r\n# Hi\r\n\r\nBody\r\n```')).toBe('# Hi\n\nBody\n')
   })
 
-  it('returns plain answers unchanged apart from outer whitespace and trailing newline', () => {
-    expect(extractMarkdownFromAiAnswer('\n# Hi\n\nBody\n\n')).toBe('# Hi\n\nBody\n')
+  it('returns plain answers unchanged apart from outer whitespace and trailing newline', async () => {
+    expect(await extractMarkdownFromAiAnswer('\n# Hi\n\nBody\n\n')).toBe('# Hi\n\nBody\n')
   })
 
-  it('returns an empty string for blank input', () => {
-    expect(extractMarkdownFromAiAnswer('   \n')).toBe('')
-    expect(extractMarkdownFromAiAnswer('```markdown\n\n```')).toBe('')
+  it('returns an empty string for blank input', async () => {
+    expect(await extractMarkdownFromAiAnswer('   \n')).toBe('')
+    expect(await extractMarkdownFromAiAnswer('```markdown\n\n```')).toBe('')
   })
 })
 
 describe('format guide', () => {
-  it('covers every reserved frontmatter field', () => {
+  it('covers every reserved frontmatter field', async () => {
     for (const field of ['profile', 'theme', 'layout', 'locale', 'title', 'date', 'template']) {
       expect(formatGuide()).toContain(field)
     }
   })
 
-  it('covers directives, filters, formulas, references and layouts', () => {
+  it('covers directives, filters, formulas, references and layouts', async () => {
     for (const text of [
       '::pagebreak',
       ':::signatures',
@@ -261,12 +262,12 @@ describe('format guide', () => {
     }
   })
 
-  it('shows a valid layout declaration for document, list item and profile fields', () => {
+  it('shows a valid layout declaration for document, list item and profile fields', async () => {
     const example = formatGuide().match(/```typst\n([\s\S]*?)\n```/)?.[1] ?? ''
     expect(example).toContain('// fields:')
     expect(example).toContain('of:')
     expect(example).toContain('// profile:')
-    const { declaration, diagnostics } = parseLayoutFields(example)
+    const { declaration, diagnostics } = await parseLayoutFields(example)
     expect(diagnostics).toEqual([])
     expect(declaration).toMatchObject({
       fields: { items: { type: 'list', of: { quantity: { type: 'number' } } } },
@@ -274,7 +275,7 @@ describe('format guide', () => {
     })
   })
 
-  it('is under 2,500 words', () => {
+  it('is under 2,500 words', async () => {
     const words = formatGuide().trim().split(/\s+/).length
     expect(words).toBeLessThan(2500)
   })

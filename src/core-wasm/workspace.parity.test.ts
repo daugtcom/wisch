@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { createWorkspaceIndex, type WorkspaceIndex } from './workspace'
 import expected from './workspace.parity.json'
+import { sync } from './test-sync'
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -37,7 +38,7 @@ function snapshot(index: WorkspaceIndex) {
     // The JSON parsers word their errors differently.
     diagnostics: index.diagnostics.map(d => d.message.replace(/(not valid JSON).*/s, '$1')),
     resolved: (['profile', 'theme', 'layout', 'template'] as const).flatMap(kind => NAMES.map(name => {
-      const found = index.resolve(kind, name)
+      const found = sync(index.resolve(kind, name))
       return 'path' in found ? found.path : found.suggestion ? `? ${found.suggestion}` : '-'
     })).join('|'),
   }

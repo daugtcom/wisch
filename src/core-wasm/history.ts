@@ -13,6 +13,7 @@ import {
 import {
   currentCore,
   loadCore,
+  type Awaitable,
   type Core,
   type CoreAction,
   type HistoryFiles,
@@ -137,12 +138,12 @@ export interface CompareResult {
 /** Runs `step`, reading one history file after another until it is done. */
 async function read<T>(
   provider: StorageProvider,
-  step: (core: Core, files: HistoryFiles) => HistoryStep<T>,
+  step: (core: Core, files: HistoryFiles) => Awaitable<HistoryStep<T>>,
 ): Promise<StorageResult<T>> {
   const core = await loadCore()
   const files: HistoryFiles = {}
   for (;;) {
-    const next = step(core, files)
+    const next = await step(core, files)
     if ('value' in next) return { ok: true, value: next.value }
     if ('error' in next) return { ok: false, error: next.error }
     // An index or manifest that is not what Wisch writes.
@@ -176,8 +177,8 @@ export async function readEntry(
  * Compare two full sources. Changed frontmatter fields come first, then a
  * word-level diff of the bodies.
  */
-export function compareSources(before: string, after: string, filename: string): CompareResult {
-  return currentCore().compareSources(before, after, filename)
+export async function compareSources(before: string, after: string, filename: string): Promise<CompareResult> {
+  return await currentCore().compareSources(before, after, filename)
 }
 
 /**
@@ -197,9 +198,9 @@ export async function compareEntries(
     return result.value
   }
   const before = await source(fromEntryId)
-  if (toEntryId !== 'current') return compareSources(before, await source(toEntryId), documentPath)
+  if (toEntryId !== 'current') return await compareSources(before, await source(toEntryId), documentPath)
   if (currentSource === undefined) throw new Error('currentSource is required when toEntryId is "current"')
-  return compareSources(before, currentSource, documentPath)
+  return await compareSources(before, currentSource, documentPath)
 }
 
 /** The newest `sent` entry, for "Since sent", or null. */
@@ -284,7 +285,7 @@ function restoreFailure(documentPath: string) {
 async function runRestore(
   provider: StorageProvider,
   documentPath: string,
-  step: (core: Core, files: HistoryWriteFiles) => WriteStep<RestoreOutcome>,
+  step: (core: Core, files: HistoryWriteFiles) => Awaitable<WriteStep<RestoreOutcome>>,
 ): Promise<RestoreResult> {
   const planned = await plan<RestoreOutcome>(provider, step)
   if (!planned.ok) return planned

@@ -10,56 +10,56 @@ import {
 const active = { profile: null, theme: 'classic', layout: 'plain', locale: 'en-GB' }
 
 describe('documentSettingsFromData', () => {
-  it('keeps only fields of the right type', () => {
+  it('keeps only fields of the right type', async () => {
     const { documentSettingsFromData } = currentCore()
-    expect(documentSettingsFromData({
+    expect(await documentSettingsFromData({
       profile: null,
       theme: 'modern',
       layout: 3,
       locale: 'de-AT',
     })).toEqual({ profile: null, theme: 'modern', locale: 'de-AT' })
-    expect(documentSettingsFromData({ profile: 4 })).toEqual({})
+    expect(await documentSettingsFromData({ profile: 4 })).toEqual({})
   })
 })
 
 describe('applyFirstSaveSettings', () => {
-  it('leaves workspace defaults unpinned when editing a template', () => {
+  it('leaves workspace defaults unpinned when editing a template', async () => {
     const source = '---\nlayout: letter\n---\nDear {{ recipient.name }},\n'
-    expect(applyFirstSaveSettings(source, 'templates/client/letter.md', active)).toEqual({ source, recorded: true })
+    expect(await applyFirstSaveSettings(source, 'templates/client/letter.md', active)).toEqual({ source, recorded: true })
   })
 
-  it('adds missing settings on the first valid save', () => {
-    const result = applyFirstSaveSettings('# Hello\n\nBody\n', 'x.md', active)
+  it('adds missing settings on the first valid save', async () => {
+    const result = await applyFirstSaveSettings('# Hello\n\nBody\n', 'x.md', active)
     expect(result.recorded).toBe(true)
     expect(result.source).toBe(
       '---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: en-GB\n---\n# Hello\n\nBody\n',
     )
   })
 
-  it('keeps explicit settings and marks the document recorded', () => {
+  it('keeps explicit settings and marks the document recorded', async () => {
     const source = '---\ntitle: Offer\ntheme: modern\n---\nBody\n'
-    const result = applyFirstSaveSettings(source, 'x.md', active)
+    const result = await applyFirstSaveSettings(source, 'x.md', active)
     expect(result.recorded).toBe(true)
     expect(result.source).toBe(
       '---\ntitle: Offer\ntheme: modern\nprofile: null\nlayout: plain\nlocale: en-GB\n---\nBody\n',
     )
   })
 
-  it('never rewrites invalid frontmatter', () => {
+  it('never rewrites invalid frontmatter', async () => {
     const source = '---\ntitle: : bad\n---\nBody\n'
-    const result = applyFirstSaveSettings(source, 'x.md', active)
+    const result = await applyFirstSaveSettings(source, 'x.md', active)
     expect(result.recorded).toBe(false)
     expect(result.source).toBe(source)
   })
 
-  it('reports recorded when all settings are already present', () => {
+  it('reports recorded when all settings are already present', async () => {
     const source = '---\nprofile: null\ntheme: classic\nlayout: plain\nlocale: en-GB\n---\nBody\n'
-    expect(applyFirstSaveSettings(source, 'x.md', active)).toEqual({ source, recorded: true })
+    expect(await applyFirstSaveSettings(source, 'x.md', active)).toEqual({ source, recorded: true })
   })
 
-  it('records defaults on a flow mapping without moving its comment or body', () => {
+  it('records defaults on a flow mapping without moving its comment or body', async () => {
     const source = '\uFEFF---\r\n{title: München, profile: null} # keep\r\n---\r\nBody\n'
-    const result = applyFirstSaveSettings(source, 'x.md', active)
+    const result = await applyFirstSaveSettings(source, 'x.md', active)
     expect(result.recorded).toBe(true)
     expect(result.source).toBe(source.replace('null}', 'null, "theme": "classic", "layout": "plain", "locale": "en-GB"}'))
   })

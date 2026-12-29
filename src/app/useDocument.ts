@@ -148,7 +148,7 @@ async function saveSession(session: Session): Promise<void> {
           content,
           session.browserLocale,
         )
-        const applied = applyFirstSaveSettings(content, session.path, active)
+        const applied = await applyFirstSaveSettings(content, session.path, active)
         if (applied.recorded) {
           session.settingsRecorded = true
           toWrite = applied.source
@@ -498,7 +498,7 @@ export function useDocument(
             source,
             session.browserLocale,
           )
-          const applied = applyFirstSaveSettings(source, session.path, active)
+          const applied = await applyFirstSaveSettings(source, session.path, active)
           if (applied.recorded) {
             session.settingsRecorded = true
             if (applied.source !== source) {

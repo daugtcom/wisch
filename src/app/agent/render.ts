@@ -21,7 +21,7 @@ export function createAgentEngine(provider: StorageProvider, locale: string) {
   const engine = engineWorkspace(provider, livePaths(provider))
 
   async function analyze(input: string): Promise<AgentResult<Analysis & CheckedDocument>> {
-    const path = normalizeDocumentPath(input)
+    const path = await normalizeDocumentPath(input)
     if (!path.ok) return path
     const read = await readText(provider, path.value)
     if (!read.ok) return { ok: false, error: storageError(read.error) }

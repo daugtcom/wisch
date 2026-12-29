@@ -171,8 +171,8 @@ describe('deriveFormFields', () => {
 })
 
 describe('problemsByField', () => {
-  it('groups missing required and wrong type problems by field path', () => {
-    const problems = problemsByField(declared, {
+  it('groups missing required and wrong type problems by field path', async () => {
+    const problems = await problemsByField(declared, {
       title: '',
       recipient: {},
       items: [{ description: 'Design', quantity: 'two' }],
@@ -189,7 +189,7 @@ describe('problemsByField', () => {
     expect(problems.has('currency')).toBe(false)
   })
 
-  it('accepts computed fields from formulas', () => {
+  it('accepts computed fields from formulas', async () => {
     const withTotal: Record<string, LayoutField> = {
       items: declared.items,
       total: { type: 'number', required: true },
@@ -201,7 +201,7 @@ describe('problemsByField', () => {
       ],
       total: '=items[0].quantity + 1',
     }
-    expect(problemsByField(withTotal, invoice).size).toBe(0)
+    expect((await problemsByField(withTotal, invoice)).size).toBe(0)
   })
 })
 

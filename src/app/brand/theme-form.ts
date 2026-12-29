@@ -10,8 +10,10 @@
 import {
   builtinTheme,
   builtinThemeIds,
+  chain,
   isBuiltinTheme,
   parseTheme,
+  type Awaitable,
   type BuiltinThemeId,
   type Theme,
   type ThemeDiagnostic,
@@ -135,24 +137,25 @@ export type ThemeInspection =
   | { ok: false; problem: JsonProblem }
 
 /** Parses theme JSON text and runs `parseTheme` on it. */
-export function inspectThemeText(text: string): ThemeInspection {
+export function inspectThemeText(text: string): Awaitable<ThemeInspection> {
   const parsed = parseJson(text)
   if (!parsed.ok) return { ok: false, problem: parsed.problem }
-  if (!isRecord(parsed.value)) {
+  const value = parsed.value
+  if (!isRecord(value)) {
     return { ok: false, problem: { message: 'Theme JSON must be an object.', line: 1 } }
   }
-  const { diagnostics } = parseTheme(parsed.value)
-  return { ok: true, json: parsed.value, diagnostics }
+  return chain(parseTheme(value), ({ diagnostics }) => ({ ok: true, json: value, diagnostics }))
 }
 
-export function isValidThemeText(text: string): boolean {
-  const inspected = inspectThemeText(text)
-  return inspected.ok && inspected.diagnostics.length === 0
+export function isValidThemeText(text: string): Awaitable<boolean> {
+  return chain(inspectThemeText(text), inspected => inspected.ok && inspected.diagnostics.length === 0)
 }
 
-/** Editor diagnostics for a theme's JSON text, with source lines for CodeMirror. */
-export function themeTextProblems(text: string): Array<{ severity: 'error'; message: string; line: number }> {
-  const inspected = inspectThemeText(text)
+/** Editor diagnostics for an inspection, with source lines for CodeMirror. */
+export function themeProblemsFor(
+  text: string,
+  inspected: ThemeInspection,
+): Array<{ severity: 'error'; message: string; line: number }> {
   if (!inspected.ok) {
     return [{ severity: 'error', message: inspected.problem.message, line: inspected.problem.line }]
   }
@@ -161,6 +164,11 @@ export function themeTextProblems(text: string): Array<{ severity: 'error'; mess
     message: `${diagnostic.path ? `${diagnostic.path}: ` : ''}${diagnostic.message}`,
     line: diagnostic.path ? lineOfJsonProperty(text, diagnostic.path) : 1,
   }))
+}
+
+/** Editor diagnostics for a theme's JSON text, with source lines for CodeMirror. */
+export function themeTextProblems(text: string): Awaitable<Array<{ severity: 'error'; message: string; line: number }>> {
+  return chain(inspectThemeText(text), inspected => themeProblemsFor(text, inspected))
 }
 
 /** Groups parseTheme diagnostics by field path for inline field errors. */

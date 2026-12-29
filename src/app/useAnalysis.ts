@@ -34,13 +34,15 @@ export function useAnalysis(
     const run = async () => {
       const current = ++latest
       try {
-        const analysis = await engine.analyze({ path: previewPathOf(path), source, locale })
+        const previewPath = await previewPathOf(path)
+        const analysis = await engine.analyze({ path: previewPath, source, locale })
+        const described = await describeAnalysis(path, analysis)
         if (cancelled || current !== latest) return
-        setAnalyzed(describeAnalysis(path, analysis))
+        setAnalyzed(described)
         setError(undefined)
         // Refresh untouched drafts at local midnight, including across DST changes.
         clearTimeout(timer)
-        if (isBlankDate(currentCore().parseDocument(source, path).data.date)) {
+        if (await isBlankDate((await currentCore().parseDocument(source, path)).data.date)) {
           const midnight = new Date()
           midnight.setHours(24, 0, 0, 0)
           timer = setTimeout(run, midnight.getTime() - Date.now())

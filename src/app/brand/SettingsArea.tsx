@@ -1,7 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { builtinLayoutIds, builtinLayoutSource, builtinTheme as builtinThemeDefinition, builtinThemeIds, isBuiltinTheme, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
+import { builtinLayoutIds, builtinLayoutSource, builtinTheme as builtinThemeDefinition, builtinThemeIds, chain, isBuiltinTheme, type BuiltinLayoutId, type BuiltinThemeId } from '../../core-wasm'
 import type { StorageProvider } from '../../storage'
 import { writeText } from '../../storage'
 import type { WorkspaceFile, WorkspaceIndex } from '../../core-wasm/workspace'
@@ -43,6 +43,7 @@ import { useBrandFile } from './useBrandFile'
 import { useBrandPreview } from './useBrandPreview'
 import { useWorkspaceDefaults, WorkspaceDefaultsPanel } from './WorkspaceDefaults'
 import { useNamedHotkey } from '../shortcuts'
+import { useCoreQuery } from '../core-hooks'
 
 export type SettingsTab = 'defaults' | 'profiles' | 'themes' | 'layouts' | 'templates'
 
@@ -229,7 +230,12 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
   const draft = defaults.values
 
   const settings = index.settings
-  const sample = useMemo(() => {
+  const sample = useCoreQuery<string>([
+    effectiveTab, draft.profile, draft.theme, draft.layout, draft.locale,
+    selectedProfile, selectedTheme, selectedLayout, selectedTemplate,
+    builtinTheme, builtinLayout, starter, settings?.profile, settings?.theme, settings?.layout,
+    profiles, fileReady, state.text,
+  ], () => {
     if (effectiveTab === 'defaults') {
       // Spell the draft out, so the sample shows the defaults before they are saved.
       return sampleLetterSource({
@@ -267,20 +273,25 @@ function ReadySettings({ workspace, workspaceName, provider, files, index, tab, 
       theme: workspaceDefault(settings?.theme, 'classic'),
       layout: builtinLayout ?? selectedLayout ?? 'plain',
     }, builtinLayout ? builtinLayoutSource(builtinLayout)! : fileReady ? state.text : '')
-  }, [effectiveTab, draft.profile, draft.theme, draft.layout, draft.locale, selectedProfile, selectedTheme, selectedLayout, selectedTemplate, builtinTheme, builtinLayout, starter, settings?.profile, settings?.theme, settings?.layout, profiles, fileReady, state.text])
+  }, { keepPrevious: true }) ?? ''
 
-  const overrides = useMemo(() => {
+  const overrides = useCoreQuery<Record<string, string>>([
+    effectiveTab, fileReady, path, selectedProfile, selectedTheme, selectedLayout, state.text,
+  ], () => {
     const drafts: Record<string, string> = {}
     if (!fileReady || !path) return drafts
     if (effectiveTab === 'profiles' && selectedProfile && inspectProfileText(state.text).ok) {
       drafts[path] = state.text
-    } else if (effectiveTab === 'themes' && selectedTheme && isValidThemeText(state.text)) {
-      drafts[path] = state.text
+    } else if (effectiveTab === 'themes' && selectedTheme) {
+      return chain(isValidThemeText(state.text), valid => {
+        if (valid) drafts[path] = state.text
+        return drafts
+      })
     } else if (effectiveTab === 'layouts' && selectedLayout) {
       drafts[path] = state.text
     }
     return drafts
-  }, [effectiveTab, fileReady, path, selectedProfile, selectedTheme, selectedLayout, state.text])
+  }, { keepPrevious: true }) ?? {}
 
   const preview = useBrandPreview(provider, index, sample, overrides)
   const save = fileReady && effectiveTab !== 'templates' ? state.save : undefined

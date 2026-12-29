@@ -29,9 +29,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
-          tools: node rust
-      - run: mise run setup:wasm
+          tools: node
       - run: mise run build:ui
+      - run: node scripts/check-ui-assets.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: web-ui

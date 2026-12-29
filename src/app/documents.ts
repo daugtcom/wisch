@@ -48,7 +48,7 @@ export async function createDocument(provider: StorageProvider, source: string, 
   // The start screen calls this and does not wait for the core to render.
   if (name === undefined) {
     await loadCore()
-    name = fileNameFor(source)
+    name = await fileNameFor(source)
   }
   const stem = name.replace(/\.md$/i, '')
   for (let n = 1; n < 1000; n++) {
@@ -70,7 +70,7 @@ export async function ensureExample(provider: StorageProvider) {
 /** Copies a template into a new document with `template: <id>` added, per the templates spec. */
 export async function createFromTemplate(provider: StorageProvider, template: { id: string; source: string }) {
   const core = await loadCore()
-  return createDocument(provider, core.setTemplateField(template.source, template.id))
+  return createDocument(provider, await core.setTemplateField(template.source, template.id))
 }
 
 export async function readTemplate(provider: StorageProvider, path: string) {

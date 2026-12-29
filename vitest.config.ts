@@ -1,6 +1,7 @@
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 import { enginePlugin } from './build/vite-plugin-engine.ts'
+import { backendPlugin } from './build/vite-plugin-backend.ts'
 import { peerCommands } from './src/storage/test/commands.ts'
 import { buildWasmModule } from './scripts/wasm-build.mjs'
 
@@ -14,7 +15,7 @@ export default defineConfig({
   test: {
     projects: [
       {
-        plugins: [enginePlugin({ lazy: true })],
+        plugins: [backendPlugin(false), enginePlugin({ lazy: true })],
         test: {
           name: 'unit',
           include: ['src/**/*.test.{ts,tsx}'],
@@ -24,7 +25,7 @@ export default defineConfig({
       },
       {
         // The Rust modules, built when a test imports one.
-        plugins: [enginePlugin({ lazy: true })],
+        plugins: [backendPlugin(false), enginePlugin({ lazy: true })],
         test: {
           name: 'browser',
           include: ['src/**/*.browser.test.{ts,tsx}'],

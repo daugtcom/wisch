@@ -4,7 +4,7 @@
  * for and runs the planned write through the provider.
  */
 import type { StorageError, StorageProvider, StorageResult, VersionTag } from '../storage/provider'
-import { currentCore, type Core, type CoreAction, type HistoryWriteFiles, type VersionRef, type WriteStep } from './index'
+import { currentCore, type Awaitable, type Core, type CoreAction, type HistoryWriteFiles, type VersionRef, type WriteStep } from './index'
 import type { TemplateOutcome } from './history'
 import { clean, execute, plan, tagFromRef } from './write'
 
@@ -24,7 +24,7 @@ function targetFailure(_action: CoreAction, error: StorageError): StorageError {
 
 async function runTemplate(
   provider: StorageProvider,
-  step: (core: Core, files: HistoryWriteFiles) => WriteStep<TemplateOutcome>,
+  step: (core: Core, files: HistoryWriteFiles) => Awaitable<WriteStep<TemplateOutcome>>,
 ): Promise<StorageResult<VersionTag>> {
   const planned = await plan<TemplateOutcome>(provider, step, { readErrorAsMissing: true })
   if (!planned.ok) return planned
@@ -66,11 +66,11 @@ export function saveAsTemplate(
 }
 
 /** Sets the top-level `template` field in a document source. */
-export function setTemplateField(source: string, templateId: string): string {
-  return currentCore().setTemplateField(source, templateId)
+export async function setTemplateField(source: string, templateId: string): Promise<string> {
+  return await currentCore().setTemplateField(source, templateId)
 }
 
 /** Removes the top-level `template` field from a document source. */
-export function removeTemplateField(source: string): string {
-  return currentCore().removeTemplateField(source)
+export async function removeTemplateField(source: string): Promise<string> {
+  return await currentCore().removeTemplateField(source)
 }

@@ -1,3 +1,13 @@
+/** The core backend chosen at build time (WASM on the hosted site, HTTP in `wisch ui`). */
+declare module 'virtual:wisch-core-provider' {
+  export function loadCoreProvider(): Promise<import('./index').Core>
+}
+
+/** The engine backend chosen at build time (worker WASM on the hosted site, HTTP in `wisch ui`). */
+declare module 'virtual:wisch-engine-provider' {
+  export function createEngine(onReadyChange?: (ready: boolean) => void): import('../render/engine/workspace').Engine
+}
+
 /** The URL of the main-thread module, content-hashed in production. */
 declare module 'virtual:wisch-light-engine-wasm' {
   const url: string

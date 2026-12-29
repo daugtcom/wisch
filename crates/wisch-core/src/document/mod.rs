@@ -5,7 +5,6 @@ mod validate;
 mod yaml_errors;
 
 pub use record::record;
-#[cfg(target_arch = "wasm32")]
 pub(crate) use record::try_record;
 pub(crate) use yaml_errors::syntax;
 

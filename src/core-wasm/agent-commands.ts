@@ -322,8 +322,8 @@ export interface AgentCommands {
 export type { Diagnostic }
 
 /** The twelve tool schemas, exactly as `crates/wisch-core/src/agent_commands/schemas.json`. */
-export function agentCommandSchemas(): AgentToolSchema[] {
-  return currentCore().agentToolSchemas() as AgentToolSchema[]
+export async function agentCommandSchemas(): Promise<AgentToolSchema[]> {
+  return await currentCore().agentToolSchemas() as AgentToolSchema[]
 }
 
 /** Maps provider errors to command errors; conflicts become typed `stale` errors. */
@@ -345,8 +345,8 @@ export function storageError(error: StorageError): AgentError {
 }
 
 /** Validates and normalizes a document path with the Rust core. */
-export function normalizeDocumentPath(input: unknown): AgentResult<string> {
-  return currentCore().agentDocumentPath(input) as AgentResult<string>
+export async function normalizeDocumentPath(input: unknown): Promise<AgentResult<string>> {
+  return await currentCore().agentDocumentPath(input) as AgentResult<string>
 }
 
 function failure<T>(error: AgentError): AgentResult<T> {
@@ -614,7 +614,7 @@ export async function analyzeSource(
     const core = await loadCore()
     const files: HistoryWriteFiles = {}
     for (;;) {
-      const next = core.agentAnalyze(analyzeOptions, listed.value, files)
+      const next = await core.agentAnalyze(analyzeOptions, listed.value, files)
       if ('need' in next) {
         const read = await readText(provider, next.need)
         if (read.ok) {

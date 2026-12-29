@@ -1,4 +1,5 @@
 //! `wisch ui` as a running program: what it serves and whom it refuses.
+use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -121,7 +122,7 @@ impl Ui {
     fn send(&self, line: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
         let mut stream = TcpStream::connect(&self.host).unwrap();
         stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
+            .set_read_timeout(Some(Duration::from_secs(60)))
             .unwrap();
         let mut request = format!("{line} HTTP/1.1\r\nConnection: close\r\n");
         for (name, value) in headers {
@@ -511,4 +512,335 @@ fn hands_the_address_over_in_a_private_file_until_it_is_used() {
     drop(ui.child().stdin.take());
     assert!(ui.wait().success());
     assert!(!exists(&file));
+}
+
+/// The body of a JSON answer, after the HTTP head.
+fn answer_json(answer: &str) -> Value {
+    let (_, body) = answer.split_once("\r\n\r\n").expect("an HTTP answer");
+    serde_json::from_str(body).unwrap_or_else(|error| panic!("not JSON: {error}: {answer}"))
+}
+
+/// One `POST /api/<path>` with a JSON array (or object) and its parsed answer.
+fn post_json(ui: &Ui, path: &str, body: &Value) -> (u16, Value) {
+    let (status, answer) = ui.api(path, &body.to_string());
+    (status, answer_json(&answer))
+}
+
+#[test]
+fn answers_native_core_operations() {
+    let ui = Ui::start(&[]);
+
+    let (status, body) = post_json(&ui, "core/markdown_to_html", &json!(["# Hello"]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], true);
+    assert!(body["value"].as_str().unwrap().contains("<h1>Hello</h1>"));
+
+    let (status, body) = post_json(
+        &ui,
+        "core/parse_document",
+        &json!(["---\ntitle: Offer\n---\nBody", "offer.md"]),
+    );
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], true);
+    assert_eq!(body["value"]["data"]["title"], "Offer");
+    assert_eq!(body["value"]["body"], "Body");
+
+    let (status, body) = post_json(
+        &ui,
+        "core/compute_formulas",
+        &json!([{
+            "items": [{"price": 2, "quantity": 3, "total": "=price * quantity"}],
+            "sum": "=sum(items, total)"
+        }]),
+    );
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], true);
+    assert_eq!(body["value"]["data"]["sum"], 6);
+
+    let (status, body) = post_json(&ui, "core/typst_string", &json!(["a \"b\""]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], true);
+    assert!(body["value"].as_str().unwrap().contains("\\\""));
+
+    let (status, body) = post_json(&ui, "core/is_paper_format", &json!(["letter"]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["value"], true);
+
+    let (status, body) = post_json(&ui, "core/paper_formats", &json!([]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["value"], json!(["a4", "letter"]));
+
+    let (status, body) = post_json(&ui, "core/workspaceIdentity", &json!([[[1, 2], [3]]]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["value"].as_str().unwrap().len(), 32);
+
+    // A `Result<_, String>` error is a successful HTTP call with `ok: false`.
+    let (status, body) = post_json(&ui, "core/get_frontmatter_field", &json!([{}, {}]));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], false);
+    assert!(body["error"].is_string());
+
+    // Unknown operations, malformed bodies and bad arguments are rejected.
+    let (status, body) = post_json(&ui, "core/no_such_operation", &json!([]));
+    assert_eq!(status, 404, "{body}");
+    assert_eq!(body["ok"], false);
+    let (status, body) = post_json(&ui, "core/markdown_to_html", &json!([]));
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["ok"], false);
+    let (status, body) = post_json(&ui, "core/markdown_to_html", &json!([1]));
+    assert_eq!(status, 400, "{body}");
+    let (status, answer) = ui.api("core/markdown_to_html", "not json");
+    assert_eq!(status, 400, "{answer}");
+    let (status, answer) = ui.api("core/markdown_to_html", "{}");
+    assert_eq!(status, 400, "{answer}");
+}
+
+#[test]
+fn native_core_and_engine_use_the_storage_auth() {
+    let ui = Ui::start(&[]);
+    let host = ui.host.as_str();
+    let origin = format!("http://{host}");
+    let bearer = format!("Bearer {}", ui.token);
+    let wrong = format!("Bearer {}", "0".repeat(64));
+    let body = "[\"# Hi\"]";
+    for path in ["/api/core/markdown_to_html", "/api/engine/run"] {
+        let with = [
+            ("Host", host),
+            ("Origin", origin.as_str()),
+            ("Authorization", bearer.as_str()),
+        ];
+        assert_eq!(ui.send(&format!("GET {path}"), &with, "").0, 405);
+        assert_eq!(
+            ui.send(
+                &format!("POST {path}"),
+                &[("Host", host), ("Origin", origin.as_str())],
+                body
+            )
+            .0,
+            401
+        );
+        assert_eq!(
+            ui.send(
+                &format!("POST {path}"),
+                &[
+                    ("Host", host),
+                    ("Origin", origin.as_str()),
+                    ("Authorization", wrong.as_str())
+                ],
+                body
+            )
+            .0,
+            401
+        );
+        assert_eq!(
+            ui.send(
+                &format!("POST {path}"),
+                &[
+                    ("Host", host),
+                    ("Origin", "http://evil.example"),
+                    ("Authorization", bearer.as_str())
+                ],
+                body
+            )
+            .0,
+            403
+        );
+        assert_eq!(
+            ui.send(
+                &format!("POST {path}"),
+                &[
+                    ("Host", "evil.example"),
+                    ("Origin", origin.as_str()),
+                    ("Authorization", bearer.as_str())
+                ],
+                body
+            )
+            .0,
+            403
+        );
+    }
+}
+
+#[test]
+fn keeps_stateful_workspace_indexes_and_document_trackers() {
+    let ui = Ui::start(&[]);
+
+    // ----- Workspace index -------------------------------------------------
+    let (status, created) = post_json(&ui, "core/index.create", &json!([]));
+    assert_eq!(status, 200, "{created}");
+    let index = created["value"].as_u64().expect("index handle");
+
+    let entries = json!([
+        {"kind": "file", "path": "notes/a.md"},
+        {"kind": "file", "path": "wisch.json"},
+        {"kind": "directory", "path": "layouts"}
+    ]);
+    let (_, loaded) = post_json(&ui, "core/index.load", &json!([index, entries]));
+    assert_eq!(loaded["ok"], true, "{loaded}");
+    let (_, snapshot) = post_json(&ui, "core/index.snapshot", &json!([index]));
+    assert_eq!(snapshot["ok"], true, "{snapshot}");
+    let files = snapshot["value"]["files"].as_array().unwrap();
+    assert!(
+        files
+            .iter()
+            .any(|f| f["path"] == "notes/a.md" && f["kind"] == "document")
+    );
+    assert!(files.iter().any(|f| f["path"] == "wisch.json"));
+    assert_eq!(snapshot["value"]["directories"], json!(["layouts"]));
+
+    let (_, settings) = post_json(
+        &ui,
+        "core/index.setSettings",
+        &json!([index, "{\"theme\":\"modern\"}"]),
+    );
+    assert_eq!(settings["ok"], true, "{settings}");
+    let (_, snapshot) = post_json(&ui, "core/index.snapshot", &json!([index]));
+    assert_eq!(snapshot["value"]["settings"]["theme"], "modern");
+
+    let (_, applied) = post_json(
+        &ui,
+        "core/index.apply",
+        &json!([index, [{"type": "deleted", "path": "notes/a.md"}]]),
+    );
+    assert_eq!(applied["value"], false);
+    let (_, snapshot) = post_json(&ui, "core/index.snapshot", &json!([index]));
+    assert!(
+        !snapshot["value"]["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "notes/a.md")
+    );
+    let (_, resolved) = post_json(
+        &ui,
+        "core/index.resolve",
+        &json!([index, "theme", "modern"]),
+    );
+    assert_eq!(resolved["ok"], true, "{resolved}");
+
+    let (_, dropped) = post_json(&ui, "core/index.drop", &json!([index]));
+    assert_eq!(dropped["ok"], true, "{dropped}");
+    let (_, gone) = post_json(&ui, "core/index.snapshot", &json!([index]));
+    assert_eq!(gone["ok"], false, "{gone}");
+
+    // ----- Document tracker ------------------------------------------------
+    let (status, created) = post_json(
+        &ui,
+        "core/tracker.create",
+        &json!(["doc.md", {"text": "# Hello", "tag": "t1"}]),
+    );
+    assert_eq!(status, 200, "{created}");
+    let tracker = created["value"].as_u64().expect("tracker handle");
+
+    let (_, path) = post_json(&ui, "core/tracker.path", &json!([tracker]));
+    assert_eq!(path["value"], "doc.md");
+    let (_, base) = post_json(&ui, "core/tracker.baseVersionTag", &json!([tracker]));
+    assert_eq!(base["value"], "t1");
+    let (_, saved) = post_json(&ui, "core/tracker.savedSource", &json!([tracker]));
+    assert_eq!(saved["value"], "# Hello");
+    let (_, dirty) = post_json(&ui, "core/tracker.isDirty", &json!([tracker]));
+    assert_eq!(dirty["value"], false);
+
+    let (_, edited) = post_json(&ui, "core/tracker.edit", &json!([tracker, "# Changed"]));
+    assert_eq!(edited["ok"], true, "{edited}");
+    let (_, dirty) = post_json(&ui, "core/tracker.isDirty", &json!([tracker]));
+    assert_eq!(dirty["value"], true);
+
+    let (_, applied) = post_json(
+        &ui,
+        "core/tracker.apply",
+        &json!([
+            tracker,
+            [{"type": "changed", "path": "doc.md", "versionTag": "t2"}],
+            {"doc.md": {"text": "# Other", "tag": "t2"}}
+        ]),
+    );
+    assert_eq!(applied["ok"], true, "{applied}");
+    assert_eq!(applied["value"]["result"][0]["type"], "conflict");
+    assert_eq!(applied["value"]["result"][0]["externalSource"], "# Other");
+
+    let (_, duplicate) = post_json(&ui, "core/tracker.duplicate", &json!([tracker]));
+    let copy = duplicate["value"].as_u64().expect("copied handle");
+    assert_ne!(copy, tracker);
+    let (_, copy_base) = post_json(&ui, "core/tracker.baseVersionTag", &json!([copy]));
+    assert_eq!(copy_base["value"], "t1");
+
+    let (_, resolved) = post_json(
+        &ui,
+        "core/tracker.resolveConflict",
+        &json!([
+            tracker,
+            "keep-mine",
+            "# Changed",
+            {"doc.md": {"text": "# Other", "tag": "t2"}}
+        ]),
+    );
+    assert_eq!(resolved["ok"], true, "{resolved}");
+    assert_eq!(resolved["value"]["result"]["kind"], "resolved");
+    assert_eq!(resolved["value"]["actions"][0]["kind"], "write");
+    assert_eq!(resolved["value"]["actions"][0]["expect"]["tag"], "t2");
+
+    let (_, saved) = post_json(
+        &ui,
+        "core/tracker.save",
+        &json!([tracker, "# Again", {"doc.md": {"text": "# Changed", "tag": "s1"}}]),
+    );
+    assert_eq!(saved["ok"], true, "{saved}");
+    assert!(saved["value"]["result"]["kind"].is_string(), "{saved}");
+    let (_, confirmed) = post_json(&ui, "core/tracker.confirmTag", &json!([tracker, "s2"]));
+    assert_eq!(confirmed["ok"], true, "{confirmed}");
+    let (_, base) = post_json(&ui, "core/tracker.baseVersionTag", &json!([tracker]));
+    assert_eq!(base["value"], "s2");
+
+    for handle in [tracker, copy] {
+        let (_, freed) = post_json(&ui, "core/tracker.free", &json!([handle]));
+        assert_eq!(freed["ok"], true, "{freed}");
+        let (_, gone) = post_json(&ui, "core/tracker.path", &json!([handle]));
+        assert_eq!(gone["ok"], false, "{gone}");
+    }
+}
+
+#[test]
+fn engine_renders_a_pdf_natively() {
+    use base64::Engine as _;
+    let ui = Ui::start(&[]);
+    let source = "# Hello\n\nA short document.";
+    let mut files = serde_json::Map::new();
+    files.insert(
+        "letter.md".into(),
+        json!(base64::engine::general_purpose::STANDARD.encode(source.as_bytes())),
+    );
+    let mut rendered = None;
+    for _ in 0..8 {
+        let request = json!({
+            "paths": ["letter.md"],
+            "files": files,
+            "path": "letter.md",
+            "source": source,
+            "locale": "en-US",
+            "today": "2026-01-02",
+            "render": true
+        });
+        let (status, answer) = post_json(&ui, "engine/run", &request);
+        assert_eq!(status, 200, "{answer}");
+        let missing = answer["missing"].as_array().cloned().unwrap_or_default();
+        if missing.is_empty() {
+            rendered = Some(answer);
+            break;
+        }
+        for path in missing {
+            files.insert(path.as_str().unwrap().to_owned(), Value::Null);
+        }
+    }
+    let rendered = rendered.expect("the engine still reports missing files");
+    assert_eq!(rendered["missing"], json!([]));
+    assert!(
+        rendered["report"]["pageCount"].as_u64().unwrap_or_default() >= 1,
+        "{rendered}"
+    );
+    let pdf = rendered["pdf"].as_str().expect("a PDF");
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(pdf)
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF-"), "{rendered}");
 }

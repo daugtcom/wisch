@@ -2,8 +2,9 @@
  * The form model behind the Fields pane. Pure: turns a layout declaration and
  * frontmatter data into field specs, grouped problems and picker options.
  */
-import { localDateString, withDocumentDates } from '../core-wasm'
+import { chain, localDateString, withDocumentDates } from '../core-wasm'
 import { computeFormulas } from '../core-wasm'
+import type { Awaitable } from '../core-wasm'
 import type { Diagnostic } from '../diagnostics'
 import type { LayoutField, LayoutFieldType } from '../core-wasm'
 import { validateAgainstLayout } from '../core-wasm'
@@ -213,18 +214,20 @@ export interface FieldProblem {
 export function problemsByField(
   declared: Record<string, LayoutField>,
   data: Record<string, unknown>,
-): Map<string, FieldProblem[]> {
-  const computed = computeFormulas(withDocumentDates(data, localDateString())).data
-  const diagnostics: Diagnostic[] = validateAgainstLayout({ fields: declared, profile: {} }, computed, null)
-  const problems = new Map<string, FieldProblem[]>()
-  for (const diagnostic of diagnostics) {
-    const location = diagnostic.location
-    if (!location || !('field' in location)) continue
-    const list = problems.get(location.field) ?? []
-    list.push({ code: diagnostic.code, message: diagnostic.message })
-    problems.set(location.field, list)
-  }
-  return problems
+): Awaitable<Map<string, FieldProblem[]>> {
+  return chain(withDocumentDates(data, localDateString()), dated =>
+    chain(computeFormulas(dated), computed =>
+      chain(validateAgainstLayout({ fields: declared, profile: {} }, computed.data, null), diagnostics => {
+        const problems = new Map<string, FieldProblem[]>()
+        for (const diagnostic of diagnostics as Diagnostic[]) {
+          const location = diagnostic.location
+          if (!location || !('field' in location)) continue
+          const list = problems.get(location.field) ?? []
+          list.push({ code: diagnostic.code, message: diagnostic.message })
+          problems.set(location.field, list)
+        }
+        return problems
+      })))
 }
 
 export interface PickerOptions {

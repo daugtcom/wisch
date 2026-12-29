@@ -4,7 +4,6 @@
  * placeholder diagnostics. No DOM access.
  */
 import type { Diagnostic } from '../../diagnostics'
-import { currentCore } from '../../core-wasm'
 
 export interface LiquidToken {
   kind: 'output' | 'tag'
@@ -40,9 +39,33 @@ export interface DirectiveToken {
   line: number
 }
 
+/**
+ * Offset (UTF-16 code units) of the first body line after a closed leading
+ * `---` frontmatter block, or 0 without one. Mirrors `frontmatter::region` in
+ * `crates/frontmatter`: a BOM is kept, the opening fence may be indented, and
+ * only a `---` line indented no more than the opening fence closes the block.
+ * CodeMirror needs this synchronously on every change, so it is not a core call.
+ */
+export function frontmatterBodyOffset(source: string): number {
+  const firstEnd = source.indexOf('\n') === -1 ? source.length : source.indexOf('\n') + 1
+  const first = source.slice(0, firstEnd)
+  const fence = first.replace(/^\uFEFF/, '')
+  if (fence.trim() !== '---') return 0
+  const indent = fence.length - fence.trimStart().length
+  let lineStart = firstEnd
+  while (lineStart < source.length) {
+    const newline = source.indexOf('\n', lineStart)
+    const lineEnd = newline === -1 ? source.length : newline + 1
+    const line = source.slice(lineStart, lineEnd)
+    if (line.trim() === '---' && line.length - line.trimStart().length <= indent) return lineEnd
+    lineStart = lineEnd
+  }
+  return 0
+}
+
 /** Offset of the first body line after a closed leading `---` frontmatter block, or 0. */
 function bodyStartOffset(source: string): number {
-  return currentCore().frontmatterRegion(source).bodyOffset
+  return frontmatterBodyOffset(source)
 }
 
 function lineStartsOf(source: string): number[] {

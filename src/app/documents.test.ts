@@ -21,9 +21,9 @@ describe('createDocument', () => {
     expect(await readText(provider, 'Offer.md')).toMatchObject({ ok: true, value: { text: 'keep me' } })
   })
 
-  it('falls back to Untitled and strips characters files cannot hold', () => {
-    expect(fileNameFor('just some text')).toBe('Untitled.md')
-    expect(fileNameFor('---\ntitle: "A/B: draft?"\n---\n')).toBe('A B draft.md')
+  it('falls back to Untitled and strips characters files cannot hold', async () => {
+    expect(await fileNameFor('just some text')).toBe('Untitled.md')
+    expect(await fileNameFor('---\ntitle: "A/B: draft?"\n---\n')).toBe('A B draft.md')
   })
 })
 
@@ -88,10 +88,10 @@ describe('templates', () => {
     expect(await readText(provider, path)).toMatchObject({ ok: true, value: { text: '---\ntitle: Mutual NDA\ntemplate: nda\n---\nBody\n' } })
   })
 
-  it('adds frontmatter when the template has none and replaces an older template name', () => {
+  it('adds frontmatter when the template has none and replaces an older template name', async () => {
     const { setTemplateField } = currentCore()
-    expect(setTemplateField('Body\n', 'letter')).toBe('---\ntemplate: letter\n---\nBody\n')
-    expect(setTemplateField('---\ntemplate: old\ntitle: T\n---\nBody\n', 'new')).toBe('---\ntemplate: new\ntitle: T\n---\nBody\n')
+    expect(await setTemplateField('Body\n', 'letter')).toBe('---\ntemplate: letter\n---\nBody\n')
+    expect(await setTemplateField('---\ntemplate: old\ntitle: T\n---\nBody\n', 'new')).toBe('---\ntemplate: new\ntitle: T\n---\nBody\n')
   })
 })
 

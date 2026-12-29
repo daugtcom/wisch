@@ -54,22 +54,22 @@ const FRONTMATTER_FIELDS: Record<string, string> = {
  * The engine reserves templates/. A template is previewed as a new root-level
  * document, without creating it or adding a provenance line.
  */
-export function previewPathOf(path: string) {
-  return classifyFile(path).kind === 'template' ? path.slice(path.lastIndexOf('/') + 1) : path
+export async function previewPathOf(path: string): Promise<string> {
+  return (await classifyFile(path)).kind === 'template' ? path.slice(path.lastIndexOf('/') + 1) : path
 }
 
 /** Maps diagnostics of `source`, rendered with `theme` and `layout`, to problems of the editor. */
-export function problemsIn(
+export async function problemsIn(
   source: string,
   path: string,
   { theme, layout }: { theme: string; layout: string },
   diagnostics: readonly Diagnostic[],
-): Problem[] {
-  const previewPath = previewPathOf(path)
+): Promise<Problem[]> {
+  const previewPath = await previewPathOf(path)
   const themeFile = `themes/${theme}/theme.json`
   const layoutFile = `layouts/${layout}.typ`
 
-  const toProblem = (diagnostic: Diagnostic): Problem => {
+  const toProblem = async (diagnostic: Diagnostic): Promise<Problem> => {
     const location = diagnostic.location
     const diagnosticSource = diagnostic.source
     let line: number | undefined
@@ -104,7 +104,7 @@ export function problemsIn(
     // theme fields live in theme.json and profile fields in the profile file.
     const profileField = diagnosticSource === 'layout' && field?.startsWith('profile.') === true
     if (line === undefined && field !== undefined && diagnosticSource !== 'theme' && !profileField) {
-      line = currentCore().frontmatterFieldLine(source, field) ?? undefined
+      line = await currentCore().frontmatterFieldLine(source, field) ?? undefined
     }
 
     const message = location && 'file' in location && !diagnostic.message.includes(location.file)
@@ -118,7 +118,7 @@ export function problemsIn(
     return problem
   }
 
-  return diagnostics.map(toProblem)
+  return await Promise.all(diagnostics.map(toProblem))
 }
 
 /**
@@ -126,13 +126,14 @@ export function problemsIn(
  * diagnostic to a full-source line, a form field or a workspace file for the
  * editor, problems list and status bar.
  */
-export function describeAnalysis<Check extends CheckedSource>(path: string, analysis: Check): AnalyzedDocument<Check> {
+export async function describeAnalysis<Check extends CheckedSource>(path: string, analysis: Check): Promise<AnalyzedDocument<Check>> {
   const { source, settings, diagnostics, blocking } = analysis
+  const label = (await currentCore().parseDocument(source, path.slice(path.lastIndexOf('/') + 1))).label
   return {
-    label: currentCore().parseDocument(source, path.slice(path.lastIndexOf('/') + 1)).label,
+    label,
     analysis,
-    problems: problemsIn(source, path, settings, diagnostics),
-    blocking: problemsIn(source, path, settings, blocking),
+    problems: await problemsIn(source, path, settings, diagnostics),
+    blocking: await problemsIn(source, path, settings, blocking),
     // Placeholder diagnostics already carry full-source lines.
     placeholders: placeholderMarks(source, 1, diagnostics.filter(d => d.source === 'placeholder')),
   }
@@ -146,16 +147,16 @@ export async function analyzeEditorSource(
   source: string,
   locale = 'en',
 ) {
-  const result = await analyzeSource(provider, previewPathOf(path), source, { browserLocale: locale })
+  const result = await analyzeSource(provider, await previewPathOf(path), source, { browserLocale: locale })
   if (!result.ok) {
     throw new Error(result.error.message ?? `The document could not be analysed (${result.error.code}).`)
   }
-  return describeAnalysis(path, result.value)
+  return await describeAnalysis(path, result.value)
 }
 
 /** A file name for new text: its label, made safe, with `.md`. */
-export function fileNameFor(source: string) {
-  const { label } = currentCore().parseDocument(source, 'Untitled.md')
+export async function fileNameFor(source: string) {
+  const { label } = await currentCore().parseDocument(source, 'Untitled.md')
   const safe = label.replace(/[\\/:*?"<>|\0]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/^\.+/, '')
   return `${safe || 'Untitled'}.md`
 }
