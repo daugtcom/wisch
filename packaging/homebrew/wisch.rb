@@ -17,9 +17,6 @@ class Wisch < Formula
     if Hardware::CPU.arm?
       url "https://github.com/daugtcom/wisch/releases/download/v0.1.0/wisch-darwin-arm64-0.1.0.tar.gz"
       sha256 "PLACEHOLDER_SHA256_DARWIN_ARM64"
-    else
-      url "https://github.com/daugtcom/wisch/releases/download/v0.1.0/wisch-darwin-x64-0.1.0.tar.gz"
-      sha256 "PLACEHOLDER_SHA256_DARWIN_X64"
     end
   end
 
