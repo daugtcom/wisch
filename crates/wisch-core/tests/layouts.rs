@@ -134,10 +134,10 @@ fn builtin_layouts() {
         let declaration = &parsed["declaration"];
         assert_eq!(top_level_paths(&declaration["fields"]), paths, "{id}");
         let profile: Vec<String> = top_level_paths(&declaration["profile"]);
-        let expected_profile: &[&str] = if id == "plain" {
-            &[]
-        } else {
-            &["name", "address"]
+        let expected_profile: &[&str] = match id {
+            "plain" => &[],
+            "agreement" => &["name", "address"],
+            _ => &["name", "address", "vat_id", "iban", "bic", "account_holder"],
         };
         assert_eq!(profile, expected_profile, "{id}");
         if ["letter", "proposal", "invoice"].contains(&id) {

@@ -306,6 +306,10 @@ fn dispatch(core: &Core, operation: &str, values: &[Value]) -> Dispatched {
                 &args.json(2)?,
             ))
         }
+        "validate_profile" => {
+            let args = Args::new(values).exact(1)?;
+            json_string(json_api::validate_profile(&args.json(0)?))
+        }
         "typst_string" => {
             let args = Args::new(values).exact(1)?;
             Ok(Value::String(json_api::typst_string(args.str(0)?)))

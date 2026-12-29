@@ -4,7 +4,7 @@ import { CodeEditor } from '../editor/CodeEditor'
 import { PlusIcon } from '../icons'
 import { PickerSelect } from '../PickerSelect'
 import type { Problem } from '../preview-source'
-import { BrandLoading, BrandMissing, DiagnosticsPanel } from './BrandBits'
+import { BrandLoading, BrandMissing, DiagnosticsPanel, FieldError } from './BrandBits'
 import {
   addProfileField,
   addProfileSuggestion,
@@ -12,13 +12,17 @@ import {
   defaultProfileValue,
   inspectProfileText,
   profileFieldLabel,
+  profileProblemsByPath,
   PROFILE_SUGGESTIONS,
   removeProfileValue,
   serializeProfile,
   setProfileValue,
+  validateProfileData,
   type AddedProfileType,
   type ProfileData,
 } from './profile'
+import { useCoreQuery } from '../core-hooks'
+import type { ProfileValidationProblem } from '../../core-wasm'
 import type { BrandFileState } from './useBrandFile'
 import { useT } from '../preferences'
 
@@ -43,6 +47,13 @@ export function ProfileEditor({ profileId, path, state, update, action }: Profil
     if (!inspected || inspected.ok) return []
     return [{ severity: 'error', message: inspected.problem.message, line: inspected.problem.line, code: 'invalid-json' }]
   }, [inspected])
+  const data = inspected?.ok ? inspected.data : undefined
+  const diagnostics = useCoreQuery<ProfileValidationProblem[]>(
+    [data],
+    () => (data ? validateProfileData(data) : []),
+    { keepPrevious: true },
+  ) ?? []
+  const problemsByPath = useMemo(() => profileProblemsByPath(diagnostics), [diagnostics])
 
   const replaceData = (next: ProfileData) => update(serializeProfile(next))
 
@@ -98,7 +109,7 @@ export function ProfileEditor({ profileId, path, state, update, action }: Profil
             </>
           ) : (
             <div className="brand-form">
-              <ProfileForm data={inspected.data} onChange={replaceData} />
+              <ProfileForm data={inspected.data} problemsByPath={problemsByPath} onChange={replaceData} />
             </div>
           )}
         </div>
@@ -107,7 +118,11 @@ export function ProfileEditor({ profileId, path, state, update, action }: Profil
   )
 }
 
-function ProfileForm({ data, onChange }: { data: ProfileData; onChange: (data: ProfileData) => void }) {
+function ProfileForm({ data, problemsByPath, onChange }: {
+  data: ProfileData
+  problemsByPath: ReadonlyMap<string, string[]>
+  onChange: (data: ProfileData) => void
+}) {
   const t = useT()
   const entries = Object.entries(data)
   const missing = PROFILE_SUGGESTIONS.filter(suggestion => !Object.prototype.hasOwnProperty.call(data, suggestion.key))
@@ -146,6 +161,7 @@ function ProfileForm({ data, onChange }: { data: ProfileData; onChange: (data: P
             value={value}
             data={data}
             path={[key]}
+            problemsByPath={problemsByPath}
             onChange={onChange}
           />
         ))}
@@ -170,12 +186,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function ProfileEntry({ name, label, value, data, path, onChange }: {
+function ProfileEntry({ name, label, value, data, path, problemsByPath, onChange }: {
   name: string
   label: string
   value: unknown
   data: ProfileData
   path: readonly (string | number)[]
+  problemsByPath?: ReadonlyMap<string, string[]>
   onChange: (data: ProfileData) => void
 }) {
   const t = useT()
@@ -206,6 +223,7 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
                   value={child}
                   data={data}
                   path={[...path, key]}
+                  problemsByPath={problemsByPath}
                   onChange={onChange}
                 />
               ))}
@@ -300,18 +318,24 @@ function ProfileEntry({ name, label, value, data, path, onChange }: {
         label={label}
         value={value}
         textarea={name === 'address' || (typeof value === 'string' && value.includes('\n'))}
+        placeholder={name === 'account_holder' && path.length === 1 && typeof data.name === 'string' && data.name.trim() !== '' ? data.name : undefined}
         onChange={next => onChange(setProfileValue(data, path, next))}
       />
+      {name === 'account_holder' && path.length === 1 && (
+        <p className="field-help">{t('Defaults to the profile name when left empty.', 'Standardmäßig der Profilname, wenn leer.')}</p>
+      )}
+      <FieldError messages={problemsByPath?.get(path.join('.'))} />
     </div>
   )
 }
 
-function ScalarControl({ id, label, value, textarea = false, hideLabel = false, onChange }: {
+function ScalarControl({ id, label, value, textarea = false, hideLabel = false, placeholder, onChange }: {
   id: string
   label: string
   value: unknown
   textarea?: boolean
   hideLabel?: boolean
+  placeholder?: string
   onChange: (value: unknown) => void
 }) {
   if (typeof value === 'boolean') {
@@ -356,6 +380,7 @@ function ScalarControl({ id, label, value, textarea = false, hideLabel = false, 
         rows={2}
         autoComplete="off"
         aria-label={hideLabel ? label : undefined}
+        placeholder={placeholder}
         value={text}
         onChange={event => onChange(event.target.value)}
       />
@@ -367,6 +392,7 @@ function ScalarControl({ id, label, value, textarea = false, hideLabel = false, 
       className="field-input"
       type="text"
       aria-label={hideLabel ? label : undefined}
+      placeholder={placeholder}
       value={text}
       onChange={event => onChange(event.target.value)}
     />

@@ -84,6 +84,19 @@ pub fn validate_layout_fields(declaration: &str, data: &str, profile: &str) -> S
     serde_json::to_string(&result).expect("result is serializable")
 }
 
+// ----- Profiles ----------------------------------------------------------------
+
+/// Validate the structured sender fields of a profile JSON object.
+///
+/// Returns a JSON array of `{severity, code, message, path}` problems.
+/// Mirrors `crates/wisch-core/src/profile.rs::validate`.
+pub fn validate_profile(profile: &str) -> String {
+    let profile: serde_json::Value =
+        serde_json::from_str(profile).expect("profile is not valid JSON");
+    let result = crate::profile::validate(&profile);
+    serde_json::to_string(&result).expect("result is serializable")
+}
+
 // ----- Theme -------------------------------------------------------------------
 
 /// Escape a string as a Typst string literal.

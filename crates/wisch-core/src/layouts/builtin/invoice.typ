@@ -23,6 +23,10 @@
 // profile:
 //   name: { type: string, required: true, label: Name }
 //   address: { type: text, label: Address }
+//   vat_id: { type: string, label: VAT ID }
+//   iban: { type: string, label: IBAN }
+//   bic: { type: string, label: BIC }
+//   account_holder: { type: string, label: Account holder, help: Defaults to the profile name. }
 // ---
 // Invoice layout: sender on the left and title, number and date on the
 // right over a fine accent rule, the billing address, the document body, an
@@ -35,6 +39,10 @@
 #let _profile = profile
 #let _name = _profile.at("name", default: "")
 #let _address = _profile.at("address", default: "")
+#let _vat-id = _profile.at("vat_id", default: "")
+#let _iban = _profile.at("iban", default: "")
+#let _bic = _profile.at("bic", default: "")
+#let _account-holder = _profile.at("account_holder", default: "")
 #let _title = doc.at("title", default: "")
 #let _number = doc.at("number", default: "")
 #let _date = doc.at("date", default: "")
@@ -111,6 +119,18 @@
   if _currency != "" { formatted + " " + _currency } else { formatted }
 }
 
+// Bank details for payment, printed only when an IBAN or BIC is set.
+#let _bank-rows = {
+  let rows = ()
+  if _iban != "" { rows.push(("IBAN", _iban)) }
+  if _bic != "" { rows.push(("BIC", _bic)) }
+  if _iban != "" or _bic != "" {
+    let holder = if _account-holder != "" { _account-holder } else { _name }
+    if holder != "" { rows.push((_t("Account holder", "Kontoinhaber", "Titulaire du compte", "Titular de la cuenta", "Intestatario"), holder)) }
+  }
+  rows
+}
+
 #let _heading-title = if _title != "" { _title } else { _t("Invoice", "Rechnung", "Facture", "Factura", "Fattura") }
 #let _number-label = _t("No.", "Nr.", "N°", "N.º", "N.")
 
@@ -131,12 +151,16 @@
   {
     if wisch-theme.logo != none {
       image(wisch-theme.logo, height: 12mm)
-      if _name != "" or _address != "" { v(4mm) }
+      if _name != "" or _address != "" or _vat-id != "" { v(4mm) }
     }
     if _name != "" { text(size: 1.1em, weight: "bold", _name) }
     if _address != "" {
       if _name != "" { linebreak() }
       text(size: 0.85em, fill: wisch-theme.muted, _multiline(_address))
+    }
+    if _vat-id != "" {
+      if _name != "" or _address != "" { linebreak() }
+      text(size: 0.85em, fill: wisch-theme.muted, _t("VAT ID", "USt-IdNr.", "N° TVA", "NIF-IVA", "Partita IVA") + ": " + _vat-id)
     }
   },
   {
@@ -255,5 +279,17 @@
     spacing: 2mm,
     _label(_t("Payment terms", "Zahlungsbedingungen", "Conditions de paiement", "Condiciones de pago", "Condizioni di pagamento")),
     _multiline(_payment-terms),
+  ))
+}
+
+#if _bank-rows.len() > 0 {
+  v(12mm, weak: true)
+  block(breakable: false, stack(
+    spacing: 2mm,
+    _label(_t("Bank details", "Bankverbindung", "Coordonnées bancaires", "Datos bancarios", "Coordinate bancarie")),
+    stack(
+      spacing: 1.5mm,
+      .._bank-rows.map(row => text(size: 0.9em, [#row.at(0): #row.at(1)])),
+    ),
   ))
 }

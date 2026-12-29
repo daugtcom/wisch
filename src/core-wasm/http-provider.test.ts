@@ -121,6 +121,9 @@ describe('the HTTP core provider', () => {
       set_frontmatter_field: args => ({ source: `${args[0]}|${args.length}`, changed: true }),
       replace_frontmatter: args => ({ source: args[1], changed: true }),
       parse_theme: () => ({ theme: THEME, diagnostics: [] }),
+      validate_profile: () => [{
+        severity: 'error', code: 'invalid-iban', message: 'Invalid IBAN: bad', path: 'iban',
+      }],
     })
 
     expect(await provider.core.setFieldValue('s', ['title'], { value: 'X' })).toEqual({
@@ -152,6 +155,11 @@ describe('the HTTP core provider', () => {
 
     expect((await provider.core.parseTheme({ name: 'X' })).theme.name).toBe('Classic')
     expect(calls.at(-1)?.args).toEqual([{ name: 'X' }])
+
+    expect(await provider.core.validateProfile({ iban: 'bad' })).toEqual([{
+      severity: 'error', code: 'invalid-iban', message: 'Invalid IBAN: bad', path: 'iban',
+    }])
+    expect(calls.at(-1)?.args).toEqual([{ iban: 'bad' }])
   })
 
   it('maps history, template, move and agent operations to their argument shapes', async () => {

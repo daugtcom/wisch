@@ -10,7 +10,9 @@
 use crate::assets::{self, Assets, ReadError, Workspace};
 use crate::render::Project;
 use crate::workspace::{self, Entry, Kind};
-use crate::{diagnostics, document, formulas, layouts, markdown, placeholders, settings, theme};
+use crate::{
+    diagnostics, document, formulas, layouts, markdown, placeholders, profile, settings, theme,
+};
 use serde_json::{Map, Value, json};
 
 /// Signature lines for `:::signatures`, one column per signer, never split
@@ -358,6 +360,8 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
             .map(|object| object.unwrap_or_else(|| json!({}))),
     };
     let profile_data = profile.clone().unwrap_or(Value::Null);
+    // `account_holder` defaults to `name` for rendering without changing the file.
+    let render_profile = profile::with_defaults(&profile_data);
 
     let layout_id = settings["layout"].as_str().unwrap_or("plain").to_owned();
     let layout_source = load_layout(input, &entries, &layout_id);
@@ -388,7 +392,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         body,
         &json!({
             "data": computed,
-            "profile": profile_data,
+            "profile": render_profile,
             "locale": settings["locale"],
             "currency": currency(&computed, &profile_data)
         }),
@@ -399,7 +403,29 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
     let converted = markdown::to_typst(&markdown_text);
     let markdown_problems =
         diagnostics::adapt("markdown", &converted["diagnostics"], body_start, "");
-    let field_problems = layouts::validate(&declaration, &computed, &profile_data);
+    let field_problems = layouts::validate(&declaration, &computed, &render_profile);
+    // Format problems in structured sender facts only matter for a layout that
+    // declares (and therefore prints) that profile field.
+    let profile_problems: Vec<Value> = profile::validate(&profile_data)
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|problem| {
+            problem["path"]
+                .as_str()
+                .is_some_and(|path| declaration["profile"].get(path).is_some())
+        })
+        .map(|problem| {
+            json!({
+                "severity": problem["severity"],
+                "code": problem["code"],
+                "message": problem["message"],
+                "source": "profile",
+                "location": {"field": format!("profile.{}", problem["path"].as_str().unwrap_or_default())}
+            })
+        })
+        .collect();
 
     let theme_assets = loaded_theme
         .theme
@@ -418,6 +444,7 @@ pub fn analyze(input: &Input) -> Result<Analysis, Error> {
         markdown_problems,
         layout_problems,
         field_problems,
+        json!(profile_problems),
         loaded_theme.problems,
         media_problems,
     ]);
@@ -516,6 +543,7 @@ pub fn compose(analysis: &Analysis) -> Project {
     let mut doc = analysis.computed.clone();
     doc["locale"] = analysis.settings["locale"].clone();
     let profile = analysis.profile.clone().unwrap_or_else(|| json!({}));
+    let profile = profile::with_defaults(&profile);
     // Layouts read the currency from `doc`, like `money` does.
     if doc["currency"].is_null() && doc.is_object() {
         doc["currency"] = currency(&doc, &profile);
