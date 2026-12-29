@@ -116,6 +116,7 @@ mod overview {
         assert_eq!(run.code(), 0);
         let out = run.stdout();
         assert!(out.starts_with(&format!("Wisch {}\n", env!("CARGO_PKG_VERSION"))));
+        assert!(out.contains("Plain text. Proper paperwork."));
         assert!(out.contains("provided by daugt"));
         for command in [
             "wisch init",
@@ -158,6 +159,24 @@ mod overview {
         }
         let missing = setup.run(&["--workspace", "no/such/folder", "validate", "a.md"]);
         assert_eq!(missing.code(), 2);
+    }
+
+    #[test]
+    fn overview_and_help_have_no_em_dashes_or_middle_dots() {
+        let setup = Setup::new(&[]);
+        let mut outputs = vec![
+            setup.run(&[]).stdout(),
+            setup.run(&["--help"]).stdout(),
+            setup.run(&["--version"]).stdout(),
+        ];
+        for command in ["init", "validate", "render", "fields", "guide", "ui", "mcp"] {
+            outputs.push(setup.run(&[command, "--help"]).stdout());
+        }
+        for text in outputs {
+            for forbidden in ['\u{2014}', '\u{00b7}', '\u{2022}'] {
+                assert!(!text.contains(forbidden), "found {forbidden:?} in {text:?}");
+            }
+        }
     }
 
     #[test]

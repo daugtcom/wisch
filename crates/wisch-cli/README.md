@@ -225,8 +225,8 @@ winget install --id daugt.wisch
 
 Direct-download archives (`wisch-<platform>-<version>.tar.gz` on macOS/Linux,
 `wisch-windows-x64-<version>.zip` on Windows) are attached to the GitHub
-Release once CI has archived them and a release has been tagged by hand —
-see <https://github.com/daugtcom/wisch/releases>. Node.js is only needed for
+Release once CI has archived them and a release has been tagged by hand.
+See <https://github.com/daugtcom/wisch/releases>. Node.js is only needed for
 `npm i`/`npx`; unpacked binaries need no Node.js.
 
 ### MCP smoke check, 2026-12-24
