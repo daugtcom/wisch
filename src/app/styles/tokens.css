@@ -88,7 +88,8 @@
   --sunken: var(--neutral-100);
   --ink: var(--primary-900);
   --muted: var(--neutral-700);
-  --faint: var(--neutral-600);
+  /* Between neutral-600 and -700 so small faint text still clears 4.5:1 on the pane. */
+  --faint: color-mix(in oklab, var(--neutral-700) 78%, var(--neutral-600));
   --line: var(--neutral-200);
   --line-strong: var(--neutral-300);
   --hover: var(--neutral-100);

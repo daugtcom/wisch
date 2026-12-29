@@ -8,7 +8,7 @@ colors:
   sunken: "#e4e7e0"
   ink: "#263a2b"
   muted: "#575f55"
-  faint: "#70796d"
+  faint: "#5c655a"
   line: "#d6ddd1"
   line-strong: "#c0c6bc"
   hover: "#e4e7e0"
