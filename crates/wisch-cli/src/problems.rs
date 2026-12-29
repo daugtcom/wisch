@@ -132,8 +132,37 @@ fn fix(code: &str, suggestion: Option<&str>) -> Option<String> {
         }
         "qr-value-too-long" => "Shorten the value; it must fit in a QR code.",
         "qr-invalid-value" => "Check the value; it could not be encoded as a QR code.",
+        "payment-qr-unsupported-currency" => {
+            "Use EUR for a payment QR code, or remove the directive or set payment_qr: false."
+        }
+        "payment-qr-missing-name" => {
+            "Set account_holder or name in the profile, or remove the payment QR code."
+        }
+        "payment-qr-name-too-long" => {
+            "Shorten the account holder name in the profile to 70 characters or fewer."
+        }
+        "payment-qr-missing-iban" => {
+            "Add iban to the profile, or remove the ::payment-qr directive."
+        }
+        "payment-qr-invalid-iban" => {
+            "Fix iban in the profile; check its country length and check digits."
+        }
+        "payment-qr-invalid-bic" => {
+            "Fix bic in the profile, or remove it; the BIC is optional in EPC version 002."
+        }
+        "payment-qr-missing-amount" => {
+            "Add a total to the invoice, or set amount=\"123.45\" on ::payment-qr."
+        }
+        "payment-qr-invalid-amount" => {
+            "Write the amount as a number with two decimals, like 123.45."
+        }
+        "payment-qr-amount-range" => "Use an amount from 0.01 to 999999999.99 EUR.",
+        "payment-qr-reference-too-long" => "Shorten the reference to 140 characters or fewer.",
+        "payment-qr-value-too-long" => {
+            "Shorten the account holder name or reference; the code must fit in QR version 13."
+        }
         "raw-html" => "Write it in Markdown; HTML is shown as text.",
-        "unknown-directive" => "Use ::pagebreak, ::qr, :::signatures or ::signature.",
+        "unknown-directive" => "Use ::pagebreak, ::qr, ::payment-qr, :::signatures or ::signature.",
         "nesting-too-deep" => "Use fewer nested lists, quotes or brackets.",
         "invalid-workspace-settings" => "Fix wisch.json; it must be a JSON object.",
         _ => return None,

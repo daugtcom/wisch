@@ -8,6 +8,7 @@ pub mod diagnostics;
 pub mod document;
 pub mod formulas;
 pub mod history;
+pub mod invoice;
 mod js;
 #[cfg(target_arch = "wasm32")]
 pub mod js_storage;
@@ -17,10 +18,12 @@ pub mod markdown;
 pub mod move_files;
 pub mod paper;
 mod paths;
+pub mod payment_qr;
 pub mod pipeline;
 pub mod placeholders;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod planned;
+pub mod profile;
 pub mod qr;
 pub mod render;
 pub mod requested;

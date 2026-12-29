@@ -66,6 +66,31 @@ fn schema_problems_match_the_reference() {
     let mapping = "Layout field declaration must be a mapping with \"fields\" and/or \"profile\".";
     assert_eq!(problems("- a"), vec![(mapping.to_owned(), 2)]);
     assert_eq!(problems("fields:\n  a: \"date\""), vec![]);
+    assert_eq!(
+        problems("capabilities: [invoice]\nfields:\n  a: string"),
+        vec![]
+    );
+    assert_eq!(
+        problems("capabilities: [bogus]"),
+        vec![(
+            "Unknown layout capability \"bogus\". Supported capabilities: invoice.".to_owned(),
+            2
+        )]
+    );
+    assert_eq!(
+        problems("capabilities: 5"),
+        vec![(
+            "Invalid input: expected array, received number".to_owned(),
+            2
+        )]
+    );
+    assert_eq!(
+        problems("capabilities: [5]"),
+        vec![(
+            "Invalid input: expected string, received number".to_owned(),
+            2
+        )]
+    );
 }
 
 /// Dotted paths of the top-level fields, with `.*` for objects, like the
@@ -117,13 +142,18 @@ fn builtin_layouts() {
                 "title",
                 "number",
                 "date",
+                "service_date",
+                "service_period.*",
+                "due_date",
                 "recipient.*",
                 "currency",
+                "reverse_charge",
                 "items",
                 "tax_rate",
                 "subtotal",
                 "tax",
                 "total",
+                "payment_qr",
                 "payment_terms",
             ],
         ),
@@ -134,12 +164,19 @@ fn builtin_layouts() {
         let declaration = &parsed["declaration"];
         assert_eq!(top_level_paths(&declaration["fields"]), paths, "{id}");
         let profile: Vec<String> = top_level_paths(&declaration["profile"]);
-        let expected_profile: &[&str] = if id == "plain" {
-            &[]
-        } else {
-            &["name", "address"]
+        let expected_profile: &[&str] = match id {
+            "plain" => &[],
+            "agreement" => &["name", "address"],
+            _ => &["name", "address", "vat_id", "iban", "bic", "account_holder"],
         };
         assert_eq!(profile, expected_profile, "{id}");
+        if id == "invoice" {
+            assert_eq!(declaration["capabilities"], serde_json::json!(["invoice"]));
+            assert!(wisch_core::invoice::applies(declaration));
+        } else {
+            assert!(declaration.get("capabilities").is_none(), "{id}");
+            assert!(!wisch_core::invoice::applies(declaration), "{id}");
+        }
         if ["letter", "proposal", "invoice"].contains(&id) {
             assert_eq!(
                 declaration["fields"]["recipient"]["fields"]["address"]["type"],
@@ -151,6 +188,20 @@ fn builtin_layouts() {
             let items = &declaration["fields"]["items"]["of"];
             assert_eq!(items["description"]["required"], true);
             assert_eq!(items["amount"]["required"], false);
+        }
+        if id == "invoice" {
+            let items = &declaration["fields"]["items"]["of"];
+            assert_eq!(items["vat_rate"]["required"], true);
+            assert_eq!(declaration["fields"]["number"]["required"], true);
+            assert_eq!(declaration["fields"]["due_date"]["required"], true);
+            assert_eq!(
+                declaration["fields"]["recipient"]["fields"]["address"]["required"],
+                true
+            );
+            assert_eq!(declaration["profile"]["vat_id"]["required"], true);
+            assert_eq!(declaration["profile"]["address"]["required"], true);
+            assert_eq!(declaration["fields"]["payment_qr"]["type"], "boolean");
+            assert_eq!(declaration["fields"]["payment_qr"]["default"], true);
         }
     }
 }

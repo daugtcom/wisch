@@ -9,6 +9,9 @@ use serde_json::{Map, Value, json};
 pub const FIELD_TYPES: [&str; 7] = [
     "string", "text", "number", "date", "boolean", "list", "object",
 ];
+/// Optional layout capabilities that switch on core behaviour. `invoice`
+/// enables the shared invoice calculation and checks (see invoice.rs).
+pub const CAPABILITIES: [&str; 1] = ["invoice"];
 const CODE: &str = "invalid-layout-fields";
 /// The YAML starts on the second line of the `.typ` file.
 const YAML_START_LINE: usize = 2;
@@ -146,7 +149,43 @@ fn schema_problems(raw: &Map<String, Value>) -> Vec<(String, Vec<Value>)> {
             }
         }
     }
-    for key in raw.keys().filter(|k| *k != "fields" && *k != "profile") {
+    if let Some(value) = raw.get("capabilities") {
+        match value {
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    let path = vec![json!("capabilities"), json!(index)];
+                    match item.as_str() {
+                        Some(name) if CAPABILITIES.contains(&name) => {}
+                        Some(name) => problems.push((
+                            format!(
+                                "Unknown layout capability \"{name}\". Supported capabilities: {}.",
+                                CAPABILITIES.join(", ")
+                            ),
+                            path,
+                        )),
+                        None => problems.push((
+                            format!(
+                                "Invalid input: expected string, received {}",
+                                type_name(item)
+                            ),
+                            path,
+                        )),
+                    }
+                }
+            }
+            other => problems.push((
+                format!(
+                    "Invalid input: expected array, received {}",
+                    type_name(other)
+                ),
+                vec![json!("capabilities")],
+            )),
+        }
+    }
+    for key in raw
+        .keys()
+        .filter(|k| !matches!(k.as_str(), "fields" | "profile" | "capabilities"))
+    {
         let path = vec![json!(key)];
         problems.push((unknown_message(&path), path));
     }
@@ -516,7 +555,28 @@ pub fn parse(source: &str) -> Value {
             .collect();
         return result(empty_declaration(), diagnostics);
     }
-    result(json!({"fields": fields, "profile": profile}), Vec::new())
+    let capabilities: Vec<Value> = raw
+        .get("capabilities")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut declaration = Map::new();
+    // Keep empty capabilities out so old declarations and recorded fixtures
+    // keep their exact `{fields, profile}` shape.
+    if !capabilities.is_empty() {
+        declaration.insert("capabilities".into(), Value::Array(capabilities));
+    }
+    declaration.insert("fields".into(), Value::Object(fields));
+    declaration.insert("profile".into(), Value::Object(profile));
+    result(Value::Object(declaration), Vec::new())
+}
+
+/// Whether a layout declaration opted into a capability by name.
+pub fn has_capability(declaration: &Value, capability: &str) -> bool {
+    declaration
+        .get("capabilities")
+        .and_then(Value::as_array)
+        .is_some_and(|list| list.iter().any(|item| item.as_str() == Some(capability)))
 }
 
 /// Check document data and the selected profile against a declaration.

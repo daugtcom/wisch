@@ -7,7 +7,7 @@ A template is reusable wording: an ordinary `.md` file in `templates/` that rend
 
 ## Starter templates
 
-Wisch ships two starter templates with the app: **Letter** (layout `letter`) and **Mutual NDA** (layout `agreement`). They are shown read-only in Settings under Templates and can be previewed there. "Add starter templates" or "Copy to templates" writes them into `templates/` as ordinary Markdown files. Once copied, a starter is a normal workspace template: editable, duplicable, renameable and deletable. "New from template" lists only files in `templates/`, so deleting a template removes it from that menu; copying the starter again restores it.
+Wisch ships three starter templates with the app: **Letter** (layout `letter`), **Mutual NDA** (layout `agreement`) and **Invoice** (layout `invoice`). They are shown read-only in Settings under Templates and can be previewed there. "Add starter templates" or "Copy to templates" writes them into `templates/` as ordinary Markdown files. Once copied, a starter is a normal workspace template: editable, duplicable, renameable and deletable. "New from template" lists only files in `templates/`, so deleting a template removes it from that menu; copying the starter again restores it.
 
 ## Creating a document from a template
 

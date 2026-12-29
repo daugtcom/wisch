@@ -23,12 +23,12 @@ my-workspace/
 ```
 
 - Reserved names: `wisch.json`, `profiles/`, `themes/<id>/`, `layouts/`, `templates/` and `.wisch/`, which holds Wisch's own data such as history.
-- Every other `.md` file is a document, organized however the user likes. Dot-folders and `node_modules` are ignored.
-- A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path.
+- Every other `.md` file is a document. Dot-folders and `node_modules` are ignored.
+- A profile, theme, layout or template is identified by its file or folder name: `profile: daugt` means `profiles/daugt.json`. A document is identified by its path. Files carry no hidden IDs.
 - Images and other media use paths relative to the document. Nothing is fetched from the internet.
-- `wisch.json` is written only when a workspace default changes. Workspace defaults cover `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`; it sets the page size for every document in preview and export); a fresh workspace has no profile, a built-in theme, the `plain` layout, A4 paper and the browser locale.
-- A document without its own selection uses the workspace defaults. On the first valid save through Wisch, the active `profile`, `theme`, `layout` and `locale` are written into frontmatter; only missing settings are filled and explicit choices win. Changing workspace defaults affects new documents only.
-- Selected profiles, themes and layouts are live: editing one updates every draft that uses it. Wisch never silently substitutes a different profile.
+- `wisch.json` stores workspace defaults: `profile`, `theme`, `layout`, `locale` and `paper` (`a4` or `letter`). A fresh workspace has no profile, the built-in `classic` theme, `plain` layout, A4 and the browser locale.
+- A document without its own selection uses the workspace defaults; on first valid save the active `profile`, `theme`, `layout` and `locale` are written into frontmatter. Changing workspace defaults affects new documents only.
+- Selected profiles, themes and layouts are live. Wisch never substitutes a different profile silently.
 - Label a document by its `title`, then its first heading, then its filename.
 
 ## Read the current workspace first
@@ -58,7 +58,7 @@ Wisch reserves these fields:
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
 | `date` | ISO calendar date (`YYYY-MM-DD`). Leave it absent, null or blank for today's local date. Mark as sent writes the chosen date here, fixing it for subsequent renders. |
-| `template` | Name of the template the document was copied from. Informational only. |
+| `template` | Template the document was copied from. Informational only. |
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.
 
@@ -66,13 +66,13 @@ Malformed YAML, invalid settings and missing references stay saved as drafts wit
 
 ## Markdown, placeholders and filters
 
-Use CommonMark plus the GFM extensions tables, strikethrough and autolinks, plus footnotes and images. Raw HTML is shown as plain text with a warning and is never rendered. Raw Typst is not allowed in documents; anything special belongs in a layout. The layout decides whether headings are numbered: `agreement` numbers them, `plain` does not.
+CommonMark with GFM tables, strikethrough, autolinks, footnotes and images. Raw HTML prints as text with a warning, never rendered. Raw Typst is not allowed in documents; anything special belongs in a layout. The layout decides heading numbering: `agreement` numbers them, `plain` does not.
 
-Documents and templates use MiniJinja, a Jinja2 dialect, for placeholders, loops, conditions and filters. Most documents only need `{{ field }}`.
+Documents and templates use MiniJinja, a Jinja2 dialect, for placeholders, loops, conditions and filters.
 
-- Available data: the document's frontmatter fields, `profile.*` from the selected profile and `currentDate`. Both `{{ date }}` and `{{ currentDate }}` use the document date or today. Use `{{ currentDate | date }}` for localized output. Layouts can read `doc.at("currentDate")`. An invalid explicit `date` blocks export even though `currentDate` falls back to today.
+- Available data: frontmatter fields, `profile.*` and `currentDate`. Both `{{ date }}` and `{{ currentDate }}` use the document date or today; `{{ currentDate | date }}` localizes. Layouts read `doc.at("currentDate")`. An invalid `date` blocks export even though `currentDate` falls back to today.
 - Inserted values always print exactly as written, never as Markdown formatting. A client named `*Star* GmbH` prints with its asterisks.
-- Wisch filters: `money` (uses the `currency` field and the locale; `money("USD")` picks another currency), `date` (uses the locale; `date("short")` for `full`, `long`, `medium` or `short`) and `number` (uses the locale; `number(2)` shows exactly two decimals, `number(1, 3)` between one and three). Arguments go in parentheses.
+- Wisch filters: `money` (currency and locale; `money("USD")` picks another), `date` (locale; `date("short")` for `full`, `long`, `medium` or `short`) and `number` (locale; `number(2)` or `number(1, 3)` sets decimals). Arguments go in parentheses.
 - General filters: `upper`, `lower`, `trim`, `length`, `join`, `first`, `last` and `default`.
 - Conditions are `{% if x %}`, `{% elif y %}`, `{% else %}` and `{% endif %}`; `{% if not x %}` negates and `"b" in a` tests membership. `0`, empty text, empty lists and missing values are false, so `discount: 0` too. Loops are `{% for item in items %}` … `{% endfor %}` with `loop.index` and `loop.last`; `{% for i in range(1, 4) %}` counts. `{% set x = 1 %}` assigns. Comments are `{## … ##}`, because `{#id}` labels headings.
 - Block `{% set x %}…{% endset %}` and `{% filter %}` are refused: they would hide placeholder problems.
@@ -95,7 +95,7 @@ Total: {{ total | money }}
 
 ## Formulas
 
-A frontmatter string value that starts with `=` is a formula. Wisch computes all formulas before rendering, so the document text and the layout always show the same numbers.
+A frontmatter string value that starts with `=` is a formula. Wisch computes all formulas before rendering, so the document and layout show the same numbers.
 
 - Exact decimal arithmetic: `+ - * /`, parentheses, `sum(list, expression)` and `round(value, places)`.
 - Formulas can reference other fields, including other formulas.
@@ -121,6 +121,7 @@ Directives use the generic Markdown directive syntax. Unknown directives produce
 | `:::signatures` … `:::` | A signature block that is never split across pages. |
 | `::signature{party name role}` | One signer inside `:::signatures`. All attributes are optional and may contain placeholders. An empty attribute becomes a blank line to sign on. |
 | `::qr{value label size}` | Locally generated vector QR code, black on white with a quiet zone. `value` is required and may hold placeholders; `label` prints beneath it; `size` is width in mm (default 35, 20–100). Links print their address. Missing, blank, unresolved, invalid-size or too-long values block export. |
+| `::payment-qr{amount reference}` | Local EPC payment QR code ("Zahlen mit Code"). Profile account holder, IBAN and optional BIC; `amount` defaults to `total`, `reference` to `number`; both allow placeholders. Prints account holder, IBAN, amount and reference beside the code. EUR only (other currency warns, no code). Invalid account, missing/invalid/out-of-range amount (0.01–999999999.99), name over 70 or reference over 140 characters blocks export. The invoice adds one beside payment terms when the profile has an IBAN, unless `payment_qr: false` or the body has `::payment-qr`. |
 
 ```md
 :::signatures
@@ -141,13 +142,13 @@ This obligation survives termination; see [](#confidentiality).
 
 ## Templates
 
-A template is reusable wording: an ordinary `.md` file in `templates/` that renders like any document. It may carry placeholder fields in frontmatter, either blank or with defaults, and `{{ }}` references in the body.
+A template is reusable wording: an ordinary `.md` file in `templates/` that renders like any document. It may carry placeholder fields in frontmatter and `{{ }}` references in the body.
 
 - Creating a document copies the whole file, frontmatter and placeholders included.
-- Add `template: <name>` to the copy. The field is informational: it helps find documents made from a template, never changes content, and does not break if the template is renamed or deleted.
+- Add `template: <name>` to the copy. It helps find documents made from a template, never changes content, and does not break if the template is renamed or deleted.
 - Later template edits never touch existing documents. A negotiated edit lives only in that document.
 - Any document can be duplicated or saved as a template.
-- Page structure (address blocks, cover pages, invoice tables) belongs to layouts, not templates.
+- Page structure (address blocks, cover pages, invoice tables) belongs to layouts.
 
 ## Profiles, themes and layouts
 
@@ -158,14 +159,14 @@ A template is reusable wording: an ordinary `.md` file in `templates/` that rend
 | **Layout** | Where things go on the page | Typst file |
 | **Document** | What it says | `.md` |
 
-- **Profile:** free-form facts about a person or organization: name, address, legal numbers, contact, signatories, anything else. There are no standard fields. Each profile suggests a theme; choosing the profile also picks that theme unless the document sets its own. One profile can be used with several themes.
+- **Profile:** free-form facts about a person or organization: name, address, legal numbers, contact, bank details, signatories, anything else. Suggested fields include `name`, `address`, `email`, `phone`, `website`, `registration`, `vat_id`, `iban`, `bic`, `account_holder` (defaults to `name`) and `bank` (old free text, kept as written). Any other key is allowed. Format checks only: `iban` (country length and mod-97, spaces allowed), `bic` (8 or 11 characters), `vat_id` (country format; Austria `ATU` + 8 digits). Each profile suggests a theme; one profile works with several themes.
 - **Theme:** settings only, no code, editable through a form or by an agent. It holds the brand: logo, colors and fonts. For its shape, see the theme file.
-- **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in the workspace and can be written and previewed by agents. Each layout declares the document fields and profile fields it reads, with types and whether each is required; see the layout's field declarations. Wisch uses the declaration to show a form, tell agents what to fill in, and block export while a required field is missing. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The invoice layout ships to prove the format; there are no invoicing features beyond it. Calculations such as invoice totals and tax come from frontmatter formulas.
-- A missing profile, theme or layout blocks export; a rename outside Wisch shows the reference as missing, with a "did you mean" hint.
+- **Layout:** a Typst file. Built-in layouts are `plain`, `letter`, `proposal`, `agreement` and `invoice`; custom layouts live in `layouts/`. Each layout declares the fields it reads, with types and whether each is required; Wisch uses that for the Fields form, agent guidance and blocking export. Shared field names (`recipient`, `title`, `date`) keep documents working when the layout changes. The built-in `invoice` layout requires `number`, `date`, `due_date`, `service_date` or `service_period.start/end`, `recipient.name/address`, `items[].vat_rate` and a profile with `name`, `address` and `vat_id`; optional `reverse_charge: true` needs 0% item rates and `recipient.vat_id`. Wisch calculates amounts, VAT per rate and totals; explicit `subtotal`, `tax` or `total` must match. Layouts opt in with `capabilities: [invoice]`; other calculations use formulas.
+- A missing profile, theme or layout blocks export. A rename outside Wisch shows the reference as missing, with a "did you mean" hint, and blocks export.
 
 ### Layout fields
 
-When writing a workspace layout, declare its inputs at the start of the `.typ` file. Wisch builds the Fields form and validates values from this declaration. Copy for AI and `get_layout_fields` provide the selected layout's declaration to the assistant.
+When writing a workspace layout, declare its inputs at the start of the `.typ` file. Wisch builds the Fields form and validates values from this declaration. Copy for AI and `get_layout_fields` provide that declaration.
 
 Put `// ---` on the first line and again at the end of the YAML block. Prefix every line with `//`. Wisch strips the prefix and one following space, preserving further indentation.
 
@@ -199,6 +200,8 @@ Wisch explains each problem and blocks PDF export until it is fixed:
 - a blank or unknown placeholder;
 - a formula with a syntax error, an unknown field or a circular reference;
 - a required field declared by the layout that is missing;
+- an invoice missing its number, due date, service date or period, or a needed VAT ID, or whose totals or item amounts do not match its items;
+- an invalid profile `iban`, `bic` or `vat_id`, or recipient VAT ID, that is printed, or a payment QR that cannot be built;
 - a broken reference, such as a heading label that no longer exists;
 - missing media or fonts.
 
@@ -304,29 +307,19 @@ theme: daugt
 layout: invoice
 locale: de-AT
 title: Invoice 2026-041
+number: "2026-041"
 date: 2026-12-21
+service_date: 2026-12-18
+due_date: 2027-01-04
 currency: EUR
 recipient:
   name: Stadt Wien
   address: Rathaus, 1010 Wien
 items:
-  - { description: Tender response, quantity: 1, unit_price: 2400 }
-  - { description: Site plan, quantity: 2, unit_price: 350 }
-tax_rate: 20
-subtotal: =sum(items, quantity * unit_price)
-tax: =round(subtotal * tax_rate / 100, 2)
-total: =subtotal + tax
+  - { description: Tender response, quantity: 1, unit_price: 2400, vat_rate: 20 }
+  - { description: Site plan, quantity: 2, unit_price: 350, vat_rate: 20 }
 ---
-# Invoice 2026-041
-
 Billed to {{ recipient.name }}, {{ recipient.address }}.
 
-| Description | Quantity | Unit price |
-|---|---|---|
-{% for item in items %}| {{ item.description }} | {{ item.quantity | number }} | {{ item.unit_price | money }} |
-{% endfor %}
-
-Subtotal: {{ subtotal | money }}
-Tax ({{ tax_rate | number }}%): {{ tax | money }}
 Total: {{ total | money }}
 ```

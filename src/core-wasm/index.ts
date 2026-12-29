@@ -144,6 +144,7 @@ export interface Core {
   builtinLayoutIds(): BuiltinLayoutId[]
   builtinLayoutSource(id: string): string | null
   validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): Awaitable<LayoutValidationProblem[]>
+  validateProfile(profile: Record<string, unknown>): Awaitable<ProfileValidationProblem[]>
   isCalendarDate(value: unknown): Awaitable<boolean>
   isBlankDate(value: unknown): Awaitable<boolean>
   withDocumentDates(data: Record<string, unknown>, today: string): Awaitable<Record<string, unknown>>
@@ -342,7 +343,11 @@ export interface LayoutField {
   fields?: Record<string, LayoutField>;
 }
 
+export type LayoutCapability = 'invoice'
+
 export type LayoutDeclaration = {
+  /** Core behaviour the layout opts into in its declaration header. */
+  capabilities?: LayoutCapability[];
   fields: Record<string, LayoutField>;
   profile: Record<string, LayoutField>;
 }
@@ -368,6 +373,14 @@ export interface LayoutValidationProblem {
   message: string
   source: 'layout'
   location: { field: string }
+}
+
+export interface ProfileValidationProblem {
+  severity: 'error'
+  code: string
+  message: string
+  /** Top-level profile field such as `iban`, `bic` or `vat_id`. */
+  path: string
 }
 
 /** A calendar day in the user's time zone, without a conversion to UTC. */
@@ -448,6 +461,10 @@ export function builtinThemeIds(): BuiltinThemeId[] {
 
 export function validateAgainstLayout(declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null): Awaitable<LayoutValidationProblem[]> {
   return currentCore().validateAgainstLayout(declaration, data, profile)
+}
+
+export function validateProfile(profile: Record<string, unknown>): Awaitable<ProfileValidationProblem[]> {
+  return currentCore().validateProfile(profile)
 }
 
 export function isCalendarDate(value: unknown): Awaitable<boolean> {

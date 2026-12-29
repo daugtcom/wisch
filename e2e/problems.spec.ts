@@ -199,7 +199,7 @@ test.describe('phone', () => {
     await pasteDocument(page, source)
     await expect(page.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-selected', 'true')
 
-    const count = page.getByRole('button', { name: '2 problems', exact: true })
+    const count = page.getByRole('button', { name: '9 problems', exact: true })
     await expect(count).toBeVisible()
     await count.click()
     const panel = page.getByRole('dialog', { name: 'Problems' })

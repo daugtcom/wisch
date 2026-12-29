@@ -39,6 +39,29 @@ The block must start on the first line with `// ---` and end with `// ---`. Ever
 
 ## Syntax
 
+The block has optional top-level `capabilities`, plus `fields` and `profile`. `capabilities` is a list of core behaviours the layout opts into. Only `invoice` is supported:
+
+```typst
+// ---
+// capabilities: [invoice]
+// fields:
+//   items:
+//     type: list
+//     of:
+//       description: { type: string, required: true }
+//       quantity: { type: number, required: true }
+//       unit_price: { type: number, required: true }
+//       vat_rate: { type: number, required: true }
+//   subtotal: { type: number }
+//   tax: { type: number }
+//   total: { type: number }
+// profile:
+//   name: { type: string, required: true }
+// ---
+```
+
+A custom layout that declares `capabilities: [invoice]` gets the shared invoice calculation, checks and automatic payment QR behaviour below. Declaring invoice fields such as `items[].vat_rate` without the capability is not enough: a proposal or other custom layout keeps its own fields and no invoice rules, computed totals or payment QR checks run.
+
 `fields` declares document frontmatter fields; `profile` declares fields of the selected profile. Each maps a field name to either a shorthand type name (`date: date`) or a mapping:
 
 | Key | Meaning |
@@ -77,3 +100,5 @@ The reserved top-level `date` uses today's local date when missing, null or blan
 - A string value starting with `=` is a formula. Formula computation runs first; a string that still starts with `=` after computation is a failed formula, reported by the formula module and skipped here. A layout can therefore require a computed field such as `total`.
 
 Every validation diagnostic has `source: 'layout'` and `location: { field: "recipient.name" }` (or `profile.name`). Both codes are errors and block export (see [Diagnostics](diagnostics.md)).
+
+The built-in `invoice` layout opts into the shared invoice calculation in `crates/wisch-core/src/invoice.rs` by declaring `capabilities: [invoice]` (and declares `items[].vat_rate` as fields). For layouts that opt in, the pipeline adds the computed `items[].amount`, `vat_breakdown`, `subtotal`, `tax` and `total` to the document data before placeholder filling and rendering, makes the derived item amounts and totals available to frontmatter formulas, and reports additional `source: 'layout'` diagnostics for missing service dates, reverse charge rules, VAT rates, line amounts, mismatched totals, unrepresentable amounts and an invalid automatic payment QR code (see [Invoices](profiles-themes-layouts.md#invoices)). When the layout calls `wisch-payment-qr` (as the built-in invoice does), the pipeline adds `payment_qr_code` (QR rows, title and printed details) to the document data unless `payment_qr: false` or the body has its own `::payment-qr`; the layout formats these computed values and never recalculates them.

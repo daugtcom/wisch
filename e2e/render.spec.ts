@@ -138,6 +138,102 @@ test('the proposal example renders in the preview and downloads offline with bun
   expect(text).not.toContain('⟨')
 })
 
+test('an invoice renders per-rate VAT, sender details and bank details', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  await pasteDocument(page, SPEC_EXAMPLES['invoice.md'])
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const invoice = await pdfText(await downloadPdf(page))
+  for (const part of [
+    'VAT ID: ATU12345678',
+    'Service date 2026-12-18',
+    'Due date 2027-01-04',
+    'VAT rate',
+    '20%',
+    '3,699.50 EUR',
+    '739.90 EUR',
+    '4,439.40 EUR',
+    'IBAN: AT61 1904 3002 3457 3201',
+    'PAY WITH CODE',
+    'Account holder: Daugt GmbH',
+    'IBAN: AT611904300234573201',
+    'Amount: 4,439.40 EUR',
+    'Reference: 2026-014',
+  ]) expect(invoice).toContain(part)
+})
+
+test('the automatic payment QR code can be turned off with payment_qr: false', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const source = SPEC_EXAMPLES['invoice.md'].replace(
+    'payment_terms:',
+    'payment_qr: false\npayment_terms:',
+  )
+  await pasteDocument(page, source)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const invoice = await pdfText(await downloadPdf(page))
+  expect(invoice).not.toContain('PAY WITH CODE')
+  expect(invoice).not.toContain('Reference: 2026-014')
+  expect(invoice).toContain('BANK DETAILS')
+})
+
+test('a ::payment-qr directive replaces the automatic code and overrides its fields', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const source = SPEC_EXAMPLES['invoice.md'].replace(
+    'Total: {{ total | money }}\n',
+    'Total: {{ total | money }}\n\n::payment-qr{amount="100" reference="Deposit"}\n',
+  )
+  await pasteDocument(page, source)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const invoice = await pdfText(await downloadPdf(page))
+  expect(invoice.match(/PAY WITH CODE/g)).toHaveLength(1)
+  expect(invoice).toContain('Amount: 100.00 EUR')
+  expect(invoice).toContain('Reference: Deposit')
+  expect(invoice).not.toContain('Reference: 2026-014')
+})
+
+test('a German reverse charge invoice prints both VAT IDs and no VAT total', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const reverseCharge = [
+    '---',
+    'profile: daugt',
+    'layout: invoice',
+    'locale: de-AT',
+    'title: Rechnung',
+    'number: "2026-018"',
+    'date: 2026-12-21',
+    'service_date: 2026-12-15',
+    'due_date: 2027-01-04',
+    'reverse_charge: true',
+    'recipient:',
+    '  name: Berlin Studio GmbH',
+    '  address: Linienstraße 10, 10115 Berlin',
+    '  vat_id: DE123456789',
+    'items:',
+    '  - { description: Beratung, quantity: 5, unit_price: 120, vat_rate: 0 }',
+    '---',
+    'Leistungen im Dezember.',
+    '',
+  ].join('\n')
+  await pasteDocument(page, reverseCharge)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  const reverse = await pdfText(await downloadPdf(page))
+  for (const part of [
+    'USt-IdNr.: ATU12345678',
+    'USt-IdNr.: DE123456789',
+    'Gesamtbetrag (netto)',
+    '600,00 EUR',
+    'Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)',
+  ]) expect(reverse).toContain(part)
+  expect(reverse).not.toContain('Brutto')
+})
+
+test('an invoice missing its due date blocks Download', async ({ page }) => {
+  await seedWorkspace(page, { 'profiles/daugt.json': EXAMPLE_PROFILE })
+  const missingDue = SPEC_EXAMPLES['invoice.md'].replace('due_date: 2027-01-04\n', '')
+  await pasteDocument(page, missingDue)
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Fix 1 problem' })).toBeVisible()
+})
+
 test('problems block Download while the preview still renders placeholder markers', async ({ page }) => {
   await pasteDocument(page, '---\ntitle: Letter\nrecipient:\n  name:\n---\nDear {{ recipient.name }},\n\nSee [](#missing).\n')
   await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0)

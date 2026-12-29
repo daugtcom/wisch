@@ -9,6 +9,8 @@ import {
   inspectProfileText,
   isValidProfileText,
   newProfileContent,
+  profileProblemsByPath,
+  validateProfileData,
   newProfileName,
   PROFILE_SUGGESTIONS,
   removeProfileValue,
@@ -64,7 +66,7 @@ describe('profile form model ↔ JSON', () => {
 
   it('offers known suggestions but allows any key', () => {
     expect(PROFILE_SUGGESTIONS.map(suggestion => suggestion.key)).toEqual([
-      'name', 'address', 'email', 'phone', 'website', 'registration', 'vat_id', 'bank', 'signatories',
+      'name', 'address', 'email', 'phone', 'website', 'registration', 'vat_id', 'iban', 'bic', 'account_holder', 'bank', 'signatories',
     ])
     let data: ProfileData = {}
     data = addProfileSuggestion(data, 'name')
@@ -118,6 +120,29 @@ describe('profile form model ↔ JSON', () => {
   it('creates a new profile file from an id', () => {
     expect(newProfileName('daugt-gmbh')).toBe('Daugt Gmbh')
     expect(JSON.parse(newProfileContent('acme'))).toEqual({ name: 'Acme' })
+  })
+
+  it('validates structured sender fields through the core', async () => {
+    expect(await validateProfileData({})).toEqual([])
+    expect(await validateProfileData({ name: 'Daugt', bank: 'old free text' })).toEqual([])
+    expect(await validateProfileData({
+      name: 'Daugt GmbH',
+      vat_id: 'ATU12345678',
+      iban: 'AT61 1904 3002 3457 3201',
+      bic: 'DEUTDEFF',
+      account_holder: '',
+    })).toEqual([])
+
+    const problems = await validateProfileData({
+      iban: 'AT61 1904 3002 3457 3202',
+      bic: 'DEUT',
+      vat_id: 'AT12345678',
+    })
+    expect(problems.map(problem => problem.path).sort()).toEqual(['bic', 'iban', 'vat_id'])
+    const byPath = profileProblemsByPath(problems)
+    expect(byPath.get('iban')?.[0]).toContain('check digits')
+    expect(byPath.get('bic')?.[0]).toContain('8 or 11 characters')
+    expect(byPath.get('vat_id')?.[0]).toContain('ATU followed by 8 digits')
   })
 })
 

@@ -238,6 +238,7 @@ export function createHttpCore(options: HttpCoreOptions = {}): HttpCore {
     builtinLayoutSource: (id: string) => layoutSources.get(id) ?? null,
     validateAgainstLayout: (declaration: LayoutDeclaration, data: Record<string, unknown>, profile: Record<string, unknown> | null) =>
       call('validate_layout_fields', [declaration, data, profile]),
+    validateProfile: profile => call('validate_profile', [profile]),
     isCalendarDate: async (value: unknown) => typeof value === 'string' ? await call<boolean>('is_calendar_date', [value]) : false,
     isBlankDate: async (value: unknown) => {
       if (value == null) return true

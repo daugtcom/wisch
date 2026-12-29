@@ -191,6 +191,8 @@ const core: Core = {
     return parsed
   },
 
+  validateProfile: profile => JSON.parse(module.guard(() => glue.validate_profile(JSON.stringify(profile)))),
+
   isCalendarDate: (value): value is string => {
     if (typeof value !== 'string') return false
     return module.guard(() => glue.is_calendar_date(value))

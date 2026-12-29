@@ -3,10 +3,10 @@
  * pipeline's unit tests and the end-to-end tests. Not part of the app bundle.
  */
 /** The `daugt` profile the examples select, as `profiles/daugt.json`. */
-export const EXAMPLE_PROFILE = JSON.stringify({ name: 'Daugt GmbH', address: 'Hauptstraße 1\n1010 Wien', theme: 'classic' })
+export const EXAMPLE_PROFILE = JSON.stringify({ name: 'Daugt GmbH', address: 'Hauptstraße 1\n1010 Wien', theme: 'classic', vat_id: 'ATU12345678', iban: 'AT61 1904 3002 3457 3201', bic: 'GIBAATWWXXX' })
 
 // document-format.md (letter), the starter offer (proposal), templates.md
-// (agreement) and markdown-and-variables.md (invoice).
+// (agreement) and the built-in invoice layout example (invoice).
 export const SPEC_EXAMPLES: Record<string, string> = {
   'letter.md': `---
 profile: daugt
@@ -77,16 +77,17 @@ locale: en-GB
 title: Invoice
 number: "2026-014"
 date: 2026-12-21
+service_date: 2026-12-18
+due_date: 2027-01-04
 currency: EUR
 recipient:
   name: Orchard & Co.
+  address: 1 Orchard Lane, Bristol BS1 4AA
+  vat_id: GB123456789
 items:
-  - { description: Website redesign, quantity: 24, unit_price: 150 }
-  - { description: Hosting setup, quantity: 1, unit_price: 99.5 }
-tax_rate: 20
-subtotal: =sum(items, quantity * unit_price)
-tax: =round(subtotal * tax_rate / 100, 2)
-total: =subtotal + tax
+  - { description: Website redesign, quantity: 24, unit_price: 150, vat_rate: 20 }
+  - { description: Hosting setup, quantity: 1, unit_price: 99.5, vat_rate: 20 }
+payment_terms: Payment due within 14 days.
 ---
 {% for item in items %}
 - {{ item.description }}: {{ item.quantity }} × {{ item.unit_price | money }}

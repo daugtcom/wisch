@@ -224,14 +224,16 @@ fn works_in_every_builtin_layout() {
         ),
         (
             "invoice",
-            "title: Invoice 2026-041\nrecipient:\n  name: City of Vienna\nitems:\n  - { description: Work, quantity: 1, unit_price: 10 }\nsubtotal: 10\ntax: 0\ntotal: 10\n",
+            "title: Invoice 2026-041\nnumber: \"2026-041\"\ndate: 2026-12-21\nservice_date: 2026-12-15\ndue_date: 2027-01-04\nrecipient:\n  name: City of Vienna\n  address: Rathaus, 1010 Wien\nitems:\n  - { description: Work, quantity: 1, unit_price: 10, vat_rate: 20 }\n",
         ),
     ];
     for (layout, extra) in cases {
         let mut workspace = BTreeMap::new();
         workspace.insert(
             "profiles/daugt.json".to_owned(),
-            br#"{"name":"Daugt GmbH"}"#.to_vec(),
+            r#"{"name":"Daugt GmbH","address":"Hauptstraße 1\n1010 Wien","vat_id":"ATU12345678"}"#
+                .as_bytes()
+                .to_vec(),
         );
         let source = format!(
             "---\nprofile: daugt\ntheme: classic\nlayout: {layout}\nlocale: en-GB\n{extra}---\n# Scanning\n\n::qr{{value=\"https://example.com/größe\" label=\"Scan me\"}}\n"
