@@ -60,7 +60,7 @@ function RootComponent() {
         <HeadContent />
         {/* Outside `head()`: HeadContent keeps only one meta tag per name. */}
         <meta name="theme-color" content="#f8f9f5" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#141a16" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#161815" media="(prefers-color-scheme: dark)" />
       </head>
       <body>
         {/* Hydrate the shared SPA shell before rendering the current URL. */}

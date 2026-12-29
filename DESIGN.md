@@ -3,93 +3,93 @@ name: Wisch
 description: Plain text. Proper paperwork. A calm desk in the daugt.com world where the page is the only light.
 colors:
   ground: "#f8f9f5"
-  pane: "#f1f4ed"
+  pane: "#f0f2ed"
   raised: "#ffffff"
-  sunken: "#e6ebe1"
+  sunken: "#e4e7e0"
   ink: "#263a2b"
-  muted: "#526253"
-  faint: "#627062"
+  muted: "#575f55"
+  faint: "#70796d"
   line: "#d6ddd1"
-  line-strong: "#b9c4b3"
-  hover: "#e8ede3"
-  selected: "#dde6d7"
-  selection: "#cbdcc4"
+  line-strong: "#c0c6bc"
+  hover: "#e4e7e0"
+  selected: "#d6ddd1"
+  selection: "#bad6bc"
   draft-blue: "#1f3d8c"
-  draft-blue-soft: "#e3e8f5"
+  draft-blue-soft: "#dee8ff"
   field-green: "#3e6b45"
   error: "#b3261e"
   error-soft: "#f9e5e2"
   warning: "#8a5a00"
-  desk: "#e1e7dc"
+  desk: "#e4e7e0"
   paper: "#ffffff"
-  ground-dark: "#141a16"
-  pane-dark: "#19201b"
-  raised-dark: "#212a23"
-  ink-dark: "#e2e9de"
-  muted-dark: "#a9b6a7"
-  line-dark: "#2d3830"
+  ground-dark: "#161815"
+  pane-dark: "#1a1c19"
+  raised-dark: "#232521"
+  ink-dark: "#e4e7e0"
+  muted-dark: "#acb0a8"
+  line-dark: "#2c2f2a"
   draft-blue-dark: "#93abef"
-  field-green-dark: "#9cc69f"
+  field-green-dark: "#99c09c"
   error-dark: "#f2948a"
   warning-dark: "#e7bb63"
-  desk-dark: "#0c110e"
+  desk-dark: "#0c0e0c"
 typography:
   display:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "3rem"
-    fontWeight: 500
+    fontWeight: 800
     lineHeight: 1.08
-    letterSpacing: "-0.028em"
+    letterSpacing: "-0.025em"
   headline:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.5rem"
-    fontWeight: 500
+    fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.02em"
   title:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.0625rem"
-    fontWeight: 500
+    fontWeight: 700
     lineHeight: 1.6
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1
   status:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 500
   wordmark:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 560
+    fontWeight: 800
     lineHeight: 1
     letterSpacing: "-0.02em"
   gloss:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.8125rem"
     fontStyle: "italic"
-    fontWeight: 400
+    fontWeight: 600
   display-phone:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "2.125rem"
-    fontWeight: 500
+    fontWeight: 800
     lineHeight: 1.08
-    letterSpacing: "-0.028em"
+    letterSpacing: "-0.025em"
   pane-title:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.9375rem"
-    fontWeight: 560
+    fontWeight: 700
     letterSpacing: "-0.01em"
   code:
-    fontFamily: "ui-monospace, SF Mono, Menlo, Consolas, monospace"
+    fontFamily: "JetBrains Mono, ui-monospace, SF Mono, Menlo, Consolas, monospace"
     fontSize: "0.84375rem"
     lineHeight: 1.7
 rounded:
@@ -151,14 +151,14 @@ components:
 
 **Creative North Star: "The Calm Desk"**
 
-Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, hairline rules and a serif voice for anything with a title. The interface is quiet so the paper can be the brightest thing on screen. In light mode the PDF preview is real white paper on a tinted desk; at night the desk darkens and the paper is dimmed to sit in the room, never inverted. The paste box on the start screen is the first sheet on that desk. Nothing else is pure white except raised controls in light mode.
+Wisch is a desk in the daugt.com world: green-tinted ground, daugt's green ink, hairline rules and one clear grotesque that gets heavier for anything with a title. The interface is quiet so the paper can be the brightest thing on screen. In light mode the PDF preview is real white paper on a tinted desk; at night the desk darkens and the paper is dimmed to sit in the room, never inverted. The paste box on the start screen is the first sheet on that desk. Nothing else is pure white except raised controls in light mode.
 
 The system is restrained: neutrals tinted from the world plus one accent, Draft Blue, which belongs to focus and agent edits. Colour beyond that carries meaning only: daugt green marks fields and placeholders, red marks errors, amber marks warnings. It must not feel like an IDE, a Word clone, a generic AI app, or a toy; clear text labels win over mystery icons.
 
-The signature is **paper on the desk**, not a badge. The "passt" stamp was rejected on review (2026-12-21) and removed; nothing replaces it as a mark. Instead the brand lives in how paper is staged: the "Wisch." wordmark with its full stop, the letterhead rule and gloss on the start screen ("Austrian, for a piece of paperwork."), the paste box as a sheet with a soft shadow, the ledger-like Recent list, the preview as white paper on a tinted desk with a slim "Preview" header and a sheet skeleton, one authored moment when the first page settles onto the desk, and the quiet "Provided by daugt" credit.
+The signature is **paper on the desk**, not a badge. The "passt" stamp was rejected on review (2026-12-21) and removed; nothing replaces it as a mark. Instead the brand lives in how paper is staged: the "Wisch" wordmark, the letterhead rule and gloss on the start screen ("Austrian, for a piece of paperwork."), the paste box as a sheet with a soft shadow, the ledger-like Recent list, the preview as white paper on a tinted desk with a slim "Preview" header and a sheet skeleton, one authored moment when the first page settles onto the desk, and the quiet "Provided by daugt" credit.
 
 **Key Characteristics:**
-- Literata for titles, the wordmark, the start gloss and empty states; Manrope for every control; system mono only in code.
+- Hanken Grotesk everywhere: ExtraBold (800) for display, the wordmark and empty-state titles, Bold (700) for headings, SemiBold (600) for quiet label-like lines; JetBrains Mono only for source text.
 - Flat, tonal layering; shadows only on paper (paste sheet, PDF pages) and popups.
 - One accent (Draft Blue), used for focus and agent edits, never decoration.
 - Light and dark follow the system setting; paper is white in the light and dimmed in the dark.
@@ -166,7 +166,7 @@ The signature is **paper on the desk**, not a badge. The "passt" stamp was rejec
 
 ## Colors
 
-Green-tinted neutrals from daugt.com, one draft blue, and semantic red and amber.
+The shared daugt scales — neutral for surfaces and chrome, primary for daugt green, accent for draft blue — are declared once (`--neutral-50…950`, `--primary-50…950`, `--accent-50…950`) and aliased to Wisch's semantic tokens for light and dark. Product-only tokens (desk, paper, mark, error, warning) stay local. `--focus` aliases `--accent` (draft blue), while `--field` uses primary green.
 
 ### Primary
 - **Draft Blue** (draft-blue; draft-blue-dark in dark mode): keyboard focus rings, the text caret, the paste box's focus border, and agent edits in the editor. Its soft tint (draft-blue-soft) is the focus halo around inputs and the wash behind agent edits.
@@ -192,32 +192,34 @@ Green-tinted neutrals from daugt.com, one draft blue, and semantic red and amber
 
 **The Meaning-Only Colour Rule.** Red appears only for errors, amber only for warnings, green only for fields and placeholders.
 
+**The Dark Stays Quiet Rule.** Every dark surface and line (ground, pane, raised, sunken, hairlines, hover/selected/selection tints, the mark's back face) is a shade of the neutral scale: the gaps between two neighbouring steps are mixed locally (panes sit between neutral-950 and neutral-900, hovers between 900 and 800). Only `--field` keeps real hue in the dark and draft blue stays for focus and agent edits; the rest reads as calm charcoal, never a green-tinted IDE.
+
 ## Typography
 
-**Display Font:** Literata (with Georgia, serif), self-hosted variable woff2 (opsz, wght).
-**Body Font:** Manrope (with ui-sans-serif, system-ui), self-hosted variable woff2 (wght).
-**Mono Font:** system monospace stack, only for the code editor, the paste box and inline code.
+**Display and Body Font:** Hanken Grotesk (with ui-sans-serif, system-ui), self-hosted variable woff2 (wght, 100–900).
+**Mono Font:** JetBrains Mono (with ui-monospace, SF Mono, Menlo, Consolas), self-hosted variable woff2 (wght, 100–800), only for the code editor, the paste box, inline code chips and diffs.
+**Document theme fonts:** Literata, Manrope and Inter remain bundled in `src/render/fonts/` as selectable PDF document theme families. They are content, not interface fonts, and never style the app.
 
-**Character:** A bookish serif names things; a clear grotesque operates them. The pairing is daugt.com's. The wordmark carries a full stop: "Wisch." The start header adds a one-line gloss in Literata italic.
+**Character:** One clear grotesque does everything, heavier where it names something. ExtraBold (800) carries display and the wordmark, Bold (700) heads sections, SemiBold (600) carries quiet labels and the gloss; regular and medium do the reading and operating. JetBrains Mono appears only for literal source text. The wordmark is set without a full stop: "Wisch". The start header adds a one-line gloss in Hanken Grotesk italic.
 
 ### Hierarchy
-- **Display** (500, 3rem; 2.125rem on phones; 1.08): the start screen headline only, set on two explicit lines: "Plain text." / "Proper paperwork."
-- **Headline** (500, 1.5rem, 1.2): section titles such as "Recent", and notices.
-- **Title** (500, 1.0625rem): the document title in the top bar; pane titles such as "Fields" and "Preview" at 0.9375rem (560).
-- **Wordmark** (560, 1.25rem; 1.5rem on the start screen): "Wisch." in Literata, top left on every screen.
-- **Gloss** (400 italic, 0.8125rem, muted): "Austrian, for a piece of paperwork." at the right of the start header.
+- **Display** (800, 3rem; 2.125rem on phones; 1.08): the start screen headline only, set on two explicit lines: "Plain text." / "Proper paperwork."
+- **Headline** (700, 1.5rem, 1.2): section titles such as "Recent", sheet titles and dialogs.
+- **Title** (700, 1.0625rem): the document title in the top bar; pane titles such as "Fields" and "Preview" at 0.9375rem (700). Empty-state and notice titles use 800.
+- **Wordmark** (800, 1.25rem; 1.5rem on the start screen): "Wisch" in Hanken Grotesk, top left on every screen.
+- **Gloss** (600 italic, 0.8125rem, muted): "Austrian, for a piece of paperwork." at the right of the start header.
 - **Body** (400, 0.875rem, 1.5): controls and lists; the start lead runs at 1.0625rem/1.68 with a 35rem measure.
 - **Label** (600, 0.8125rem): buttons, tabs, field keys, file tree.
-- **Status** (500, 0.75rem): the status bar and the credit.
+- **Status** (500, 0.75rem): the status bar and "Provided by" in the credit; the word `daugt` is Hanken Grotesk ExtraBold (800).
 
 ### Named Rules
-**The Serif Names, Sans Operates Rule.** Literata for headlines, document and pane titles, the wordmark, the gloss and empty-state sentences; Manrope for anything you click, type into or scan.
+**The One Grotesque Names and Operates Rule.** Titles, the wordmark, the gloss and empty states all use Hanken Grotesk: ExtraBold (800) for display, the wordmark and empty-state titles, Bold (700) for pane and section headings, SemiBold (600) for quiet label-like lines and the gloss. Every control uses Hanken Grotesk as well; JetBrains Mono is reserved for source text.
 
-**The Mono Is Code Rule.** Monospace appears only where the user reads or writes source text.
+**The Mono Is Code Rule.** JetBrains Mono appears only where the user reads or writes source text: the code editor, the paste box, inline code chips and diffs.
 
 ## Layout
 
-Desktop main screen: a 52px top bar ("Wisch." wordmark linking to the start screen, hairline divider, document title, actions right), then three panes in a grid (files 248px | fields over editor, min 340px | preview, min 380px, slightly wider), then a 32px status bar. Panes are separated by 1px hairlines, not gaps. The Fields area takes its content height up to 38vh above the editor. The preview pane has a slim header row ("Preview" at left, page count at right) over the scrollable desk; pages are at most 720px wide with 28/32/48px padding and a 24px gap.
+Desktop main screen: a 52px top bar ("Wisch" wordmark linking to the start screen, hairline divider, document title, actions right), then three panes in a grid (files 248px | fields over editor, min 340px | preview, min 380px, slightly wider), then a 32px status bar. Panes are separated by 1px hairlines, not gaps. The Fields area takes its content height up to 38vh above the editor. The preview pane has a slim header row ("Preview" at left, page count at right) over the scrollable desk; pages are at most 720px wide with 28/32/48px padding and a 24px gap.
 
 Start screen: a single centred column, max 760px wide (as on daugt.com). An 88px letterhead header holds the wordmark left and the gloss right over a bottom hairline; the main area has 60px top padding and a 3rem two-line headline; the footer is a hairline rule pairing "Provided by daugt" with "Local. No account.". Spacing steps are 4, 8, 16, 24 and 48px.
 
@@ -242,7 +244,7 @@ Gently rounded: 6px for buttons, 5px for file tree rows, 8px for the paste box a
 ## Components
 
 ### Buttons
-- **Shape:** gently rounded (6px), 34px tall, Manrope 600 at 0.8125rem.
+- **Shape:** gently rounded (6px), 34px tall, Hanken Grotesk 600 at 0.8125rem.
 - **Primary:** daugt ink fill with ground-coloured text; one per view (Create document, Download PDF).
 - **Secondary:** raised white with a strong hairline border; hover shifts to the hover tint.
 - **Quiet:** transparent, for top-bar utilities such as Files and the small "+ New" button in the files pane (28px tall, 0.75rem).
@@ -254,7 +256,7 @@ Gently rounded: 6px for buttons, 5px for file tree rows, 8px for the paste box a
 - **Fields list:** key in field green (600), value in ink; blank values read "blank" in faint ink.
 
 ### Navigation
-- **Top bar:** "Wisch." in Literata linking to the start screen (hover eases to muted ink), a hairline divider, the document title, actions right.
+- **Top bar:** "Wisch" in Hanken Grotesk ExtraBold (800) linking to the start screen (hover eases to muted ink), a hairline divider, the document title (Hanken Grotesk 700), actions right.
 - **File tree:** 30px rows with a drawn 16px file icon; the open document has the selected tint and 650 weight; non-document files are listed in muted ink and are not links.
 - **Workspace menu:** Base UI menu with a radio group marking the current workspace with a check, then Open folder and Start screen.
 - **Phone tabs:** equal-width tabs with a 2px ink indicator that slides between them.
@@ -263,30 +265,31 @@ Gently rounded: 6px for buttons, 5px for file tree rows, 8px for the paste box a
 - **Letterhead header:** wordmark left, gloss right, 1px hairline underneath.
 - **Lead and paste sheet:** two-line display headline, one plain paragraph, then the paste box as paper.
 - **Starts row:** New from template, Open folder (where supported), Try an example as secondary buttons.
-- **Recent:** Literata heading; empty state is one italic line; items are ledger rows separated by hairlines that tint on hover.
+- **Recent:** Hanken Grotesk heading; empty state is one quiet line; items are ledger rows separated by hairlines that tint on hover.
 - **Footer:** hairline rule, "Provided by daugt" left, "Local. No account." right.
 
 ### Preview
-- **Header:** "Preview" in Literata and the page count in tabular small type, on the desk colour with a hairline below.
+- **Header:** "Preview" in Hanken Grotesk 700 and the page count in tabular small type, on the desk colour with a hairline below.
 - **Paper:** canvases at most 720px wide, 2px corners, paper shadow and hairline ring, 24px gap between pages. In dark mode the canvases and skeleton are filtered by `--paper-filter` (`brightness(0.84) contrast(1.03) sepia(0.04)`) and the preview carries `data-paper="dim"`; in light mode `data-paper="paper"` and no filter.
 - **Starting:** a sheet skeleton of quiet rules (title bar, four text bars) breathes gently next to the italic note "Preparing the typesetter. The first time takes a few seconds."
 - **Settling:** when the first render becomes ready, the pages enter once with `sheet-settle` (360ms, 8px rise and fade, exponential ease-out). Later renders update in place; stale pages dim to 45%.
 - **Error:** an error-soft card above the stale paper.
 
 ### Notices and empty states
-Workspace and document notices are centred columns with Literata titles and muted body text. "No document open" carries a drawn sheet mark (a turned-corner page with three lines) in strong hairline colour.
+Workspace and document notices are centred columns with Hanken Grotesk ExtraBold (800) titles and muted body text. "No document open" carries a drawn sheet mark (a turned-corner page with three lines) in strong hairline colour.
 
 ### Status bar
-Save state at left ("Saved", "Saving…", "Changed outside Wisch, not saved" in red); problems appear beside it only when there are any, as a dot and "N problem(s)" in amber or red. At right: the agent state with a hollow ring, a 1px hairline divider, and the credit. The bar is 32px, pane wash, 0.75rem Manrope.
+Save state at left ("Saved", "Saving…", "Changed outside Wisch, not saved" in red); problems appear beside it only when there are any, as a dot and "N problem(s)" in amber or red. At right: the agent state with a hollow ring, a 1px hairline divider, and the credit. The bar is 32px, pane wash, 0.75rem Hanken Grotesk.
 
 ### Credit
-"Provided by daugt" in faint ink, with "daugt" set in Literata 520 as a lowercase wordmark. It links to https://daugt.com and appears in the start footer (at 0.8125rem) and at the right of the status bar (at 0.75rem), persisting on every editor view. Hover eases both parts to ink and underlines the wordmark.
+"Provided by daugt" in faint ink, with "daugt" set in Hanken Grotesk ExtraBold (800) as a lowercase wordmark. It links to https://daugt.com and appears in the start footer (at 0.8125rem) and at the right of the status bar (at 0.75rem), persisting on every editor view. Hover eases both parts to ink and underlines the wordmark.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** keep draft blue for focus and agent edits only.
-- **Do** set titles, the wordmark, the gloss and empty states in Literata and every control in Manrope.
+- **Do** keep the whole interface in Hanken Grotesk: ExtraBold (800) for display, the wordmark and empty-state titles, Bold (700) for headings, SemiBold (600) for quiet lines, and regular or medium for controls.
+- **Do** reserve JetBrains Mono for source text and the `daugt` wordmark for Hanken Grotesk ExtraBold (800).
 - **Do** stage the paper: paste box as the first sheet, preview pages on the tinted desk with their shadows, dimmed in dark mode.
 - **Do** use text labels on actions ("Download PDF", "New from template", "+ New"); icons accompany labels.
 - **Do** keep transitions at 150–220ms on the shared ease-out for state changes; the first sheet settling (360ms) is the one authored entrance.
@@ -298,4 +301,5 @@ Save state at left ("Saved", "Saving…", "Changed outside Wisch, not saved" in 
 - **Don't** use purple gradients, sparkles or glowing chat bubbles.
 - **Don't** use mascots, emoji or bouncy motion.
 - **Don't** replace the removed "passt" stamp with another badge, stamp, or gimmick.
+- **Don't** set interface text in Literata, Manrope or Inter; they are bundled PDF document theme fonts only.
 - **Don't** load fonts or anything else from a remote host; fonts ship with the app.

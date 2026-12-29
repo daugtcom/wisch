@@ -6,7 +6,7 @@ Status: settled ([decision](https://github.com/daugtcom/wisch/issues/12)). `DESI
 
 Wisch lives in the daugt.com world and adds one signature of its own.
 
-- **Type:** Literata (serif) for titles and documents: start screen headline, document and panel titles, empty states, printed themes. Manrope for every control: buttons, fields, lists, the file tree, labels. A monospace face in the code editor.
+- **Type:** Hanken Grotesk for the whole interface: the start screen headline, wordmark and empty-state titles in ExtraBold (800), document and panel titles in Bold (700), quiet labels and the gloss in SemiBold (600), and every control, list, field and label. JetBrains Mono for source text only: the code editor, paste box and inline code chips. Literata, Manrope and Inter remain bundled **document** theme families for PDFs, not UI fonts.
 - **Ground and ink:** calm, slightly green-tinted neutrals with daugt's green ink (see daugt.com: ink `#263a2b`, ground `#f8f9f5`).
 - **Modes:** light and dark at launch, following the system setting. The PDF preview follows the mode too: paper stays paper-white in light mode and is shown dimmed in dark mode so it sits in the dark room without glare while the text stays crisp and readable (review feedback, #63/#64).
 - **Color strategy:** restrained, meaning neutrals plus one accent.
@@ -43,7 +43,7 @@ Motion is for state changes only (the first sheet settling onto the desk is the 
 
 ## Printed themes
 
-Built in, all fonts open-licensed and bundled offline:
+Built in, all fonts open-licensed and bundled offline. These are document fonts for PDFs; the interface itself is set in Hanken Grotesk.
 
 | Theme | Body | Headings | For |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Built in, all fonts open-licensed and bundled offline:
 
 ## Credit
 
-Quiet but persistent: "Provided by daugt" in the start screen footer and in the editor's status bar (with `daugt` set in Literata as a lowercase wordmark), linking to https://daugt.com. The start footer pairs it with "Local. No account."
+Quiet but persistent: "Provided by daugt" in the start screen footer and in the editor's status bar (with `daugt` set in Hanken Grotesk ExtraBold 800 as a lowercase wordmark), linking to https://daugt.com. The start footer pairs it with "Local. No account."
 
 ## Components
 

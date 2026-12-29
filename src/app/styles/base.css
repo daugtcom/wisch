@@ -70,7 +70,7 @@ code {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-title);
-  font-weight: 560;
+  font-weight: 800;
   font-size: 1.25rem;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -110,7 +110,7 @@ a.wordmark:hover {
   color: var(--muted);
   font-family: var(--font-title);
   font-size: 1.1em;
-  font-weight: 520;
+  font-weight: 800;
   letter-spacing: -0.01em;
   transition: color 150ms var(--ease-out);
 }
@@ -364,7 +364,7 @@ a.wordmark:hover {
   margin: 0;
   font-family: var(--font-title);
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 
@@ -596,4 +596,36 @@ a.wordmark:hover {
   .conflict-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Whole-screen loading state (core start-up): centred mark and line. */
+.loading-screen {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(--ground);
+}
+
+.loading-mark {
+  display: block;
+  width: 30px;
+  height: 30px;
+  color: var(--field);
+}
+
+.loading-mark .wisch-mark {
+  width: 100%;
+  height: 100%;
+}
+
+.loading-text {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-align: center;
 }
