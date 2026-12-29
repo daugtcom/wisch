@@ -38,7 +38,7 @@ The assistant decides what to write. Wisch carries out its tool calls predictabl
 
 - The agent prepares the PDF; the user clicks Download, because browsers require a user gesture for downloads.
 - In a folder workspace, the agent may save the PDF next to the document.
-- "Mark as sent" is a human action only.
+- Wisch does not track sending or payment status; bookkeeping owns that. Agents save document versions through `save_version`.
 
 ## Without WebMCP
 

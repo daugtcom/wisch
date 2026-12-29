@@ -1940,6 +1940,43 @@
   line-height: 1.5;
 }
 
+.history-changelog {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--pane);
+}
+
+.history-changelog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-changelog-title {
+  flex: 1;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.history-changelog-text {
+  width: 100%;
+  min-height: 180px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  resize: vertical;
+}
+
 .history-notice {
   margin: 0;
   padding: 8px 10px;

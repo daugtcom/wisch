@@ -203,10 +203,85 @@ export async function compareEntries(
   return await compareSources(before, currentSource, documentPath)
 }
 
-/** The newest `sent` entry, for "Since sent", or null. */
-export async function latestSentEntry(provider: StorageProvider, documentPath: string): Promise<HistoryEntry | null> {
+/** Whether an entry is a saved version: `named`, or a legacy `sent` entry. */
+export function isVersionEntry(entry: Pick<HistoryEntry, 'kind'>): boolean {
+  return entry.kind === 'named' || entry.kind === 'sent'
+}
+
+/** The newest saved version, for "Since last version", or null. */
+export async function latestVersionEntry(provider: StorageProvider, documentPath: string): Promise<HistoryEntry | null> {
   const result = await listEntries(provider, documentPath)
-  return result.ok ? result.value.find(entry => entry.kind === 'sent') ?? null : null
+  return result.ok ? result.value.find(isVersionEntry) ?? null : null
+}
+
+/** The next simple version name: v1, v2, ... Highest existing vN and the count both count. */
+export function nextVersionName(entries: readonly HistoryEntry[]): string {
+  const versions = entries.filter(isVersionEntry)
+  let highest = 0
+  for (const version of versions) {
+    const match = /^[vV](\d+)$/.exec(version.name?.trim() ?? '')
+    if (match) highest = Math.max(highest, Number(match[1]))
+  }
+  return `v${Math.max(highest, versions.length) + 1}`
+}
+
+function compactValue(value: unknown): string {
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
+}
+
+/**
+ * The generated Markdown changelog of a document's saved versions, oldest
+ * first. Mirrors `wisch-core`'s `changelog_markdown`: changes come from the
+ * diff between consecutive saved versions, notes are the user's own.
+ */
+export async function changelogMarkdown(
+  provider: StorageProvider,
+  documentPath: string,
+  entries: readonly HistoryEntry[],
+): Promise<string> {
+  const versions = entries.filter(isVersionEntry).slice().reverse()
+  let out = `# Changelog: ${documentPath}\n`
+  if (versions.length === 0) return `${out}\nNo versions saved yet.\n`
+  for (const [index, entry] of versions.entries()) {
+    const date = entry.createdAt.slice(0, 10)
+    const name = entry.name?.trim() || `Version ${index + 1}`
+    out += `\n## ${name} (${date})\n\n`
+    const note = entry.note?.trim()
+    if (note) out += `Note: ${note}\n\n`
+    if (index === 0) {
+      out += 'Initial version.\n'
+      continue
+    }
+    const compared = await compareEntries(provider, documentPath, versions[index - 1].id, entry.id)
+    let wrote = false
+    if (compared.fieldsUnavailable) {
+      out += 'Frontmatter could not be compared.\n'
+      wrote = true
+    }
+    for (const field of compared.fields) {
+      if (field.kind === 'added') out += `- \`${field.path}\` added: ${compactValue(field.after)}\n`
+      else if (field.kind === 'removed') out += `- \`${field.path}\` removed: ${compactValue(field.before)}\n`
+      else out += `- \`${field.path}\`: ${compactValue(field.before)} -> ${compactValue(field.after)}\n`
+      wrote = true
+    }
+    let added = 0
+    let removed = 0
+    for (const change of compared.text) {
+      const words = change.value.split(/\s+/).filter(Boolean).length
+      if (change.kind === 'added') added += words
+      else if (change.kind === 'removed') removed += words
+    }
+    if (added > 0 || removed > 0) {
+      out += `- Text: +${added} / -${removed} words\n`
+      wrote = true
+    }
+    if (!wrote) out += 'No changes.\n'
+  }
+  return out
 }
 
 /** Records one snapshot of a document's exact source. */

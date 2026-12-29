@@ -16,10 +16,10 @@ Status: implementation detail of [History](history.md). Everything lives under `
 - `index.json` maps each document's current workspace path to its history folder, so renaming or moving a document only changes this mapping. Keys are sorted.
 - Folder ids are `<slug>-<8 hex hash>` of the document path when history starts and never change.
 - Each entry file is named `<ISO timestamp>-<kind>.md` (colons replaced with `-` for Windows and ZIP safety) and contains the document's exact source bytes. If a timestamp collides, a `-2`, `-3`, … suffix is added to the id and file name.
-- Kinds: `created`, `agent-edit`, `export`, `idle`, `named`, `sent`.
+- Kinds: `created`, `agent-edit`, `export`, `idle`, `named`, and legacy `sent` (read as a saved version; no longer created).
 - `entries.json` is a JSON array of `{ id, createdAt, kind, name?, note?, file }`; `id` is the file name without `.md`, `createdAt` is an ISO 8601 UTC timestamp, and `name`/`note` are optional.
 
 ## Rules
 
-- An automatic entry (`created`, `agent-edit`, `export`, `idle`) is skipped when its source is byte-identical to the latest entry. `named` and `sent` are always recorded.
-- Retention: automatic entries from the last 7 days are all kept; from 7 to 37 days the newest per UTC calendar day is kept; older than 37 days the newest per ISO week is kept. `named` and `sent` entries are never removed.
+- An automatic entry (`created`, `agent-edit`, `export`, `idle`) is skipped when its source is byte-identical to the latest entry. `named` and legacy `sent` entries are always recorded.
+- Retention: automatic entries from the last 7 days are all kept; from 7 to 37 days the newest per UTC calendar day is kept; older than 37 days the newest per ISO week is kept. `named` and legacy `sent` entries are never removed.

@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { recordEntry, type HistoryEntry, type HistoryEntryKind } from '../core-wasm/history'
-import { listEntries, compareEntries, latestSentEntry, restoreEntry, restoreField, restoreTextChanges, type CompareResult } from '../core-wasm/history'
+import { listEntries, compareEntries, isVersionEntry, nextVersionName, changelogMarkdown, restoreEntry, restoreField, restoreTextChanges, type CompareResult } from '../core-wasm/history'
 import type { StorageProvider } from '../storage'
 import {
   buildDiffView,
@@ -91,28 +91,29 @@ export interface HistoryPanelProps {
   path: string
   /** Saves pending edits so a version or compare uses the exact editor text. */
   flush: () => Promise<FlushResult>
-  /** Closes the panel and opens "Mark as sent". */
-  onMarkSent?: () => void
   /** Bumped when history changed outside the panel (for example a PDF export). */
   revision?: number
 }
 
 /**
- * History side sheet: newest-first entries with a "Save version" prompt, a
- * "Since sent" shortcut, compare-with-current and two-version compare, and
- * whole, field or text-change restores.
+ * History side sheet: newest-first entries with a "Save version" prompt
+ * (prefilled with the next simple name and an optional note), a "Since last
+ * version" shortcut, a generated changelog, compare-with-current and
+ * two-version compare, and whole, field or text-change restores.
  */
-export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMarkSent, revision = 0 }: HistoryPanelProps) {
+export function HistoryPanel({ open, onOpenChange, provider, path, flush, revision = 0 }: HistoryPanelProps) {
   const t = useT()
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null)
   const [listError, setListError] = useState<string>()
-  const [latestSent, setLatestSent] = useState<HistoryEntry | null>(null)
+  const [latestVersion, setLatestVersion] = useState<HistoryEntry | null>(null)
   const [compare, setCompare] = useState<CompareState | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedText, setSelectedText] = useState<number[]>([])
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [saveOpen, setSaveOpen] = useState(false)
   const [versionName, setVersionName] = useState('')
+  const [versionNote, setVersionNote] = useState('')
+  const [changelog, setChangelog] = useState<string>()
   const [saveError, setSaveError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string>()
@@ -125,28 +126,23 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       const listed = await listEntries(provider, path)
       if (listed.ok) {
         setEntries(listed.value)
+        setLatestVersion(listed.value.find(isVersionEntry) ?? null)
         setListError(undefined)
       } else {
         setEntries([])
+        setLatestVersion(null)
         setListError(listed.error.code === 'permission-lost'
           ? t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
           : t('History could not be loaded.', 'Der Verlauf konnte nicht geladen werden.'))
       }
     } catch {
       setEntries([])
+      setLatestVersion(null)
       setListError(t('History could not be loaded.', 'Der Verlauf konnte nicht geladen werden.'))
     }
   }, [provider, path, t])
 
-  const refreshSent = useCallback(async () => {
-    try {
-      setLatestSent(await latestSentEntry(provider, path))
-    } catch {
-      setLatestSent(null)
-    }
-  }, [provider, path])
-
-  // Each opening starts at the list with fresh entries and a fresh sent lookup.
+  // Each opening starts at the list with fresh entries and a fresh version lookup.
   useEffect(() => {
     if (!open) return
     compareSeq.current += 1
@@ -158,13 +154,14 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
     setConfirm(null)
     setSaveOpen(false)
     setVersionName('')
+    setVersionNote('')
+    setChangelog(undefined)
     setSaveError(undefined)
     setBusy(false)
     setActionError(undefined)
     setNotice(undefined)
     void refresh()
-    void refreshSent()
-  }, [open, refresh, refreshSent])
+  }, [open, refresh])
 
   useEffect(() => {
     if (saveOpen) nameRef.current?.focus()
@@ -174,8 +171,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
   useEffect(() => {
     if (!open || revision === 0) return
     void refresh()
-    void refreshSent()
-  }, [revision, open, refresh, refreshSent])
+  }, [revision, open, refresh])
 
   const entryById = (id: string) => entries?.find(entry => entry.id === id)
 
@@ -241,9 +237,33 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
     }
   }
 
-  const sinceSent = () => {
-    if (!latestSent) return
-    void startCompare(latestSent.id, 'current')
+  const sinceLastVersion = () => {
+    if (!latestVersion) return
+    void startCompare(latestVersion.id, 'current')
+  }
+
+  const showChangelog = async () => {
+    if (!entries) return
+    setBusy(true)
+    setActionError(undefined)
+    setChangelog(undefined)
+    try {
+      setChangelog(await changelogMarkdown(provider, path, entries))
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : t('The changelog could not be generated.', 'Der Changelog konnte nicht erzeugt werden.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyChangelog = async () => {
+    if (!changelog) return
+    try {
+      await navigator.clipboard.writeText(changelog)
+      setNotice(t('Changelog copied.', 'Changelog kopiert.'))
+    } catch {
+      setActionError(t('The changelog could not be copied.', 'Der Changelog konnte nicht kopiert werden.'))
+    }
   }
 
   const compareSelected = () => {
@@ -276,6 +296,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
       setSaveError(t('Give the version a name.', 'Gib der Version einen Namen.'))
       return
     }
+    const note = versionNote.trim()
     setBusy(true)
     setSaveError(undefined)
     try {
@@ -284,7 +305,12 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         setSaveError(flushed.message)
         return
       }
-      const recorded = await recordEntry(provider, path, flushed.source, { kind: 'named', name, now: new Date() })
+      const recorded = await recordEntry(provider, path, flushed.source, {
+        kind: 'named',
+        name,
+        ...(note ? { note } : {}),
+        now: new Date(),
+      })
       if (!recorded.ok) {
         setSaveError(recorded.error.code === 'permission-lost'
           ? t('Wisch lost access to this folder.', 'Wisch hat keinen Zugriff mehr auf diesen Ordner.')
@@ -296,7 +322,9 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         return
       }
       setVersionName('')
+      setVersionNote('')
       setSaveOpen(false)
+      setChangelog(undefined)
       await refresh()
       setNotice(t(`Saved version “${name}”.`, `Version „${name}“ gespeichert.`))
     } catch (error) {
@@ -425,13 +453,24 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
             type="text"
             autoComplete="off"
             ref={nameRef}
-            placeholder={t('Before sending to Stadt Wien', 'Vor dem Senden an Stadt Wien')}
+            placeholder={t('v2', 'v2')}
             value={versionName}
             disabled={busy}
             onChange={event => {
               setVersionName(event.target.value)
               setSaveError(undefined)
             }}
+          />
+          <label className="dialog-label" htmlFor="history-version-note">{t('Note (optional)', 'Notiz (optional)')}</label>
+          <input
+            id="history-version-note"
+            className="dialog-input"
+            type="text"
+            autoComplete="off"
+            placeholder={t('What changed?', 'Was hat sich geändert?')}
+            value={versionNote}
+            disabled={busy}
+            onChange={event => setVersionNote(event.target.value)}
           />
           {saveError && <p className="dialog-error" role="alert">{saveError}</p>}
           <div className="history-save-actions">
@@ -444,6 +483,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
                 setSaveOpen(false)
                 setSaveError(undefined)
                 setVersionName('')
+                setVersionNote('')
               }}
             >
               {t('Cancel', 'Abbrechen')}
@@ -470,7 +510,9 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
             onClick={() => {
               setSaveOpen(true)
               setSaveError(undefined)
-              setVersionName('')
+              setChangelog(undefined)
+              setVersionName(nextVersionName(entries ?? []))
+              setVersionNote('')
             }}
           >
             {t('Save version', 'Version speichern')}
@@ -479,30 +521,39 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
             className="button"
             data-size="small"
             type="button"
-            disabled={!latestSent || busy}
-            title={latestSent ? undefined : t('Mark the document as sent to compare since then.', 'Markiere das Dokument als gesendet, um seitdem zu vergleichen.')}
-            onClick={sinceSent}
+            disabled={!latestVersion || busy}
+            title={latestVersion ? undefined : t('Save a version to compare since then.', 'Lege eine Version an, um seitdem zu vergleichen.')}
+            onClick={sinceLastVersion}
           >
-            {t('Since sent', 'Seit dem Versand')}
+            {t('Since last version', 'Seit letzter Version')}
           </button>
-          {onMarkSent && (
-            <button
-              className="button"
-              data-size="small"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                onOpenChange(false)
-                onMarkSent()
-              }}
-            >
-              {t('Mark as sent…', 'Als gesendet markieren…')}
-            </button>
-          )}
+          <button
+            className="button"
+            data-size="small"
+            type="button"
+            disabled={busy || entries === null}
+            onClick={() => void showChangelog()}
+          >
+            {t('Changelog', 'Changelog')}
+          </button>
         </div>
       )}
-      {!saveOpen && !latestSent && (
-        <p className="history-hint">{t('Nothing sent yet. Mark the document as sent to compare since then.', 'Noch nichts als gesendet markiert. Markiere das Dokument als gesendet, um seitdem zu vergleichen.')}</p>
+      {!saveOpen && !latestVersion && (
+        <p className="history-hint">{t('No saved versions yet. Save a version to compare since then.', 'Noch keine Version gespeichert. Lege eine Version an, um seitdem zu vergleichen.')}</p>
+      )}
+      {changelog !== undefined && (
+        <div className="history-changelog">
+          <div className="history-changelog-head">
+            <span className="history-changelog-title">{t('Generated changelog', 'Erzeugter Changelog')}</span>
+            <button className="button" data-size="small" type="button" onClick={() => void copyChangelog()}>
+              {t('Copy', 'Kopieren')}
+            </button>
+            <button className="button" data-size="small" type="button" onClick={() => setChangelog(undefined)}>
+              {t('Close', 'Schließen')}
+            </button>
+          </div>
+          <textarea className="history-changelog-text" readOnly value={changelog} aria-label={t('Generated changelog', 'Erzeugter Changelog')} />
+        </div>
       )}
       {selectedIds.length === 2 && (
         <div className="history-selection">
@@ -518,7 +569,7 @@ export function HistoryPanel({ open, onOpenChange, provider, path, flush, onMark
         <div className="history-empty">
           <p className="history-empty-title">{t('No versions yet', 'Noch keine Versionen')}</p>
           <p className="history-empty-text">
-            {t('Wisch keeps a version when you save one, mark the document as sent, export a PDF or let an agent edit it.', 'Wisch speichert eine Version, wenn du eine anlegst, das Dokument als gesendet markierst, eine PDF exportierst oder einen Agenten daran arbeiten lässt.')}
+            {t('Wisch keeps a history entry when you save a version, export a PDF or let an agent edit the document.', 'Wisch speichert einen Verlaufseintrag, wenn du eine Version anlegst, eine PDF exportierst oder einen Agenten am Dokument arbeiten lässt.')}
           </p>
         </div>
       )}

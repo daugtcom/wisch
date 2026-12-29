@@ -6,8 +6,8 @@
 //!
 //! Every write takes `baseVersionTag` and goes through storage with that
 //! tag, so an agent can never overwrite a newer file: a mismatch writes
-//! nothing and returns `stale` with the current tag. "Mark as sent" is a
-//! human action and has no tool.
+//! nothing and returns `stale` with the current tag. Sending and payment status belong to bookkeeping
+//! outside Wisch.
 //!
 //! Rendering uses the Rust engine through `Renderer`, which
 //! `render::Compiler` implements.
@@ -16,10 +16,12 @@ pub(crate) mod edits;
 mod error;
 pub(crate) mod input;
 mod tools;
+mod versions;
 
 pub use analyze::{Analyzed, analyze_document, analyze_source};
 pub use edits::{add_template_field, replace_exact_text, set_frontmatter_field};
 pub use error::{AgentError, Code};
+pub use versions::version_tool_schemas;
 
 use crate::history::Timestamp;
 use crate::pipeline::Analysis;

@@ -43,6 +43,22 @@ pub enum Command {
     Guide,
     /// Open this folder in your web browser, served from this computer.
     Ui(UiArgs),
+    /// List the saved versions of a document.
+    Versions {
+        /// The document, such as bids/offer.md.
+        file: PathBuf,
+    },
+    /// Save a version of a document with a name and optional note.
+    SaveVersion(SaveVersionArgs),
+    /// Print the generated changelog of a document's saved versions.
+    Changelog {
+        /// The document, such as bids/offer.md.
+        file: PathBuf,
+    },
+    /// Compare a saved version with another version or the current document.
+    Diff(DiffArgs),
+    /// Restore a document from a saved version.
+    Restore(RestoreArgs),
     /// Serve this folder to an MCP client over standard input and output.
     Mcp {
         /// Offer only tools that leave documents and history untouched.
@@ -51,6 +67,36 @@ pub enum Command {
     },
     #[command(hide = true)]
     McpRenderWorker,
+}
+
+#[derive(Args, Debug)]
+pub struct SaveVersionArgs {
+    /// The document, such as bids/offer.md.
+    pub file: PathBuf,
+    /// Name for the version. Defaults to the next simple name (v1, v2, ...).
+    #[arg(long)]
+    pub name: Option<String>,
+    /// Note describing what changed in this version.
+    #[arg(long)]
+    pub note: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct DiffArgs {
+    /// The document, such as bids/offer.md.
+    pub file: PathBuf,
+    /// Saved version id or name to compare from.
+    pub from: String,
+    /// Saved version id or name to compare with, or "current".
+    pub to: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct RestoreArgs {
+    /// The document, such as bids/offer.md.
+    pub file: PathBuf,
+    /// Saved version id or name to restore.
+    pub version: String,
 }
 
 #[derive(Args, Debug, Default)]

@@ -712,6 +712,18 @@ describe('save_version', () => {
     })
     expect(nameless).toMatchObject({ ok: false, error: { code: 'invalid-input' } })
   })
+
+  it('uses the next simple number and keeps an optional note when no name is given', async () => {
+    const { commands, provider } = await setup({ 'doc.md': 'Version one\n' })
+    const tag = await currentTag(provider, 'doc.md')
+    const first = await commands.save_version({ path: 'doc.md', baseVersionTag: tag, note: 'First offer' })
+    expect(first.ok).toBe(true)
+    if (first.ok) expect(first.value.entry).toMatchObject({ kind: 'named', name: 'v1', note: 'First offer' })
+    const second = await commands.save_version({ path: 'doc.md', baseVersionTag: tag, note: '  ' })
+    expect(second.ok).toBe(true)
+    if (second.ok) expect(second.value.entry).toMatchObject({ kind: 'named', name: 'v2' })
+    if (second.ok) expect(second.value.entry.note).toBeUndefined()
+  })
 })
 
 describe('robustness and invalid input', () => {

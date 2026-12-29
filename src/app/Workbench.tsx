@@ -3,8 +3,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { recordEntry, type HistoryEntry } from '../core-wasm/history'
-import { latestSentEntry } from '../core-wasm/history'
+import { recordEntry } from '../core-wasm/history'
 import { INVALID_LAYOUT_FIELDS_CODE, type LayoutField } from '../core-wasm'
 import type { StorageProvider } from '../storage'
 import { classifyFile, type WorkspaceFile, type WorkspaceIndex } from '../core-wasm/workspace'
@@ -21,18 +20,15 @@ import { Fields } from './Fields'
 import { FilesPane } from './FilesPane'
 import { HistoryPanel } from './HistoryPanel'
 import { DownloadIcon, ListIcon, SheetMark } from './icons'
-import { MarkSentDialog, type MarkSentDialogInput, type MarkSentDialogOutcome } from './MarkSentDialog'
 import { PreviewPane } from './PreviewPane'
 import { useT } from './preferences'
 import { ProblemsPopover } from './ProblemsPopover'
-import { previewPathOf } from './preview-source'
 import { problemTarget, renderFailureProblem, type Problem } from './problems'
 import { forgetDocument, remember } from './recents'
 import type { Analysis } from '../render/engine/workspace'
 import { engineWorkspace, indexPaths } from './render'
 import { PaneGroup, PaneHandle, Panel, useFitPanel } from './resizable'
 import { useNamedHotkey } from './shortcuts'
-import { applySentDate, markSent, renderSentPdf } from './sent'
 import { StatusBar } from './StatusBar'
 import { buildJumpIndex, findRangeForSourceLine, sourceLineAtPoint, type JumpIndex } from './preview-jump'
 import { useAnalysis } from './useAnalysis'
@@ -44,8 +40,6 @@ import { useWorkspace } from './useWorkspace'
 import { LoadingScreen } from './LoadingScreen'
 import { WischMark } from './WischMark'
 import { WorkspaceStorage } from './workspace-storage'
-import { BROWSER_WORKSPACE } from './workspaces'
-import { LOCAL_UI } from '../storage/local-ui'
 import type { PageTextLayout } from '../render/preview'
 
 const PHONE = '(max-width: 760px)'
@@ -219,7 +213,6 @@ function Ready({ workspace, tabScope, name, provider, files, index, doc }: {
       index={index}
       path={doc}
       phone={phone}
-      folderWorkspace={LOCAL_UI || workspace !== BROWSER_WORKSPACE}
       filesPane={filesPane}
       filesButton={filesButton}
       agent={agent}
@@ -227,7 +220,7 @@ function Ready({ workspace, tabScope, name, provider, files, index, doc }: {
   )
 }
 
-function Document({ workspace, tabScope, workspaceName, provider, files, index, path, phone, folderWorkspace, filesPane, filesButton, agent }: {
+function Document({ workspace, tabScope, workspaceName, provider, files, index, path, phone, filesPane, filesButton, agent }: {
   workspace: string
   tabScope: string
   workspaceName: string
@@ -236,8 +229,6 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
   index: WorkspaceIndex
   path: string
   phone: boolean
-  /** Folder workspaces can also save the PDF next to the document. */
-  folderWorkspace: boolean
   filesPane: ReactNode
   filesButton: ReactNode
   agent: AgentBridgeView
@@ -275,22 +266,10 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
   const editorRef = useRef<CodeEditorHandle>(null)
   const [agentEditRange, setAgentEditRange] = useState<{ from: number; to: number } | null>(null)
   const [pendingAgentEdit, setPendingAgentEdit] = useState<{ before: string; after: string } | null>(null)
-  const [latestSent, setLatestSent] = useState<HistoryEntry | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyRevision, setHistoryRevision] = useState(0)
-  const [sentOpen, setSentOpen] = useState(false)
   const [notice, setNotice] = useState<string>()
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  // The latest sent entry outlives reloads; read it from history on open.
-  useEffect(() => {
-    let cancelled = false
-    latestSentEntry(provider, path).then(
-      entry => { if (!cancelled) setLatestSent(entry) },
-      () => { /* no sent entry yet, or history is unavailable */ },
-    )
-    return () => { cancelled = true }
-  }, [provider, path])
   useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
   // Agent tool edits arrive through the bridge; once the editor text catches
@@ -407,38 +386,6 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
     noticeTimer.current = setTimeout(() => setNotice(undefined), 5000)
   }
 
-  const markAsSent = async ({ note, date, savePdf }: MarkSentDialogInput): Promise<MarkSentDialogOutcome> => {
-    if (text === undefined) return { ok: false, message: 'The document is not open.' }
-    const dated = await applySentDate(text, date)
-    if (!dated.ok) return dated
-    if (dated.source !== text) edit(dated.source)
-    const flushed = await flush()
-    if (!flushed.ok) return flushed
-    let pdf: Uint8Array | undefined
-    if (savePdf && folderWorkspace) {
-      const current = previewRef.current
-      const rendered = await renderSentPdf(
-        engine,
-        { path: await previewPathOf(path), source: flushed.source, locale: navigator.language },
-        current.status === 'ready' ? current : undefined,
-      )
-      if (!rendered.ok) return rendered
-      pdf = rendered.pdf
-    }
-    const result = await markSent({
-      provider,
-      path,
-      source: flushed.source,
-      note,
-      date,
-      ...(pdf ? { pdf } : {}),
-    })
-    if (!result.ok) return { ok: false, message: result.message }
-    setLatestSent(result.entry)
-    if (result.pdfPath) announce(t(`PDF saved as ${result.pdfPath}`, `PDF gespeichert als ${result.pdfPath}`))
-    return { ok: true }
-  }
-
   const label = template ? t(`Template: ${template.id}`, `Vorlage: ${template.id}`) : analyzed?.label
 
   async function startFromTemplate(id: string) {
@@ -503,20 +450,10 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
         />
       )}
       {notice && <span className="topbar-note" role="status">{notice}</span>}
-      {template ? (
+      {template && (
         <button className="button" type="button" disabled={creating || text === undefined}
           onClick={() => void startFromTemplate(template.id)}>
           {t('Use template', 'Vorlage verwenden')}
-        </button>
-      ) : (
-        <button
-          className="button"
-          type="button"
-          aria-label={t('Mark as sent', 'Als gesendet markieren')}
-          onClick={() => setSentOpen(true)}
-        >
-          <span className="label-wide">{t('Mark as sent…', 'Als gesendet markieren…')}</span>
-          <span className="label-narrow">{t('Mark sent', 'Gesendet…')}</span>
         </button>
       )}
       <DownloadButton
@@ -547,7 +484,6 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
   useNamedHotkey('Mod+Shift+E', t('Download PDF', 'PDF herunterladen'), t('Document', 'Dokument'), () => {
     document.querySelector<HTMLButtonElement>('.topbar-actions [data-download]')?.click()
   }, { enabled: state.status === 'ready' && Boolean(currentPdf) && blockingCount === 0 })
-  useNamedHotkey('Mod+Shift+M', t('Mark as sent', 'Als gesendet markieren'), t('Document', 'Dokument'), () => setSentOpen(true), { enabled: !template && state.status === 'ready' })
   useNamedHotkey('Mod+Shift+H', t('Open history', 'Verlauf öffnen'), t('Document', 'Dokument'), () => setHistoryOpen(true), { enabled: state.status === 'ready' })
   useNamedHotkey('Mod+Enter', t('Use template', 'Vorlage verwenden'), t('Document', 'Dokument'), () => {
     if (template && text !== undefined) void startFromTemplate(template.id)
@@ -685,7 +621,6 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
         workspace={workspace}
         problems={problems}
         save={state.status === 'ready' ? state.save : undefined}
-        sent={latestSent}
         agent={agent}
         problemsOpen={problemsSource === 'status'}
         onProblemsOpenChange={open => setProblemsSource(open ? 'status' : source => source === 'status' ? null : source)}
@@ -698,16 +633,7 @@ function Document({ workspace, tabScope, workspaceName, provider, files, index, 
         provider={provider}
         path={path}
         flush={flush}
-        onMarkSent={template ? undefined : () => setSentOpen(true)}
         revision={historyRevision}
-      />
-      <MarkSentDialog
-        open={sentOpen}
-        onOpenChange={setSentOpen}
-        path={path}
-        canSavePdf={folderWorkspace}
-        blockingCount={blockingCount}
-        onConfirm={markAsSent}
       />
       {state.status === 'ready' && state.conflict && (
         <ConflictDialog conflict={state.conflict} path={path} onResolve={resolveConflict} />

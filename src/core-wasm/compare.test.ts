@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryWorkspace } from '../storage/memory'
 import { type HistoryEntryKind, recordEntry } from './history'
-import { compareEntries, compareSources, latestSentEntry } from './history'
+import { compareEntries, compareSources, latestVersionEntry } from './history'
 
 const DOC = 'bids/2026-12-stadt-wien/response.md'
 
@@ -164,20 +164,19 @@ describe('compare entries via history API', () => {
   })
 })
 
-describe('latest sent entry', () => {
-  it('returns null when there are no sent entries', async () => {
+describe('latest version entry', () => {
+  it('returns null when there are no saved versions', async () => {
     const workspace = new MemoryWorkspace()
     await record(workspace, '# Title\n', 'created', at('2026-12-21T09:00:00.000Z'))
     await record(workspace, '# Title v2\n', 'agent-edit', at('2026-12-21T10:00:00.000Z'))
-    await record(workspace, '# Title v3\n', 'named', at('2026-12-21T11:00:00.000Z'), { name: 'v3' })
 
-    const result = await latestSentEntry(workspace.open(), DOC)
+    const result = await latestVersionEntry(workspace.open(), DOC)
     expect(result).toBeNull()
   })
 
-  it('returns the newest sent entry', async () => {
+  it('returns the newest saved version, including legacy sent entries', async () => {
     const workspace = new MemoryWorkspace()
-    const oldSent = await record(
+    const oldLegacy = await record(
       workspace,
       '# Title v1\n',
       'sent',
@@ -190,24 +189,24 @@ describe('latest sent entry', () => {
       'agent-edit',
       at('2026-12-21T10:00:00.000Z'),
     )
-    const newSent = await record(
+    const newest = await record(
       workspace,
       '# Title v3\n',
-      'sent',
+      'named',
       at('2026-12-21T11:00:00.000Z'),
-      { note: 'Sent again' },
+      { name: 'v2', note: 'Revised' },
     )
-    expect(oldSent).not.toBeNull()
+    expect(oldLegacy).not.toBeNull()
     expect(middle).not.toBeNull()
-    expect(newSent).not.toBeNull()
+    expect(newest).not.toBeNull()
 
-    const latest = await latestSentEntry(workspace.open(), DOC)
-    expect(latest?.id).toBe(newSent!.id)
-    expect(latest?.kind).toBe('sent')
-    expect(latest?.note).toBe('Sent again')
+    const latest = await latestVersionEntry(workspace.open(), DOC)
+    expect(latest?.id).toBe(newest!.id)
+    expect(latest?.kind).toBe('named')
+    expect(latest?.note).toBe('Revised')
   })
 
-  it('ignores older automatic entries when selecting the newest sent', async () => {
+  it('ignores automatic entries when selecting the newest version', async () => {
     const workspace = new MemoryWorkspace()
     const oldAgent = await record(
       workspace,
@@ -215,18 +214,18 @@ describe('latest sent entry', () => {
       'agent-edit',
       at('2026-12-21T11:30:00.000Z'),
     )
-    const sent = await record(
+    const named = await record(
       workspace,
-      '# Title sent\n',
-      'sent',
+      '# Title saved\n',
+      'named',
       at('2026-12-21T09:00:00.000Z'),
-      { note: 'Sent' },
+      { name: 'v1' },
     )
     expect(oldAgent).not.toBeNull()
-    expect(sent).not.toBeNull()
+    expect(named).not.toBeNull()
 
-    const latest = await latestSentEntry(workspace.open(), DOC)
-    expect(latest?.id).toBe(sent!.id)
-    expect(latest?.kind).toBe('sent')
+    const latest = await latestVersionEntry(workspace.open(), DOC)
+    expect(latest?.id).toBe(named!.id)
+    expect(latest?.kind).toBe('named')
   })
 })

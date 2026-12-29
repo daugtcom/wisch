@@ -123,6 +123,10 @@ mod overview {
             "wisch render <file>",
             "wisch fields <layout>",
             "wisch guide",
+            "wisch versions <file>",
+            "wisch save-version <file>",
+            "wisch changelog <file>",
+            "wisch restore <file> <version>",
         ] {
             assert!(out.contains(command), "{command}");
         }
@@ -649,5 +653,123 @@ fn renders_the_sample_documents_like_the_web_app() {
         assert_eq!(run.code(), 0, "{path}: {}", run.stderr());
         let pages = sample["pages"].as_array().map_or(0, Vec::len);
         assert_eq!(run.json()["value"]["pageCount"], pages, "{path}");
+    }
+}
+
+mod versions {
+    use super::*;
+
+    const SOURCE: &str = "---\ntitle: Offer\nterm_months: 12\n---\nHello world.\n";
+    const EDITED: &str = "---\ntitle: Offer\nterm_months: 24\n---\nHello again.\n";
+
+    #[test]
+    fn saves_numbered_versions_with_notes_and_prints_changelog_and_diff() {
+        let setup = Setup::new(&[("offer.md", SOURCE)]);
+
+        let empty = setup.run(&["versions", "offer.md"]);
+        assert_eq!(empty.code(), 0, "{}", empty.stderr());
+        assert!(empty.stdout().contains("No versions saved yet."));
+        assert!(empty.stdout().contains("Next version: v1"));
+
+        let first = setup.run(&["save-version", "offer.md", "--note", "First offer"]);
+        assert_eq!(first.code(), 0, "{}", first.stderr());
+        assert!(
+            first.stdout().contains("Saved version v1"),
+            "{}",
+            first.stdout()
+        );
+        assert!(first.stdout().contains("Note: First offer"));
+
+        setup.write("offer.md", EDITED);
+        let second = setup.run(&[
+            "save-version",
+            "offer.md",
+            "--name",
+            "v2",
+            "--note",
+            "Longer term",
+        ]);
+        assert_eq!(second.code(), 0, "{}", second.stderr());
+        assert!(second.stdout().contains("Saved version v2"));
+
+        let list = setup.run(&["versions", "offer.md"]);
+        assert_eq!(list.code(), 0, "{}", list.stderr());
+        let out = list.stdout();
+        assert!(out.contains("v1"), "{out}");
+        assert!(out.contains("First offer"), "{out}");
+        assert!(out.contains("v2"), "{out}");
+        assert!(out.contains("Longer term"), "{out}");
+        assert!(out.contains("Next version: v3"), "{out}");
+
+        let json = setup.run(&["versions", "offer.md", "--json"]).json();
+        assert_eq!(json["ok"], true);
+        assert_eq!(json["value"]["suggestedName"], "v3");
+        assert_eq!(json["value"]["versions"].as_array().unwrap().len(), 2);
+
+        let changelog = setup.run(&["changelog", "offer.md"]);
+        assert_eq!(changelog.code(), 0, "{}", changelog.stderr());
+        let text = changelog.stdout();
+        assert!(text.contains("# Changelog: offer.md"), "{text}");
+        assert!(text.contains("## v1 ("), "{text}");
+        assert!(text.contains("Note: First offer"), "{text}");
+        assert!(text.contains("Initial version."), "{text}");
+        assert!(text.contains("## v2 ("), "{text}");
+        assert!(text.contains("Note: Longer term"), "{text}");
+        assert!(text.contains("`term_months`: 12 -> 24"), "{text}");
+        assert!(text.contains("Text: +"), "{text}");
+
+        let diff = setup.run(&["diff", "offer.md", "v1", "v2"]);
+        assert_eq!(diff.code(), 0, "{}", diff.stderr());
+        assert!(diff.stdout().contains("term_months"), "{}", diff.stdout());
+        assert!(diff.stdout().contains("12 -> 24"), "{}", diff.stdout());
+
+        let current = setup.run(&["diff", "offer.md", "v1"]);
+        assert_eq!(current.code(), 0, "{}", current.stderr());
+        assert!(
+            current.stdout().contains("v1 -> current"),
+            "{}",
+            current.stdout()
+        );
+
+        let restored = setup.run(&["restore", "offer.md", "v1"]);
+        assert_eq!(restored.code(), 0, "{}", restored.stderr());
+        assert!(
+            restored.stdout().contains("Restored from v1"),
+            "{}",
+            restored.stdout()
+        );
+        assert_eq!(setup.read("offer.md"), SOURCE);
+
+        let after = setup.run(&["versions", "offer.md", "--json"]).json();
+        let versions = after["value"]["versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 3);
+        assert!(
+            versions[0]["name"]
+                .as_str()
+                .unwrap()
+                .starts_with("Restored from")
+        );
+        assert_eq!(after["value"]["suggestedName"], "v4");
+    }
+
+    #[test]
+    fn unknown_versions_fail_clearly_and_json_reports_errors() {
+        let setup = Setup::new(&[("offer.md", SOURCE)]);
+        let missing = setup.run(&["diff", "offer.md", "v1"]);
+        assert_eq!(missing.code(), 1);
+        assert!(
+            missing.stderr().contains("No saved version named 'v1'"),
+            "{}",
+            missing.stderr()
+        );
+
+        let saved = setup.run(&["save-version", "offer.md", "--json"]).json();
+        assert_eq!(saved["ok"], true);
+        assert_eq!(saved["value"]["entry"]["name"], "v1");
+        assert_eq!(saved["value"]["entry"]["kind"], "named");
+
+        let bad = setup.run(&["save-version", "offer.md", "--name", "   "]);
+        assert_eq!(bad.code(), 2);
+        assert!(!bad.stderr().is_empty());
     }
 }

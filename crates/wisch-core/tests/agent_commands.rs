@@ -965,6 +965,88 @@ mod save_version {
         );
         assert_eq!(error_code(&nameless), "invalid-input");
     }
+
+    #[test]
+    fn numbers_versions_and_generates_a_changelog_from_diffs_and_notes() {
+        let setup = Setup::new(&[(
+            "doc.md",
+            "---\ntitle: Offer\nterm_months: 12\n---\nHello world.\n",
+        )]);
+        let tag = setup.tag("doc.md");
+        let first = setup.call(
+            "save_version",
+            json!({"path": "doc.md", "baseVersionTag": tag, "note": "First offer"}),
+        );
+        let first_entry = &ok(&first)["entry"];
+        assert_eq!(first_entry["name"], "v1");
+        assert_eq!(first_entry["note"], "First offer");
+
+        let changed = setup.call(
+            "write_document",
+            json!({
+                "path": "doc.md",
+                "baseVersionTag": tag,
+                "content": "---\ntitle: Offer\nterm_months: 24\n---\nHello again.\n",
+            }),
+        );
+        let tag2 = ok(&changed)["versionTag"].as_str().unwrap().to_owned();
+        let second = setup.call(
+            "save_version",
+            json!({"path": "doc.md", "baseVersionTag": tag2, "note": "Longer term"}),
+        );
+        assert_eq!(ok(&second)["entry"]["name"], "v2");
+
+        let commands = setup.commands();
+        let listed = block_on(commands.list_versions(&json!({"path": "doc.md"}))).unwrap();
+        assert_eq!(listed["suggestedName"], "v3");
+        assert_eq!(listed["versions"].as_array().unwrap().len(), 2);
+
+        let changelog = block_on(commands.changelog(&json!({"path": "doc.md"}))).unwrap();
+        let markdown = changelog["markdown"].as_str().unwrap();
+        assert!(markdown.contains("## v1 ("), "{markdown}");
+        assert!(markdown.contains("Note: First offer"), "{markdown}");
+        assert!(markdown.contains("Initial version."), "{markdown}");
+        assert!(markdown.contains("## v2 ("), "{markdown}");
+        assert!(markdown.contains("`term_months`: 12 -> 24"), "{markdown}");
+        assert!(markdown.contains("Note: Longer term"), "{markdown}");
+
+        let compared = block_on(
+            commands.compare_versions(&json!({"path": "doc.md", "from": "v1", "to": "v2"})),
+        )
+        .unwrap();
+        assert!(
+            compared["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field["path"] == "term_months")
+        );
+        let missing = block_on(commands.compare_versions(&json!({"path": "doc.md", "from": "v9"})))
+            .unwrap_err();
+        assert_eq!(missing.code, Code::NotFound);
+
+        let restored =
+            block_on(commands.restore_version(
+                &json!({"path": "doc.md", "baseVersionTag": tag2, "version": "v1"}),
+            ))
+            .unwrap();
+        assert!(
+            restored["entry"]["name"]
+                .as_str()
+                .unwrap()
+                .starts_with("Restored from")
+        );
+        assert_eq!(
+            setup.text("doc.md"),
+            "---\ntitle: Offer\nterm_months: 12\n---\nHello world.\n"
+        );
+        let stale =
+            block_on(commands.restore_version(
+                &json!({"path": "doc.md", "baseVersionTag": tag2, "version": "v1"}),
+            ))
+            .unwrap_err();
+        assert_eq!(stale.code, Code::Stale);
+    }
 }
 
 mod robustness {

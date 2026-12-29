@@ -326,7 +326,7 @@ test('a starter template can be copied, edited, previewed and used as a separate
   await page.keyboard.insertText('# My custom letter')
   await waitForPreview(page)
   await page.getByRole('button', { name: 'Use template' }).click()
-  await expect(page.getByRole('button', { name: 'Mark as sent' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible()
   await expect(editor).toContainText('My custom letter')
   expect(await readWorkspaceFile(page, 'templates/letter.md')).toContain('My custom letter')
 })

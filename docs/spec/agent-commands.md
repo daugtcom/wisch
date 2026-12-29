@@ -31,8 +31,21 @@ Document edits (`set_field`, `replace_text`, `write_document`) record a history 
 | `write_file` | `{ path, baseVersionTag, content }` | `{ path, versionTag }`. Only `profiles/...`, `themes/...`, `layouts/...`, `templates/...` and exactly `wisch.json` are allowed. Path escapes are refused; `wisch.json` must parse to a JSON object. |
 | `validate` | `{ path }` | `{ path, diagnostics, canExport, blocking }`. Runs settings resolution, frontmatter diagnostics, formulas, MiniJinja placeholders, layout fields, theme parsing, media/font resolution and Markdown conversion. |
 | `render_preview` | `{ path }` | `{ pageCount, pages, warnings }`. Runs validation, then delegates to the injected `render` callback with the full `DocumentAnalysis`. `pages` are small page images. |
-| `save_version` | `{ path, baseVersionTag, name }` | `{ path, entry }`. Named history entry of the current source; `name` must be non-empty. |
+| `save_version` | `{ path, baseVersionTag, name?, note? }` | `{ path, entry }`. Saved version of the current source. `name` defaults to the next simple number (`v1`, `v2`, ...) when omitted; `note` is optional. |
 | `prepare_export` | `{ path }` | `{ pdf, pageCount, warnings }`. Refused with `blocked` when `canExport` is false; otherwise renders through the injected callback and records an `export` history entry. |
+
+## MCP version tools
+
+The MCP server adds four version tools on top of the twelve shared agent tools; the CLI exposes the same core operations as `wisch versions`, `wisch save-version`, `wisch changelog`, `wisch diff` and `wisch restore`.
+
+| Tool | Input | Output (`value`) |
+|---|---|---|
+| `list_versions` | `{ path }` | `{ path, suggestedName, versions: [entry] }`, newest first, saved versions only. |
+| `get_changelog` | `{ path }` | `{ path, markdown, versions: [{ id, name, note?, createdAt, kind, initial, fields, fieldsUnavailable, textAdded, textRemoved }] }`. Generated locally from successive diffs and notes; no AI call. |
+| `compare_versions` | `{ path, from, to? }` | Compare a saved version with another saved version or `"current"` (the default). Same `fields`/`text` shape as the compare view. |
+| `restore_version` | `{ path, baseVersionTag, version }` | Restore a document from a saved version (id or name); requires the current tag, records a new named version, never deletes history. |
+
+`--read-only` keeps `list_versions`, `get_changelog` and `compare_versions` and hides `restore_version` along with the writing tools.
 
 ## Rendering boundary
 
@@ -42,7 +55,7 @@ Core never imports a browser engine. `render(request)` receives a `DocumentAnaly
 
 | Code | When |
 |---|---|
-| `invalid-input` | Wrong input shape or type (for example an empty `find`, bad `occurrence`, nameless version). |
+| `invalid-input` | Wrong input shape or type (for example an empty `find` or bad `occurrence`). |
 | `invalid-path` | Empty/absolute/backslash path, or `..` escaping the workspace. |
 | `path-not-allowed` | A document path under reserved/ignored folders, ignored-file `read_file`, or `write_file` outside its allowed roots. |
 | `not-found` | Missing file, missing template/layout, missing `replace_text` text or out-of-range occurrence. |

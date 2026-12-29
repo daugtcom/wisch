@@ -435,7 +435,7 @@ export function useDocument(
 
   /**
    * Saves pending edits immediately, for example before an agent tool reads
-   * the file or before "Mark as sent". Resolves to the saved source or the
+   * the file. Resolves to the saved source or the
    * reason it could not be saved.
    */
   const flush = useCallback(async (): Promise<FlushResult> => {

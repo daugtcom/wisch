@@ -57,7 +57,7 @@ Wisch reserves these fields:
 | `layout` | Layout ID. |
 | `locale` | BCP 47 tag, e.g. `en-GB`. |
 | `title` | Document title: identifies the document. Never printed automatically. |
-| `date` | ISO calendar date (`YYYY-MM-DD`). Leave it absent, null or blank for today's local date. Mark as sent writes the chosen date here, fixing it for subsequent renders. |
+| `date` | ISO calendar date (`YYYY-MM-DD`). Leave it absent, null or blank for today's local date. Set it explicitly to fix the date printed on the document. |
 | `template` | Template the document was copied from. Informational only. |
 
 Every other field is user data. Wisch preserves it as written, including nested values, without a wrapper.

@@ -11,8 +11,17 @@ wisch render bids/offer.md    # bids/offer.pdf; -o, --force, --watch
 wisch fields invoice          # the fields a layout reads
 wisch guide                   # the format guide for documents
 wisch ui bids/offer.md        # edit in the browser, on this computer
+wisch save-version bids/offer.md --note "First offer"
+wisch versions bids/offer.md  # saved versions and the next vN
+wisch changelog bids/offer.md # generated changelog from diffs and notes
+wisch diff bids/offer.md v1   # compare a version with another or current
+wisch restore bids/offer.md v1 # restore a document from a saved version
 wisch mcp --read-only         # serve this folder to an MCP client
 ```
+
+`save-version` uses the next simple name (`v1`, `v2`, ...) unless `--name`
+gives a custom name; `--note` is optional. The changelog is generated locally
+from the diffs between saved versions and any notes, with no AI call.
 
 `--workspace <dir>` picks the folder (the current one by default) and
 `--json` prints results in the shape the agent tools use.
@@ -86,10 +95,14 @@ to be writable and outside the workspace. It holds local filekit locks and
 version counters. Use the same state directory for all writers.
 
 Append `--read-only` to offer just `list_workspace`, `read_file`,
-`get_layout_fields`, `validate` and `render_preview`. Otherwise all
-[twelve tools](../../docs/spec/agent-commands.md) are available. An edit
-using an outdated version returns `stale`: read the file again before
-retrying. Only a person can mark a document as sent.
+`get_layout_fields`, `validate`, `render_preview`, `list_versions`,
+`get_changelog` and `compare_versions`. Otherwise all
+[twelve agent tools](../../docs/spec/agent-commands.md) plus
+`list_versions`, `get_changelog`, `compare_versions` and `restore_version`
+are available. `save_version` takes an optional `name` (defaults to the next
+simple number) and `note`. An edit using an outdated version returns `stale`:
+read the file again before retrying. Sending and payment status are not part
+of Wisch.
 
 `render_preview` returns the page count and warnings as JSON. To see the
 first six pages you need a client that displays MCP image blocks (JPEG).
@@ -159,6 +172,9 @@ Choose **Tunnel** when [connecting the app](https://developers.openai.com/apps-s
   failed render leaves no half-written PDF and keeps an existing one. An
   existing PDF is only replaced with `--force`. It also records an export
   entry in the history, as the web app does.
+- `save-version` records a kept named history entry (with optional note) in
+  `.wisch/history/`; `restore` restores the document and records a new named
+  `Restored from ...` entry without deleting older history.
 - filekit's locks and version counters live in a per-user folder:
   `~/Library/Application Support/wisch` on macOS, `%LOCALAPPDATA%\wisch` on
   Windows, `$XDG_STATE_HOME/wisch` or `~/.local/state/wisch` elsewhere.

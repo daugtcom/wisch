@@ -50,9 +50,10 @@ async function openHistory(page: Page) {
   return panel
 }
 
-async function saveVersion(page: Page, panel: ReturnType<Page['getByRole']>, name: string) {
+async function saveVersion(page: Page, panel: ReturnType<Page['getByRole']>, name: string, note?: string) {
   await panel.getByRole('button', { name: 'Save version' }).click()
   await panel.getByLabel('Version name').fill(name)
+  if (note) await panel.getByLabel('Note (optional)').fill(note)
   await panel.getByRole('button', { name: 'Save version' }).click()
   await expect(panel.getByRole('list', { name: 'Versions' })).toContainText(name)
 }
@@ -65,11 +66,10 @@ test.describe('desktop', () => {
     const editor = sourceEditor(page)
     await expectEditorText(editor, SOURCE)
 
-    // No save yet: no versions, and nothing is sent.
+    // No saved version yet, so there is nothing to compare since.
     let panel = await openHistory(page)
-    await expect(panel.getByText('No versions yet')).toBeVisible()
-    await expect(panel.getByRole('button', { name: 'Since sent' })).toBeDisabled()
-    await expect(panel.getByText('Nothing sent yet. Mark the document as sent to compare since then.')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Since last version' })).toBeDisabled()
+    await expect(panel.getByText('No saved versions yet. Save a version to compare since then.')).toBeVisible()
 
     // The first save records the 'created' entry and the named version.
     await saveVersion(page, panel, 'v1')
@@ -123,25 +123,44 @@ test.describe('desktop', () => {
     await expect(panel.locator('.history-list > li').first()).toContainText('Restored from')
     await expect(panel.locator('.history-list > li').first()).toContainText('Named')
 
-    // "Since sent" stays disabled with a hint until the document is marked as sent.
-    await expect(panel.getByRole('button', { name: 'Since sent' })).toBeDisabled()
-
-    // Mark as sent is reachable from the history panel too.
-    await panel.getByRole('button', { name: 'Mark as sent…' }).click()
-    await expect(panel).toBeHidden()
-    const sentDialog = page.getByRole('dialog', { name: 'Mark as sent' })
-    await sentDialog.getByLabel('Note (optional)').fill('Sent to Stadt Wien')
-    await sentDialog.getByRole('button', { name: 'Mark as sent' }).click()
-    await expect(sentDialog).toBeHidden()
-
-    panel = await openHistory(page)
-    await expect(panel.locator('.history-entry[data-kind="sent"]')).toContainText('Sent')
-    await expect(panel.locator('.history-entry[data-kind="sent"]')).toContainText('Sent to Stadt Wien')
-    const sinceSent = panel.getByRole('button', { name: 'Since sent' })
-    await expect(sinceSent).toBeEnabled()
-    await sinceSent.click()
-    await expect(panel.locator('.history-compare-title')).toHaveText('Sent to Stadt Wien → Current')
+    // The latest saved version (a restore records one) is now the shortcut.
+    const sinceVersion = panel.getByRole('button', { name: 'Since last version' })
+    await expect(sinceVersion).toBeEnabled()
+    await sinceVersion.click()
+    await expect(panel.locator('.history-compare-title')).toContainText('Restored from')
+    await expect(panel.locator('.history-compare-title')).toContainText('Current')
     await expect(panel.getByText('No text changes.')).toBeVisible()
+  })
+
+  test('suggests simple numbers, keeps notes and generates a changelog', async ({ page }) => {
+    await pasteDocument(page, SOURCE)
+    let panel = await openHistory(page)
+    await panel.getByRole('button', { name: 'Save version' }).click()
+    await expect(panel.getByLabel('Version name')).toHaveValue('v1')
+    await panel.getByLabel('Note (optional)').fill('First offer')
+    await panel.getByRole('button', { name: 'Save version' }).click()
+    await expect(panel.locator('.history-entry[data-kind="named"]').filter({ hasText: 'v1' })).toContainText('First offer')
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+
+    await setEditorSource(page, EDITED)
+    panel = await openHistory(page)
+    await panel.getByRole('button', { name: 'Save version' }).click()
+    await expect(panel.getByLabel('Version name')).toHaveValue('v2')
+    await panel.getByLabel('Note (optional)').fill('Longer term')
+    await panel.getByRole('button', { name: 'Save version' }).click()
+    await panel.getByRole('button', { name: 'Changelog' }).click()
+    const changelog = panel.getByLabel('Generated changelog')
+    await expect(changelog).toBeVisible()
+    const text = await changelog.inputValue()
+    expect(text).toContain('# Changelog:')
+    expect(text).toContain('## v1 (')
+    expect(text).toContain('Note: First offer')
+    expect(text).toContain('Initial version.')
+    expect(text).toContain('## v2 (')
+    expect(text).toContain('Note: Longer term')
+    expect(text).toContain('- `term_months`: 12 -> 24')
+    expect(text).toContain('Text: +')
   })
 
   test('compares two selected entries', async ({ page }) => {

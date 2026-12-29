@@ -212,7 +212,7 @@ pub async fn compare_entries(
     Ok(compare_sources(&before, &after, document_path))
 }
 
-/// The newest `sent` entry, for "Since sent".
+/// The newest legacy `sent` entry. Saved versions use `latest_version_entry` in `versions.rs`.
 pub async fn latest_sent_entry(storage: &impl Storage, document_path: &str) -> Option<Entry> {
     let entries = list_entries(storage, document_path).await.ok()?;
     entries.into_iter().find(|entry| entry.kind == Kind::Sent)
