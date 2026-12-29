@@ -609,6 +609,10 @@ a.wordmark:hover {
   background: var(--ground);
 }
 
+.workbench > .loading-screen {
+  min-height: 0;
+}
+
 .loading-mark {
   display: block;
   width: 30px;

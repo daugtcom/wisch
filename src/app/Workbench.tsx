@@ -87,10 +87,19 @@ export function Workbench({ ws, doc }: { ws: string; doc?: string }) {
       </WorkspaceStorage>
     )
   }
+  if (workspace.status === 'loading') {
+    return (
+      <Frame>
+        <div className="loading-screen" role="status" aria-live="polite">
+          <span className="loading-mark" aria-hidden="true"><WischMark /></span>
+          <p className="loading-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>
+        </div>
+      </Frame>
+    )
+  }
   return (
     <Frame>
       <div className="notice">
-        {workspace.status === 'loading' && <p className="notice-text">{t('Opening workspace…', 'Arbeitsbereich wird geöffnet…')}</p>}
         {workspace.status === 'needs-permission' && (
           <>
             <h1 className="notice-title">{t(`Allow access to “${workspace.name}”`, `Zugriff auf „${workspace.name}“ erlauben`)}</h1>
